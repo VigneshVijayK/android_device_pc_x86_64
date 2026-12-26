@@ -3796,6 +3796,17 @@ phone, a tablet or a Googlebook. The system and the other apps keep seeing this 
   "All apps" is turned on. Changing the mode, the device or the switch in "All apps" closes no app: each app changes
   the next time it starts (`pc_device_profile_all_apps`, `pc_device_profile_excluded`).
 
+- **ARM processor** (#455, #636): the apps on "Apps that see an ARM processor" see an ARM phone: the ABI lists of
+  `Build` and `ro.*.cpu.abi*`, the SoC (`Build.SOC_MANUFACTURER`, `SOC_MODEL`, `BOARD`, `ro.soc.*`,
+  `ro.board.platform`) and, through the zygote, the ARM translators' CPU list as `/proc/cpuinfo` (the files
+  `pc-arm-cpuinfo.sh` writes). With "All apps", the switch `pc_device_profile_arm_abi_all` (off by default) gives it
+  to every app that gets the device. The Play packages never get it.
+- **Phone GPU** (#636): the apps on `pc_device_profile_gpu_packages` (or every app that gets the device with "All
+  apps" and `pc_device_profile_gpu_all`, both off by default) see a phone GPU: GL vendor, renderer and version text,
+  Vulkan vendor and device IDs, device name and driver, and ANGLE's GL strings. The framework sets them in that app's
+  own process environment; Mesa (`external/mesa3d`, `MESA_VK_*_OVERRIDE`, `MESA_GL_VERSION_INFO_OVERRIDE`) and ANGLE
+  read them. The default is an Adreno 740 and the SoC a Snapdragon 8 Gen 2; a profile can set its own with the
+  `GPU.*` and `SoC.*` keys. Details in `frameworks/base` `docs/pc-mobile-mode.md`.
 - The profiles are files in `/product/etc/pc-device-profiles/*.properties`, one module each
   (`pc-device-profile-<id>`, listed in `device.mk`; the sources are `frameworks/base/data/pc-device-profiles`). A new
   profile is a new file, a new `prebuilt_etc` there and a new line in `device.mk`.
