@@ -1917,7 +1917,11 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   jinja2, ply and yaml, and openssl, on the build machine.
   The simple pipeline fills in a buffer count of 0 (what the HAL asks for) without reporting the configuration as
   adjusted (`camera/libcamera/patches/0015`): the HAL refuses an adjusted configuration, so both IPU6 cameras of a
-  Surface Go 4 opened and then failed to configure their streams (#558, not confirmed yet).
+  Surface Go 4 opened and then failed to configure their streams (#558; both give a picture on 20261225-1604).
+  The software ISP's white balance starts each configuration from the camera's last estimate
+  (`camera/libcamera/patches/0017`): libipa started it from unity gains, the sensor's raw green, as our tuning files
+  have no colour gains curve, and the gains move a fifth of the way per frame, so every open of the camera and every
+  reconfiguration (a video call changing resolution) flashed green for about half a second (#558).
 - **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs, #426; not tested yet): the
   same libcamera build has the `ipu3` pipeline handler (CIO2 receiver and ImgU ISP, with the ImgU firmware
   `intel/ipu3-fw.bin`) and its IPA, which has no tuning for these sensors and takes `ipa/ipu3/uncalibrated.yaml`.

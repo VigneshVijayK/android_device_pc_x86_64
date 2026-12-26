@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Sat, 26 Dec 2026 19:17:31 -0400
+Subject: [PATCH] ipa: softisp: awb: keep the estimate across configurations
+
+On a Surface Go 4 (IPU6, OV5693 and OV8865 through the simple pipeline
+and the software ISP) the picture of a video call flashed green for a
+moment now and then, and came back to normal.
+
+IPASoftIsp::configure() clears the active state, and Awb::configure()
+then calls AwbAlgorithmBase::configure(), which starts from the gains of
+the default colour temperature, or from unity gains when the tuning file
+has no colour gains curve. uncalibrated.yaml and our sensor files have
+none, so every configuration started from the sensor's raw colours,
+green on a Bayer sensor, and AwbAlgorithmBase::process() moves the gains
+only a fifth of the way to the estimate on each frame. Each open of the
+camera, and each reconfiguration, as video calls do when they change
+resolution, showed about half a second of green.
+
+Keep the last automatic estimate of the camera and start each new
+configuration from it, as the IPU3 IPA does since the previous patch.
+The IPA lives as long as the camera (SimpleCameraData::init() creates
+the software ISP).
+
+Issue #558 of android_device_pc_x86_64.
+---
+ src/ipa/softisp/algorithms/awb.cpp | 22 +++++++++++++++++++++-
+ src/ipa/softisp/algorithms/awb.h   |  5 +++++
+ 2 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/src/ipa/softisp/algorithms/awb.cpp b/src/ipa/softisp/algorithms/awb.cpp
+index fb9bcb0..2806eab 100644
+--- a/src/ipa/softisp/algorithms/awb.cpp
++++ b/src/ipa/softisp/algorithms/awb.cpp
+@@ -84,7 +84,25 @@ int Awb::init(IPAContext &context, const ValueNode &tuningData)
+ int Awb::configure(IPAContext &context,
+ 		   [[maybe_unused]] const IPAConfigInfo &configInfo)
+ {
+-	return awbAlgo_.configure(context.activeState.awb);
++	int ret = awbAlgo_.configure(context.activeState.awb);
++	if (ret)
++		return ret;
++
++	/*
++	 * libipa starts every configuration from the gains of its default
++	 * colour temperature, or from unity gains when the tuning file has no
++	 * colour gains curve (the uncalibrated one and ours have none), which
++	 * shows the sensor's raw colours, green on Bayer sensors. Gains move a
++	 * fifth of the way to the estimate on each frame, so every
++	 * configuration flashed green for about half a second: on each open of
++	 * the camera and each time an app reconfigures it, as video calls do
++	 * when they change resolution. The IPA lives as long as the camera, so
++	 * start a new configuration from the last estimate made for it.
++	 */
++	if (lastAutomatic_)
++		context.activeState.awb.automatic = *lastAutomatic_;
++
++	return 0;
+ }
+ 
+ /**
+@@ -161,6 +179,8 @@ void Awb::process(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+ 
+ 	awbAlgo_.process(context.activeState.awb, frameContext.awb, awbStats,
+ 			 kDefaultLux, metadata);
++	if (awbStats.valid())
++		lastAutomatic_ = context.activeState.awb.automatic;
+ }
+ 
+ REGISTER_IPA_ALGORITHM(Awb, "Awb")
+diff --git a/src/ipa/softisp/algorithms/awb.h b/src/ipa/softisp/algorithms/awb.h
+index c92bdbf..3e1cac1 100644
+--- a/src/ipa/softisp/algorithms/awb.h
++++ b/src/ipa/softisp/algorithms/awb.h
+@@ -7,6 +7,8 @@
+ 
+ #pragma once
+ 
++#include <optional>
++
+ #include <libcamera/controls.h>
+ 
+ #include "libcamera/internal/software_isp/debayer_params.h"
+@@ -57,6 +59,9 @@ private:
+ 	 * reasonable.
+ 	 */
+ 	AwbAlgorithm<UQ<2, 8>> awbAlgo_;
++
++	/* The last automatic estimate, kept across configurations. */
++	std::optional<ipa::awb::Context> lastAutomatic_;
+ };
+ 
+ } /* namespace ipa::softisp::algorithms */
+-- 
+2.56.1
+
