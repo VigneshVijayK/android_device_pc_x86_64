@@ -1692,8 +1692,15 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   cfg80211 stamp them when they arrive (#99). The tarball is downloaded from Broadcom and
   checked against its SHA-512 (it is never stored in git), and patched with `external/broadcom-wl`. Not shipped:
   b43's own firmware (Broadcom's license does not let it be redistributed; the PC downloads it, below), Apple's firmware for the T2 parts
-  (BCM4377, 4378, 4387) and the NVRAM files named after a board with a space in its DMI name (Android's build
-  cannot copy them). The Mobile Demand Flex10A (BCM43455 on SDIO, Cherry Trail) has an NVRAM and a Bluetooth patch of its own, named
+  (BCM4377, 4378, 4387). The NVRAM files named after an x86 board's DMI vendor and product usually have spaces
+  (`brcmfmac4356-pcie.Xiaomi Inc-Mipad2.txt`), which Android's build cannot copy: `kernel/stage_firmware.sh` renames
+  them with an underscore for each space and `kernel/patches/0063` makes brcmfmac ask for that spelling, so the eight
+  x86 NVRAMs of linux-firmware (Xiaomi Mi Pad 2, Asus TF103CE and ME176C, Minix Neo Z83-4, Radxa Rock Pi X, Onda V80
+  Plus and Intel's Cherry Trail and Bay Trail reference boards) are in the image (#579: the Mi Pad 2's BCM4356 stopped
+  answering, `Retrieving cur_etheraddr failed, -5`). brcmfmac loads its vendor part (`brcmfmac-wcc`, `-cyw`, `-bca`)
+  by name when the chip's firmware is up, which fails during the coldboot (`mod=wcc: failed -2`): a soft dependency in
+  `kernel/modules.options` loads the three right after brcmfmac, and `rootdir/pc-drivers.sh` still probes again a
+  chip that gave up. The Mobile Demand Flex10A (BCM43455 on SDIO, Cherry Trail) has an NVRAM and a Bluetooth patch of its own, named
   after it: `wifi/firmware/brcmfmac43455-sdio.mobiledemand-flex10a.txt` (the Minix Neo Z83-4 NVRAM, 37.4 MHz crystal,
   no fixed MAC) and `bluetooth/firmware/BCM4345C0.mobiledemand-flex10a.hcd` (Cypress license in the same folder,
   installed in `/vendor/etc/licenses/cypress-bt/`). `kernel/patches/0040` (brcmfmac DMI quirk) and `0041` (btbcm
@@ -1722,6 +1729,14 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   download the controller is re-enumerated once (`authorized` 0 then 1) so btusb loads the patch without a reboot; a
   marker in `/dev` allows one re-enumeration per boot. `persist.vendor.pc.btfw.download=0` turns the download off; log:
   `logcat -s pc-bt-firmware`. Another PID's patch must not stand in for it: the 13d3:3485 one hangs this controller.
+  A controller on a UART (`hci_uart_bcm`, tablets) has no id, the kernel asks for the chip's plain name and the patch is
+  the board's (crystal, wiring), so its line names the board as brcmfmac does, `dmi:` plus DMI vendor-product with an
+  underscore for each space, and the controller is bound again to `hci_uart_bcm` instead of re-enumerated. The Xiaomi Mi
+  Pad 2's BCM4356A2 (#579) takes `BCM4356A2.hcd` ("BCM4356 37.4MHz Xiaomi A3-0084", 64031 bytes, sha256
+  `a0043d2b08feca9541c72ddff7a14bd4a8811151aa0a1a19df575019cf608ca6`) from
+  [xiaomi-latte-dev/docs](https://github.com/xiaomi-latte-dev/docs) at commit
+  `c0c672d128e4e0dac497b4af7b40fea64df6ec19`. Its placeholder `brcm/BCM4356A2.hcd` stays empty on every other PC, and
+  the kernel refuses an empty file as it does a missing one.
   A new entry means a new line in the table and a new placeholder in `device.mk`.
 
   **Touchscreen firmware of the Mobile Demand Flex10A (#294).** Its Silead GSL3680 (ACPI `MSSL1680:00`) needs a firmware
