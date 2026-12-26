@@ -1130,6 +1130,17 @@ Chromebook topologies (`sof-glk-da7219`, `sof-glk-da7219-kwd`, `sof-glk-cs42l42`
 that pipeline's `PGA4.0 4 Master Capture Volume` is the path's only gain, which the kernel starts at 0 dB. On a card whose
 device 99 is the `DMIC` capture PCM, `pc-mixer` sets it to +12 dB, as on an HD Audio DMIC.
 
+Even at +12 dB its speech came in at about -52 dBFS RMS over a -70 dBFS floor, under a steady 111/120 Hz hum at -37 dBFS,
+while close speech or a tap on the chassis reached 0 dBFS, so more fixed gain would clip. The audio HAL now processes
+every recording from a built-in microphone (the policy's built-in mic, not a headset, USB or Bluetooth one, and not a
+desktop's USB webcam standing in for it): a high-pass filter (6th order elliptic, flat from 150 Hz, at least 50 dB down
+at 125 Hz and below), a level control that brings speech towards -20 dBFS with 0 to +30 dB of gain, and a peak limiter.
+The gain only moves on sound 10 dB over the noise floor, so silence does not pump it up; it rises at 10 dB/s, falls at
+20 dB/s, faster on sustained peaks, and the next recording starts where the last one ended. A recording that asks for
+raw sound (`UNPROCESSED`, or `VOICE_RECOGNITION`, which the CDD wants without gain control) gets the microphone as it is.
+The log (`AHAL_StreamPrimary`) says what is applied when the microphone opens, the gain, speech level and floor every
+30 s, and a summary when it closes (hardware/interfaces `primary/BuiltInMicProcessor.cpp`).
+
 The Steam Deck LCD (acp5x card: NAU8821 headset codec, two CS35L41 speaker amplifiers, #434) gets its UCM profile's
 settings from `pc-mixer`: each amplifier's DSP plays one channel, and the DSP firmware is preloaded. If the firmware
 does not load (no `Left DSP1 ...`/`Right DSP1 ...` coefficient controls within 5 s), both amplifiers go back to
