@@ -47,11 +47,11 @@ is_avs_output() {
 }
 
 # VMware's and VirtualBox's emulated sound cards take the audio in bursts and stutter with the HAL's
-# usual ALSA buffer (#50). The HAL's buffer is the multiplier times 4096 frames, split in period_count
-# periods; tinyalsa starts a stream once half the buffer is filled, and about that much stays queued, so
-# the margin against a burst is half the buffer. A VM gets four times the buffer (16384 frames, about
-# 170 ms queued) in 8 periods. persist.vendor.pc.audio.period_count and .period_size_multiplier override
-# both, to try other sizes on a host. The HAL reads these when it opens the card, so setting them before
+# usual ALSA buffer (#50). A playback PCM's buffer is the multiplier times two of the stream's 20 ms
+# buffers (2048 frames at 48 kHz, #603), split in period_count periods; the HAL's write blocks until the
+# PCM has room for one stream buffer, so the margin against a burst is the rest. A VM gets four times the
+# buffer (8192 frames, about 170 ms) in 8 periods. persist.vendor.pc.audio.period_count and
+# .period_size_multiplier override both, to try other sizes on a host. The HAL reads these when it opens the card, so setting them before
 # anything plays is in time.
 widen_vm_buffer() {
     case "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" in

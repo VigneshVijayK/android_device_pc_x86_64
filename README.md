@@ -1907,6 +1907,12 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   output is offered in float first, so AudioFlinger hands its mix to the HAL with headroom over full scale, and the HAL
   (`hardware/interfaces`, branch `fix-585-output-limiter`) limits a float stream's peaks to -0.2 dBFS before writing the
   PCM in its own format, instead of the 16-bit format clipping every sample above full scale.
+- Clicks right after speech with other sounds playing (#603: games for the blind, TalkBack over a game) are gone. The
+  sound card's playback buffer held exactly one 20 ms buffer of AudioFlinger's, and when a track has nothing ready (TTS
+  at the end of each sentence) AudioFlinger waits a whole buffer before writing the mix, so the card ran dry and
+  restarted. The HAL (`hardware/interfaces`, branch `fix-603-pcm-buffer`) opens a built-in playback PCM with two of the
+  stream's buffers (2048 frames in 4 periods of 512 at 48 kHz), 20 ms more delay. The HAL logs one `playback:` line
+  per stream (`logcat -s AHAL_StreamAlsaMonoPipe`) with its writes, the lowest fill and the underruns.
 - **Slow drivers**: `kernel/modules.blocklist` keeps modules whose probe takes seconds out of ueventd, which loads
   one module at a time and makes no device node meanwhile; `rootdir/pc-slow-modules.sh` loads them in the
   background. hp-wmi took 2 s on an HP Pavilion x360, long enough for apexd to give up and Android to reboot in a
