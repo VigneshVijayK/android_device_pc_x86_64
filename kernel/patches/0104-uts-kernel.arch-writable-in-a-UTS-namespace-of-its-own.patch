@@ -1,0 +1,65 @@
+From: LineageOS for PCs (issue #653)
+Subject: [PATCH] uts: kernel.arch writable in a UTS namespace of its own
+
+The mobile mode of LineageOS for PCs can show chosen apps an ARM phone
+(Build fields, properties, /proc/cpuinfo). uname() still said x86_64,
+which emulator checks in games read. The zygote now gives such an app
+its own UTS namespace and writes "aarch64" to /proc/sys/kernel/arch in
+it, before it drops root.
+
+kernel.arch was read-only. It becomes writable only in a UTS namespace
+other than the initial one, by a task with CAP_SYS_ADMIN over that
+namespace, like a hostname. The initial namespace, and so the rest of
+the system, keeps the real machine name. Nothing in the kernel reads
+utsname()->machine for its own decisions; the compat "i686" override
+of uname() for PER_LINUX32 is unchanged.
+
+Not for upstream: a feature of this ROM.
+
+--- a/kernel/utsname_sysctl.c
++++ b/kernel/utsname_sysctl.c
+@@ -5,6 +5,7 @@
+  *  Author: Eric Biederman <ebiederm@xmision.com>
+  */
+ 
++#include <linux/capability.h>
+ #include <linux/export.h>
+ #include <linux/uts.h>
+ #include <linux/utsname.h>
+@@ -67,8 +68,25 @@
+ 
+ 	return r;
+ }
++
++/*
++ * The machine name may be rewritten only in a UTS namespace other than the initial one, by a task
++ * with CAP_SYS_ADMIN over it. A process that unshares its UTS namespace can then report another
++ * machine to itself and its children (uname(), /proc/sys/kernel/arch), while the rest of the
++ * system keeps the real one.
++ */
++static int proc_do_uts_arch(const struct ctl_table *table, int write,
++		  void *buffer, size_t *lenp, loff_t *ppos)
++{
++	struct uts_namespace *uts_ns = current->nsproxy->uts_ns;
++
++	if (write && (uts_ns == &init_uts_ns || !ns_capable(uts_ns->user_ns, CAP_SYS_ADMIN)))
++		return -EPERM;
++	return proc_do_uts_string(table, write, buffer, lenp, ppos);
++}
+ #else
+ #define proc_do_uts_string NULL
++#define proc_do_uts_arch NULL
+ #endif
+ 
+ static DEFINE_CTL_TABLE_POLL(hostname_poll);
+@@ -80,8 +98,8 @@
+ 		.procname	= "arch",
+ 		.data		= init_uts_ns.name.machine,
+ 		.maxlen		= sizeof(init_uts_ns.name.machine),
+-		.mode		= 0444,
+-		.proc_handler	= proc_do_uts_string,
++		.mode		= 0644,
++		.proc_handler	= proc_do_uts_arch,
+ 	},
+ 	{
+ 		.procname	= "ostype",
