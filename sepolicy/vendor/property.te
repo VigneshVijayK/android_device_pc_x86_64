@@ -50,3 +50,8 @@ get_prop(domain, vendor_pc_gpu_prop)
 vendor_restricted_prop(vendor_pc_display_prop)
 get_prop(system_app, vendor_pc_display_prop)
 get_prop(system_server, vendor_pc_display_prop)
+
+# Whether this PC has Wi-Fi hardware, set by pc-radios.sh presence (wifi/); SystemUI reads it to hide the Wi-Fi tile.
+vendor_public_prop(vendor_pc_wifi_prop)
+get_prop(domain, vendor_pc_wifi_prop)
+set_prop(pc_radios, vendor_pc_wifi_prop)

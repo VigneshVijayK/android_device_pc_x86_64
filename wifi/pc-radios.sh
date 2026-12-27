@@ -6,6 +6,10 @@
 # tries again once the key turns the radio back on. A Wi-Fi radio's hard block that lifts while Wi-Fi is
 # meant to be on (wifi_on 1, or 2 for on in airplane mode) turns Wi-Fi on again. Checked every 2 seconds.
 #   pc-radios.sh [SYSFS]   (default /sys)
+#   pc-radios.sh presence   says in vendor.pc.wifi.present whether this PC has Wi-Fi hardware (SystemUI hides the Wi-Fi
+#     tile and icon on a PC without it). Looks for /sys/class/ieee80211/phy*, which stays while Wi-Fi is off. It turns
+#     true at once and false only after 10 s without an adapter (a driver still loading at boot); a USB adapter that
+#     appears later turns it back to true.
 #   pc-radios.sh key KEY   a radio key or slider (pc-radio-keys), through the switches Quick Settings uses:
 #     rfkill: airplane mode on or off; wlan: Wi-Fi on or off; bluetooth: Bluetooth on or off;
 #     switch-off, switch-on: a radio slider turned the radios off or on: airplane mode on or off.
@@ -46,6 +50,24 @@ if [ "$1" = key ]; then
         ;;
     esac
     exit 0
+fi
+
+if [ "$1" = presence ]; then
+    absent=0
+    last=
+    while :; do
+        present=false
+        for phy in /sys/class/ieee80211/*; do
+            [ -e "$phy" ] && present=true && break
+        done
+        [ "$present" = true ] && absent=0 || absent=$((absent + 1))
+        # Unset means present for SystemUI: only a settled absence says false.
+        if [ "$present" = true ] || [ "$absent" -ge 5 ]; then
+            [ "$present" = "$last" ] || setprop vendor.pc.wifi.present "$present"
+            last=$present
+        fi
+        sleep 2
+    done
 fi
 
 rfkill=${1:-/sys}/class/rfkill
