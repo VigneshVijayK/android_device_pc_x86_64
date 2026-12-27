@@ -1,0 +1,198 @@
+From dc71623932fc6342d4f066253035d10bfc7b8305 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Sun, 27 Dec 2026 08:54:31 -0400
+Subject: [PATCH] android: converted streams share one source buffer pool
+
+On a camera whose streams are all made in software from one RGB stream
+(the software ISP of the Surface Go 4's IPU6 cameras), each mapped
+stream allocated its own source buffers with libcamera's
+FrameBufferAllocator the first time it needed one. A request without the
+first stream, such as a still capture with only the JPEG stream, asked
+for that after the preview had started the camera, when libcamera
+refuses to allocate. getBuffer() returned null, the mapped stream loop
+of processCaptureRequest() passed it to Request::addBuffer() unchecked,
+and the camera provider crashed on every photo.
+
+Mapped converted streams now take and give back the buffers of the
+stream they are mapped on, which allocates its pool before the camera
+starts. When every buffer is in flight, a request waits up to a second
+for one, as a HAL may block a request until it has room. A missing
+buffer fails the request instead of crashing, and the buffers a failed
+or flushed request took go back to the pool.
+
+Issue #558 of android_device_pc_x86_64.
+---
+ src/android/camera_device.cpp | 12 +++++++++-
+ src/android/camera_stream.cpp | 41 ++++++++++++++++++++++++++++++-----
+ src/android/camera_stream.h   |  5 ++++-
+ 3 files changed, 51 insertions(+), 7 deletions(-)
+
+diff --git a/src/android/camera_device.cpp b/src/android/camera_device.cpp
+index 63c4d86..a8b4cec 100644
+--- a/src/android/camera_device.cpp
++++ b/src/android/camera_device.cpp
+@@ -1260,6 +1260,7 @@ int CameraDevice::processCaptureRequest(camera3_capture_request_t *camera3Reques
+ 
+ 		if (!frameBuffer) {
+ 			LOG(HAL, Error) << "Failed to create frame buffer";
++			returnInternalBuffers(descriptor.get());
+ 			return -ENOMEM;
+ 		}
+ 
+@@ -1306,6 +1307,11 @@ int CameraDevice::processCaptureRequest(camera3_capture_request_t *camera3Reques
+ 		 * for this stream.
+ 		 */
+ 		FrameBuffer *frameBuffer = cameraStream->getBuffer();
++		if (!frameBuffer) {
++			LOG(HAL, Error) << "Failed to get a buffer for a mapped stream";
++			returnInternalBuffers(descriptor.get());
++			return -ENOMEM;
++		}
+ 		buffer.internalBuffer = frameBuffer;
+ 
+ 		descriptor->request_->addBuffer(sourceStream->stream(),
+@@ -1319,8 +1325,10 @@ int CameraDevice::processCaptureRequest(camera3_capture_request_t *camera3Reques
+ 	 * to the camera.
+ 	 */
+ 	int ret = processControls(descriptor.get());
+-	if (ret)
++	if (ret) {
++		returnInternalBuffers(descriptor.get());
+ 		return ret;
++	}
+ 
+ 	/*
+ 	 * If flush is in progress set the request status to error and place it
+@@ -1336,6 +1344,7 @@ int CameraDevice::processCaptureRequest(camera3_capture_request_t *camera3Reques
+ 			descriptors_.push(std::move(descriptor));
+ 		}
+ 		abortRequest(rawDescriptor);
++		returnInternalBuffers(rawDescriptor);
+ 		completeDescriptor(rawDescriptor);
+ 
+ 		return 0;
+@@ -1347,6 +1356,7 @@ int CameraDevice::processCaptureRequest(camera3_capture_request_t *camera3Reques
+ 		ret = camera_->start();
+ 		if (ret) {
+ 			LOG(HAL, Error) << "Failed to start camera";
++			returnInternalBuffers(descriptor.get());
+ 			return ret;
+ 		}
+ 
+diff --git a/src/android/camera_stream.cpp b/src/android/camera_stream.cpp
+index 9f0bf3d..ecc7310 100644
+--- a/src/android/camera_stream.cpp
++++ b/src/android/camera_stream.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "camera_stream.h"
+ 
++#include <chrono>
+ #include <errno.h>
+ #include <poll.h>
+ #include <string.h>
+@@ -158,6 +159,7 @@ int CameraStream::configure()
+ 
+ 	allocator_ = std::make_unique<PlatformFrameBufferAllocator>(cameraDevice_);
+ 	mutex_ = std::make_unique<Mutex>();
++	sourceBufferAvailable_ = std::make_unique<ConditionVariable>();
+ 
+ 	camera3Stream_->max_buffers = configuration().bufferCount;
+ 
+@@ -240,10 +242,21 @@ FrameBuffer *CameraStream::getBuffer()
+ 	if (!allocator_)
+ 		return nullptr;
+ 
++	/*
++	 * The converted streams of a request all read one buffer of their
++	 * libcamera stream, so a mapped one takes it from the stream it is
++	 * mapped on. libcamera only allocates buffers while the camera is
++	 * stopped: a pool of its own, first asked for by a still capture with
++	 * only the JPEG stream once the preview ran, was never allocated, and
++	 * the HAL crashed adding the missing buffer to the request (#558).
++	 */
++	if (sourceStream_ && FrameConverter::isSupported(configuration().pixelFormat))
++		return sourceStream_->getBuffer();
++
+ 	MutexLocker locker(*mutex_);
+ 
+ 	if (FrameConverter::isSupported(configuration().pixelFormat))
+-		return getSourceBuffer();
++		return getSourceBuffer(locker);
+ 
+ 	if (buffers_.empty()) {
+ 		/*
+@@ -285,7 +298,7 @@ FrameBuffer *CameraStream::getBuffer()
+  * The libcamera stream of converted streams carries RGB or greyscale, which the
+  * converters read in libcamera's own layout: let libcamera allocate it.
+  */
+-FrameBuffer *CameraStream::getSourceBuffer()
++FrameBuffer *CameraStream::getSourceBuffer(MutexLocker &locker)
+ {
+ 	if (!cameraAllocator_) {
+ 		cameraAllocator_ =
+@@ -301,7 +314,16 @@ FrameBuffer *CameraStream::getSourceBuffer()
+ 			buffers_.push_back(buffer.get());
+ 	}
+ 
+-	if (buffers_.empty()) {
++	/*
++	 * The preview and a still capture of the same requests can hold every
++	 * buffer of the pool. A HAL may block a request until it has room for
++	 * it: wait for a request in flight to give one back.
++	 */
++	constexpr std::chrono::seconds kSourceBufferTimeout{ 1 };
++	if (!sourceBufferAvailable_->wait_for(locker, kSourceBufferTimeout,
++					      [this]() LIBCAMERA_TSA_REQUIRES(*mutex_) {
++						      return !buffers_.empty();
++					      })) {
+ 		LOG(HAL, Error) << "No free source buffer";
+ 		return nullptr;
+ 	}
+@@ -317,9 +339,18 @@ void CameraStream::putBuffer(FrameBuffer *buffer)
+ 	if (!allocator_)
+ 		return;
+ 
+-	MutexLocker locker(*mutex_);
++	/* A mapped converted stream took the buffer from its source stream. */
++	if (sourceStream_ && FrameConverter::isSupported(configuration().pixelFormat)) {
++		sourceStream_->putBuffer(buffer);
++		return;
++	}
++
++	{
++		MutexLocker locker(*mutex_);
++		buffers_.push_back(buffer);
++	}
+ 
+-	buffers_.push_back(buffer);
++	sourceBufferAvailable_->notify_one();
+ }
+ 
+ /**
+diff --git a/src/android/camera_stream.h b/src/android/camera_stream.h
+index 731d55e..25b3b19 100644
+--- a/src/android/camera_stream.h
++++ b/src/android/camera_stream.h
+@@ -166,7 +166,8 @@ private:
+ 	};
+ 
+ 	int waitFence(int fence);
+-	libcamera::FrameBuffer *getSourceBuffer();
++	libcamera::FrameBuffer *getSourceBuffer(libcamera::MutexLocker &locker)
++		LIBCAMERA_TSA_REQUIRES(*mutex_);
+ 
+ 	CameraDevice *const cameraDevice_;
+ 	const libcamera::CameraConfiguration *config_;
+@@ -185,6 +186,8 @@ private:
+ 	 * an std::vector in CameraDevice.
+ 	 */
+ 	std::unique_ptr<libcamera::Mutex> mutex_;
++	/* Signalled when a source buffer of a converted stream comes back. */
++	std::unique_ptr<libcamera::ConditionVariable> sourceBufferAvailable_;
+ 	std::unique_ptr<PostProcessor> postProcessor_;
+ 
+ 	std::unique_ptr<PostProcessorWorker> worker_;
+-- 
+2.56.1
+
