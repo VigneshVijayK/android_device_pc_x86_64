@@ -155,6 +155,13 @@ enum pc_vaenc_status pc_vaenc_next_packet(struct pc_vaenc *enc, struct pc_vaenc_
 
 /* Takes effect on the next frame submitted. */
 enum pc_vaenc_status pc_vaenc_set_bitrate(struct pc_vaenc *enc, uint32_t bitrate);
+/*
+ * Takes effect on the next frame submitted: the rate control works at the new frame rate and gop
+ * (as in pc_vaenc_config) counts from the last IDR frame. The stream goes on with no IDR frame and
+ * no new SPS: its timing and level stay those of open.
+ */
+enum pc_vaenc_status pc_vaenc_set_frame_rate(struct pc_vaenc *enc, uint32_t fps_num,
+                                             uint32_t fps_den, uint32_t gop);
 
 /* Waits for every frame in flight; their packets are still taken with next_packet. */
 enum pc_vaenc_status pc_vaenc_flush(struct pc_vaenc *enc);

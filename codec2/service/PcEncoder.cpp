@@ -99,12 +99,11 @@ c2_status_t PcEncoder::ensureOpen(const PcEncoderConfig &config) {
 }
 
 bool PcEncoder::isReopenNeeded(const PcEncoderConfig &config) const {
-    // What the library takes at open and not later. The frame rate has no field of its own: it is
-    // only the sync interval in frames that follows it. The next frame is an IDR frame anyway.
+    // What the library takes at open and not later. The frame rate, and the sync interval in frames
+    // that follows it, go to the open encoder (applyFrameRate).
     return mEnc != nullptr && (config.width != mOpened.width || config.height != mOpened.height ||
                                config.rateMode != mOpened.rateMode ||
-                               config.profile != mOpened.profile ||
-                               config.syncFrames != mOpened.syncFrames);
+                               config.profile != mOpened.profile);
 }
 
 void PcEncoder::applyBitrate(const PcEncoderConfig &config) {
@@ -114,6 +113,25 @@ void PcEncoder::applyBitrate(const PcEncoderConfig &config) {
         return;
     }
     mBitrate = config.bitrate;
+}
+
+// WebRTC sets a new frame rate whenever its estimate moves, a few times a second in a video call.
+// A new encoder for each one made an IDR frame with new headers, a rate control that started over
+// and a gap of some 50 ms opening the driver, 86 times in a minute of a Messenger call (#558).
+void PcEncoder::applyFrameRate(const PcEncoderConfig &config) {
+    if (mEnc == nullptr) return;
+    if (config.fpsNum == mOpened.fpsNum && config.fpsDen == mOpened.fpsDen &&
+        config.syncFrames == mOpened.syncFrames) {
+        return;
+    }
+    if (pc_vaenc_set_frame_rate(mEnc, config.fpsNum, config.fpsDen, config.syncFrames) !=
+        PC_VAENC_OK) {
+        ALOGW("the encoder does not take the frame rate %u/%u", config.fpsNum, config.fpsDen);
+        return;
+    }
+    mOpened.fpsNum = config.fpsNum;
+    mOpened.fpsDen = config.fpsDen;
+    mOpened.syncFrames = config.syncFrames;
 }
 
 void PcEncoder::closeEncoder() {
@@ -177,6 +195,7 @@ void PcEncoder::processCurrent(const std::unique_ptr<C2Work> &work) {
     if (err != C2_OK) return endFailed(work, C2_CORRUPTED);
     mIsPrependHeader = config.isPrependHeader;
     applyBitrate(config);
+    applyFrameRate(config);
 
     const bool isEos = (work->input.flags & C2FrameData::FLAG_END_OF_STREAM) != 0;
     const bool isDropped = (work->input.flags & C2FrameData::FLAG_DROP_FRAME) != 0;

@@ -83,6 +83,11 @@ enum pc_vaenc_status pc_vaenc_set_bitrate(struct pc_vaenc *enc, uint32_t bitrate
     return enc->encoder->setBitrate(bitrate);
 }
 
+enum pc_vaenc_status pc_vaenc_set_frame_rate(struct pc_vaenc *enc, uint32_t fps_num,
+                                             uint32_t fps_den, uint32_t gop) {
+    return enc->encoder->setFrameRate(fps_num, fps_den, gop);
+}
+
 enum pc_vaenc_status pc_vaenc_flush(struct pc_vaenc *enc) {
     return enc->encoder->flush();
 }

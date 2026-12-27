@@ -482,9 +482,10 @@ void VaEncoder::addSequenceBuffers(std::vector<VABufferID> *buffers, bool is_res
         addMisc(buffers, VAEncMiscParameterTypeRateControl, &rate, sizeof(rate));
     }
 
+    // The rate the frames come at now (setFrameRate); the sequence above keeps the SPS's.
     VAEncMiscParameterFrameRate frame_rate = {};
     frame_rate.framerate =
-            stream_.fps_den == 1 ? stream_.fps_num : (stream_.fps_num | (stream_.fps_den << 16));
+            config_.fps_den == 1 ? config_.fps_num : (config_.fps_num | (config_.fps_den << 16));
     addMisc(buffers, VAEncMiscParameterTypeFrameRate, &frame_rate, sizeof(frame_rate));
 }
 
@@ -643,6 +644,17 @@ pc_vaenc_status VaEncoder::setBitrate(uint32_t bitrate) {
     if (bitrate == 0) return PC_VAENC_ERROR;
     bitrate_ = bitrate;
     is_rate_changed_ = config_.rate_mode != PC_VAENC_CQP;
+    return PC_VAENC_OK;
+}
+
+// What a new frame rate changes goes with the next frame, as a bitrate does: the rate control's
+// frame rate and the IDR interval. A new sequence is not needed for it, and the SPS stays.
+pc_vaenc_status VaEncoder::setFrameRate(uint32_t fps_num, uint32_t fps_den, uint32_t gop) {
+    if (fps_num == 0 || fps_den == 0) return PC_VAENC_ERROR;
+    config_.fps_num = fps_num;
+    config_.fps_den = fps_den;
+    config_.gop = gop;
+    is_rate_changed_ = is_rate_changed_ || config_.rate_mode != PC_VAENC_CQP;
     return PC_VAENC_OK;
 }
 

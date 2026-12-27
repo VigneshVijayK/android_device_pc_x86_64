@@ -73,6 +73,7 @@ private:
     c2_status_t ensureOpen(const PcEncoderConfig &config);
     bool isReopenNeeded(const PcEncoderConfig &config) const;
     void applyBitrate(const PcEncoderConfig &config);
+    void applyFrameRate(const PcEncoderConfig &config);
     void closeEncoder();
     void discardInFlight();
 

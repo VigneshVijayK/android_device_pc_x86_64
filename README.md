@@ -2149,7 +2149,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
 - **Video**: Codec2 through the AIDL HAL (`media.c2.hal.selection=aidl`) and a seccomp addition for Mesa in
   `media.swcodec`. The video engine of the GPU decodes H.264, HEVC, VP8, VP9 and AV1 and encodes H.264
   (`codec2/`, VA-API); apps get it first, except AV1
-  (its 10-bit streams are not decoded), and the software codecs stay. The service is the vendor's Codec2 store,
+  (its 10-bit streams are not decoded), and the software codecs stay. A new frame rate or bitrate goes to the
+  running H.264 encoder: WebRTC moves the frame rate a few times a second in a video call, and an encoder opened
+  again for each move sent a key frame with new headers and a rate control started over each time (#558).
+  The service is the vendor's Codec2 store,
   `android.hardware.media.c2.IComponentStore/default`, the name the framework and native Codec2 clients ask for
   (#525); the software codecs keep `IComponentStore/software`. HEVC Main 10 is decoded too, when the driver has
   `VAProfileHEVCMain10` (`vainfo`): the frames are P010 (`HAL_PIXEL_FORMAT_YCBCR_P010`), a 10-bit stream is told to the

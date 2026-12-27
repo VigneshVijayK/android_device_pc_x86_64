@@ -35,6 +35,7 @@ public:
     pc_vaenc_status submit(const pc_vaenc_frame &frame, uint64_t timestamp, bool is_force_idr);
     pc_vaenc_status nextPacket(pc_vaenc_packet *packet);
     pc_vaenc_status setBitrate(uint32_t bitrate);
+    pc_vaenc_status setFrameRate(uint32_t fps_num, uint32_t fps_den, uint32_t gop);
     pc_vaenc_status flush();
     void getCsd(const uint8_t **data, size_t *size) const;
 
