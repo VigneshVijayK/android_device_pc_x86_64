@@ -2650,13 +2650,13 @@ framework). The renderer string says which one runs (`dumpsys SurfaceFlinger | g
 
 - minigbm allocates dumb buffers on the KMS card when there is no render node, or when the render node cannot
   render (vmwgfx with 3D off, virtio-gpu without virgl). Mesa's gbm makes them with llvmpipe on the card
-  (`kms_swrast`), which exports them as dma-bufs (softpipe does since `patches/external/mesa3d/0012`). Before
-  0012, every buffer came without an fd and SurfaceFlinger aborted in a loop with "output buffer not gpu
+  (`kms_swrast`), which exports them as dma-bufs (softpipe does since 9b1566f89 in our external/mesa3d). Before
+  that, every buffer came without an fd and SurfaceFlinger aborted in a loop with "output buffer not gpu
   writeable" (#358).
 - Mesa's EGL finds no render node it can use and draws with llvmpipe in every process. llvmpipe imports the
   buffers as dma-bufs and draws in them in place (external/mesa3d, `dri_sw` winsys). A virtio-gpu without 3D
   takes the same path, and EGL drops DRM master on any card it opens, so the composer keeps the screen
-  (`patches/external/mesa3d/0013`; SurfaceFlinger held master and the composer fell back to a headless
+  (external/mesa3d 0b2eae2ba; SurfaceFlinger held master and the composer fell back to a headless
   display).
 - drm_hwcomposer shows the RGBA client target as it is where the screen takes it (simpledrm with kernel patch
   0027, virtio-gpu with virgl). A screen that lists only XRGB8888 (`hyperv_drm`, `vboxvideo`), or that refuses
@@ -2754,6 +2754,14 @@ every `power_supply` uevent:
 | `/sys/module/snd_hda_intel/parameters/power_save`, `power_save_controller` | `1`, `Y` |
 | `/sys/bus/pci/devices/*/power/control` | `auto`. Left out, so they keep what the kernel or their driver chose: storage controllers (PCI class `0x01xx`: SATA, NVMe, RAID) stay `on`, as the system image is read from the disk behind one; wired network cards (class `0x0200`): r8169 suspends a card that is up without a cable, and on the ASUS X550CC's RTL8411 a cable plugged in later never woke it, so the other end showed a link and Android did not (#389); GPUs (class `0x03xx`): i915, xe, nouveau and amdgpu allow runtime PM themselves where it works; USB controllers (class `0x0c03`): xhci-pci allows it on the controllers known to handle it (xHCI 1.2 and later, Ice Lake, Tiger Lake, some AMD ones) and keeps the rest `on`, such as the AMD Raven and Picasso ones (`1022:15e0`, `15e1`) of the HP 245 G8 that froze on battery (#410). USB controllers get `power/wakeup` `enabled`, and on the Mobile Demand Flex10A (DMI `MobileDemand`, `Flex10A`, #294) `d3cold_allowed` `0`, since D3cold cut the keyboard dock's port power and the dock came back as a new device |
 | `/sys/class/drm/card*-eDP-*/amdgpu/panel_power_savings` | `3`, amdgpu's adaptive backlight (ABM) on a built-in LCD panel (amdgpu offers no node for OLED panels or with `amdgpu.abmlevel` set): lower backlight, higher contrast on bright content, as power-profiles-daemon and tuned's powersave profile do on battery. `0` (off) on AC. The kernel applies a new level at the next commit that carries the panel's connector, so after plugging or unplugging AC it shows from the next time the screen turns on (#351) |
+| `/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost` | `0` in the `saving` profile and the `balanced` profile on battery; the value found before the first write in the others (never turned on if it was off). Ideas from the CapivaOS phase 1 policy package shared on Reddit |
+| `/sys/devices/system/cpu/cpuidle/intel_c1_demotion` (intel_idle, CPUs that support it) | same as above: `0` while saving, the value found before the first write otherwise |
+
+The value those two held is also kept in `vendor.pc.power.hwp_boost_original` and
+`vendor.pc.power.c1_demotion_original`, set just before the HAL's first write. They last until reboot, like the
+kernel's state, so a HAL that died while saving (crash, `kill -9`) gives back the real value on its next start
+instead of taking the `0` it left as the original. A reboot resets both the kernel and the record. No
+`persist` property or file is needed, so the sepolicy only gained the two names and a `get_prop` for the HAL.
 
 The PCIe ASPM policy (`/sys/module/pcie_aspm/parameters/policy`) is not touched: it stays `default` on AC
 and on battery, so every link keeps the ASPM states its firmware gave it. An NVMe drive whose firmware put its
@@ -2764,15 +2772,7 @@ out and hung a few seconds after booting on battery (#410). A PC whose firmware 
 may draw a little more on battery now; a link the firmware already put in L1, as on most NVMe drives, is
 unchanged.
 
-On AC and on battery alike, a PCI device no driver is bound to (the Surface Pro 7's IPU4 at `0000:00:05.0` stayed in D0 and blocked S0ix, #190) gets `power/control` `auto` so it goes to D3. Bridges (class `0x06xx`) are left alone. The LPSS (LPIO) functions and the PCIe root ports take the PCI row above on battery. The sensors HAL also writes the accelerometer's `sampling_frequency` (Hz) from the period the listeners asked for: a HID sensor hub otherwise streamed about 120 reports a second, each one an interrupt that kept the package out of its deep states. To check S0ix after a sleep: `/sys/kernel/debug/pmc_core/slp_s0_residency_usec` above 0 and `slp_s0_debug_status` without `No` blockers. The i915 frame buffer compression of that report (the primary plane's pixel format) is a SurfaceFlinger and kernel matter and is not changed here.
-| `/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost` | `0` in the `saving` profile and the `balanced` profile on battery; the value found before the first write in the others (never turned on if it was off). Ideas from the CapivaOS phase 1 policy package shared on Reddit |
-| `/sys/devices/system/cpu/cpuidle/intel_c1_demotion` (intel_idle, CPUs that support it) | same as above: `0` while saving, the value found before the first write otherwise |
-
-The value those two held is also kept in `vendor.pc.power.hwp_boost_original` and
-`vendor.pc.power.c1_demotion_original`, set just before the HAL's first write. They last until reboot, like the
-kernel's state, so a HAL that died while saving (crash, `kill -9`) gives back the real value on its next start
-instead of taking the `0` it left as the original. A reboot resets both the kernel and the record. No
-`persist` property or file is needed, so the sepolicy only gained the two names and a `get_prop` for the HAL.
+On AC and on battery alike, a PCI device no driver is bound to (the Surface Pro 7's IPU4 at `0000:00:05.0` stayed in D0 and blocked S0ix, #190) gets `power/control` `auto` so it goes to D3. Bridges (class `0x06xx`) are left alone. The LPSS (LPIO) functions and the PCIe root ports take the PCI row above on battery while the PC sleeps with s2idle; with S3, bridges, the LPSS functions (class `0x1180`), the SMBus host and the PMC are left out of that row and stay awake, since S3 needs no device in D3. The sensors HAL also writes the accelerometer's `sampling_frequency` (Hz) from the period the listeners asked for: a HID sensor hub otherwise streamed about 120 reports a second, each one an interrupt that kept the package out of its deep states. To check S0ix after a sleep: `/sys/kernel/debug/pmc_core/slp_s0_residency_usec` above 0 and `slp_s0_debug_status` without `No` blockers. The i915 frame buffer compression of that report (the primary plane's pixel format) is a SurfaceFlinger and kernel matter and is not changed here.
 
 **Intel GPU frequency cap**: the profiles cap the GPU's maximum frequency, as a percentage of its factory
 maximum (RP0, read only, so a cap left by a HAL that died is never taken for the original) and never below its
@@ -2785,7 +2785,7 @@ shows each value written, and `getprop vendor.pc.power.gpu_cap` shows the cap in
 `100` is no cap). Ideas from the CapivaOS phase 1 policy package shared on Reddit.
 
 On AC each knob gets back the value it had before (the kernel's), so a PC that never runs on battery
-is never touched. If the HAL restarts while on battery, AC gets `default`, `on`, `max_performance`,
+is never touched. If the HAL restarts while on battery, AC gets `on`, `max_performance`,
 `0` and `N` (and `0` for the panel power savings) instead (`vendor.pc.power.battery_tuned` tells it). Devices plugged in on battery get the
 battery values too. Wi-Fi power save is left to the framework and wpa_supplicant: nl80211 needs
 `CAP_NET_ADMIN`, which a HAL other than Wi-Fi may not have.
@@ -2835,7 +2835,7 @@ rise at once and a fall only after 3 degrees (no hunting around a point). Safety
 |---|---|---|
 | `thinkpad` (thinkpad_acpi) | 8 levels through `pwm1`/`pwm1_enable`, with the module's `fan_control=1`, set in `kernel/modules.options` (#489). Without it the files still look writable but refuse every write, so the HAL checks the parameter | levels, full modes |
 | `dell_smm` (dell-smm-hwmon) | 3 steps (off, low, high) through `pwmN` | levels, full modes |
-| `steamdeck*` (steamdeck-hwmon) | `pwm1` and `pwm1_enable`; the Deck's driver is not in this kernel tree, see below | pwm, full modes once the driver is in |
+| `steamdeck*` (steamdeck-hwmon) | `pwm1` and `pwm1_enable`; the Deck's driver is not in this kernel tree | pwm, full modes once the driver is in |
 | `it87`, `it8*`, `nct6*`, `f71*` | full PWM per channel (desktop boards: every channel with a fan and a writable enable file follows the CPU curve) | pwm, full modes |
 | `asus` (asus-wmi hwmon) | `pwm1` and `pwm1_enable` where the model has them | pwm, full modes |
 | `asus_custom_fan_curve` | the firmware takes eight points per fan; ours are lifted to the fan's slowest running speed and kept under (quiet) or over (performance) the firmware's own curve (#486) | `FanCurve.cpp`: quiet, performance |
@@ -2947,15 +2947,15 @@ is AOSP's USB policy file plus a `usb_device bit-perfect output` mix port (`AUDI
 profiles: the audio HAL fills them from the connected DAC, as for the normal USB port, and opens the PCM with exactly
 the requested rate and format). Apps that know the API use `AudioManager.setPreferredMixerAttributes()` with
 `MIXER_BEHAVIOR_BIT_PERFECT`. **Settings > Sound > Audio > Bit-perfect USB audio** (off by default,
-`persist.sys.pc.audio.usb_bitperfect`) does the same for every player: `patches/frameworks/av/0001` makes the audio
+`persist.sys.pc.audio.usb_bitperfect`) does the same for every player: our frameworks/av (46cd3fb793) makes the audio
 policy give a media track on a USB output the bit-perfect path, with the track's own configuration, when the DAC has
 it. It applies from the next track. A player that sends a rate or format the DAC lacks is mixed as usual.
 The volume keys never touch the samples of a bit-perfect track: the volume goes to the DAC's own volume control
-(`PCM Playback Volume` or similar), as on an iPhone. `patches/hardware/interfaces/0016` makes the audio HAL set that
+(`PCM Playback Volume` or similar), as on an iPhone. Our hardware/interfaces (d1785fde9f) makes the audio HAL set that
 control by the dB scale the DAC declares, so each step of the volume curve is the attenuation it should be, and
 volume 0 also turns off the control's switch when the DAC has one. A DAC without a volume control plays at full
 scale. A player that opens its 24-bit tracks as float (Apple Music) is covered
-by `0003`: the DAC's 32-bit format at the track's own rate is used and AudioTrack converts the float samples to
+by frameworks/av 03fbd1c851: the DAC's 32-bit format at the track's own rate is used and AudioTrack converts the float samples to
 integers as the app writes them (lossless for 24-bit content). That needs the DAC to have 32-bit at that rate;
 otherwise the track is mixed as usual.
 `dumpsys media.audio_policy` shows the port under the `usb` module and the active choice under "Preferred mixer audio
@@ -3075,8 +3075,8 @@ resized before its surface exists. Apps that exited in that gap now start
 
 ## Single bar
 
-Settings > System > Single bar (`Settings.Secure` `pc_single_bar`, 0 when unset) puts the PC's two bars
-in one. The top status bar goes away (its window has no top inset) and the taskbar holds everything:
+Settings > System > Taskbar > Layout > Single bar (`Settings.Secure` `pc_single_bar`, 0 when unset) puts the PC's
+two bars in one. The top status bar goes away (its window has no top inset) and the taskbar holds everything:
 the 3 navigation buttons at the left end (Launcher3's `TaskbarNavLayoutter`) and, at the right end,
 SystemUI's desktop status bar contents: activity, media and keyboard language chips, notifications, clipboard, status icons
 and, last, the clock and date. That is a small SystemUI window at the bottom right, as tall as
@@ -3089,7 +3089,7 @@ opens the quick settings with the notifications stacked above them in the same c
 click outside or on the button closes both. The bell's unread dot shows on that button. The two bars layout keeps
 the bell and the status icons apart.
 
-Two more options sit next to it in Settings > System:
+More options sit on the same page, Settings > System > Taskbar:
 
 - **Classic layout** (`pc_classic_bar`, 0 when unset, only with the Single bar): the apps button and the app icons
   start at the left edge, like Windows 10, and Back, Home and Overview go to the right end, after the status
@@ -3100,7 +3100,7 @@ Two more options sit next to it in Settings > System:
   theme, inside its pill with room around it). The app icons are 22 dp with Google's Material look (`PcBar.MaterialTileLook`): a round state layer under the pointer, no tile behind the focused app, and a pill under the icon in the palette's primary color, short for an open app, long for the focused one, grey when minimized. In the notification center the Clear all button works in both bar layouts: on a wide screen
   the notification stack is never made untouchable when Quick Settings opens with it. A change in the width of the status contents lays the icons out again, it does not recreate the taskbar.
 - **Dock mode** (`pc_bar_dock`, 0 when unset, two bars and Single bar, not the classic layout): the taskbar floats
-  10 dp above the screen edge, centered and as wide as what it holds, and grows or shrinks with every app, status
+  6 dp above the screen edge, centered and as wide as what it holds, and grows or shrinks with every app, status
   icon or badge. In the Single bar the dock holds the apps, the status area and Back, Home and Overview at its right
   end, with a line between them; with two bars it holds the apps, then the buttons. The launcher centers the group around the status
   width SystemUI reports (`pc_status_width_px`) and says where the status area ends (`Settings.System`
@@ -3176,7 +3176,7 @@ Two more options sit next to it in Settings > System:
   bar). `LauncherProxyService` moves the gesture up to the top edge and sets the expansion intent from its x.
 
 **Look of the bars.** Frosted with Transparency and blur (above), else solid surfaces in the theme's colors (light or
-dark with the system). The Single bar floats 10 dp above the bottom edge, 10 dp from the sides, 56 dp tall with 16 dp corners and a
+dark with the system). The Single bar floats 6 dp above the bottom edge, 10 dp from the sides, 56 dp tall with 16 dp corners and a
 short shadow: Back, Home and Overview in one pill at the left; the Start button (`ic_taskbar_all_apps_start`, a 22 dp
 glyph on a rounded pill that takes the palette's accent container while the app list is open) and the apps at the center (30 dp icons in 46 dp buttons, the 3 buttons too, all on one center line:
 an open app has a short grey mark, the focused one a tile and a long mark in the accent color); the status icons in a
@@ -3184,15 +3184,13 @@ pill, the time over the date and the notifications button with a count badge at 
 is solid, its items where they were (the status icons in a pill), and the taskbar (52 dp, edge to edge) has the apps
 at the center and the buttons at the right. The classic layout is 50 dp, edge to edge.
 
-Changing the layout restarts SystemUI, and the window manager removes the desks (root tasks of the shell) with the
+Changing the layout restarts SystemUI and recreates the taskbar (both read the setting when they start), so the
+change is live after a moment. The window manager removes the desks (root tasks of the shell) with the
 process. Before it ends, SystemUI moves the open windows out of the desks (`PcSingleBarRestartStartable`), and the
 new shell puts them back on its desk (`DesktopTasksController.adoptParkedDesktopTasks`): the apps stay open and the
 taskbar brings them up with one click. The sizes and colors live in
 Launcher3's `taskbar/pc/PcBar.kt` and SystemUI's `desktop/PcBarSettings.kt` and `PcBarColors.kt`; the taskbar
 reserves the bar and its gap (`DisplayLayout` uses the same height for the desktop's maximize bounds).
-
-SystemUI and the taskbar read the setting when they start. On a change SystemUI ends its process (the
-system starts it again) and the taskbar is recreated, so the switch is live after a moment.
 
 The notifications in that panel never fade out as the quick settings expand: in the shade's dual mode AOSP fades
 them on a narrow screen, where the quick settings cover them, but on a wide screen (smallest width 600 dp or more)
@@ -3307,8 +3305,15 @@ Not started, in rough order:
 | `audio/`, `wifi/`, `camera/` | HAL configuration; `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hardware block (Android does not follow rfkill); `wifi/pc-radio-keys` sends the airplane mode, Wi-Fi and Bluetooth keys to Android's switches instead of rfkill-input |
 | `keyboard/` | the AT keyboard's IDC, and `pc-keymap`, which names a laptop's extra keys from systemd's keyboard hwdb (`60-keyboard.hwdb`, LGPL-2.1-or-later, `NOTICE.md`) and our own records for machines it does not list (`61-pc-keyboard.hwdb`) |
 | `sepolicy/` | vendor policy, and system_ext policy in `sepolicy/public` and `sepolicy/private` (SELinux is permissive while it is completed) |
+| `health/` | `android.hardware.health-service.pc`, the health HAL (see Battery) |
+| `browser/` | `fetch_chromium.sh` and `chromium.mk`, the default browser (see Default browser) |
+| `a11y/` | `fetch_a11y.sh`, `a11y.mk` and `pc-espeak-voices.sh`: BackTalk and eSpeak NG (see Screen reader and speech engine) |
+| `editions/` | the overlays, overlay configs, preferred apps and `PcPreferredApps` that differ between the microG and the Google apps edition |
+| `ndk-translation-fixes/` | the byte patches for libndk_translation (see ARM apps) |
+| `usbmodeswitch/` | `pc-usb-modeswitch`, which takes USB Wi-Fi dongles out of their driver CD mode |
+| `waydroid_x86_64/` | the board files of the `lineage_waydroid_x86_64` target (see Waydroid images) |
 
-Tests: `python3 -m unittest` in `kernel/`, `initrd/`, `iso/`, `secureboot/`, `vulkan/`, `terminal/`, `bootlog/`, `touch/`, `rootdir/` and `addons/`, and `test_local_manifest.py` at the root; `secureboot/sb_boot_test.py` boots an ISO in QEMU.
+Tests: `python3 -m unittest` in `kernel/`, `initrd/`, `iso/`, `secureboot/`, `vulkan/`, `terminal/`, `bootlog/`, `touch/`, `rootdir/`, `addons/` and `waydroid_x86_64/`, and `test_local_manifest.py` at the root; `secureboot/sb_boot_test.py` boots an ISO in QEMU.
 
 ## Trying it in a VM
 
@@ -3328,14 +3333,14 @@ device/pc/pc_x86_64/iso/run_vm.sh --virtio-tablet # virtio-tablet-pci: absolute 
 
 The mouse is relative (`usb-mouse`) unless `--tablet` or `--virtio-tablet` starts QEMU with its
 absolute pointing device instead. Both tablets are touch screens here (`touch/idc/QEMU_Tablet.idc`,
-`patches/frameworks/native`): a click is a touch down at the pointer's absolute position, a drag moves
+our frameworks/native fork, 4bcd92a7d8): a click is a touch down at the pointer's absolute position, a drag moves
 it, and a release lifts it. Android draws no cursor for a touch screen, so these two options pass
 `show-cursor=on` to QEMU's display; without it a tablet is blind clicking (QEMU 10 dropped the old
 `-show-cursor` option, use the display suboption). VMware's VMMouse is the same kind of absolute device without
 `BTN_TOUCH`; `pc-drivers.sh` switches it back to plain PS/2 at boot, so VMware hands over a relative
 mouse with the VM's default settings (click into the window to capture it, Ctrl+Alt releases it). On VMware,
 turn on "Accelerate 3D graphics": vmwgfx and Mesa's svga driver show the desktop with the RGBA
-fixes in `kernel/patches/0004`, `0005` and `patches/external/mesa3d/0002`. VirtualBox needs VMSVGA with 3D acceleration. QEMU's virtio-gpu does not come back from suspend:
+fixes in `kernel/patches/0004`, `0005` and external/mesa3d 879d8ce29. VirtualBox needs VMSVGA with 3D acceleration. QEMU's virtio-gpu does not come back from suspend:
 the VM has no S3/S4, and Android keeps the screen on when it finds the CPU's hypervisor flag.
 
 ## ARM apps
@@ -3445,15 +3450,15 @@ adds Google's services, Play Store and the rest when the build runs with `WITH_G
 `lineage_pc_x86_64.mk` then skips microG, as the package names are the same. Without the folder or the
 flag, nothing changes.
 
-**Google apps as an add-on (no Google apps ISO, one OTA).** Every ISO is the microG edition. The Google services are an
-add-on, `google-apps`, added from System updates (Add-ons) like the Chrome add-on, or from the first start setup's page.
-20261216-1540 is the last release with a Google apps OTA. From the next release there is one OTA, the microG system, for
-every install: on a Google apps edition install the System updates app downloads that OTA together with the
+**Google apps as an add-on (one ISO, one OTA).** There is one ISO, `lineage-pc-combined-<stamp>.iso`, with microG built
+in. The Google services are an add-on, `google-apps`, added from System updates (Add-ons) like the Chrome add-on, or
+from the first start setup's page. 20261216-1607 was the last release with a Google apps OTA; since then there is one
+OTA, the microG system, for every install: on a Google apps edition install the System updates app downloads that OTA together with the
 `google-apps` add-on made for the same build and applies both at once, so the first start of the new system already
 has Google Play services, the Play Store, Chrome and the Google apps, with the same Google device ID and Play Store data
 (docs/UPDATES.md, "One update for every edition"). `make_addon.py google-apps --from DIR --version V --build B -o ZIP` makes it
 from the same reference folder as the Google apps edition (`GOOGLE_REF`, `~/android/gbos-ref`). It holds everything the
-Google apps edition has beyond microG, so the microG ISO plus the add-on is the Google apps edition: Chrome and its
+Google apps edition has beyond microG, so the ISO plus the add-on is the Google apps edition: Chrome and its
 library, Google's Android System WebView, the Google Play services APEX, the Services Framework, the Play Store, ConfigUpdater, the Googlebook's apps
 (Camera, Photos, Clock, Calendar, Calculator, Text, Viewer, Gboard, TalkBack, Google's voice), the edition overlay
 config, and their permission files: the privileged allowlists (`privapp-permissions-google-p.xml`, `-se.xml`, the
@@ -3510,9 +3515,8 @@ yet (it finds the folder by its inode). An install whose add-on went away before
 A Play services module update staged as an APEX (`/data/apex/active/com.google.android.gmssystem@*.apex`) is deleted
 too: apexd no longer activates it without the add-on's copy. The Google accounts stay in Android's account list; microG
 asks to sign in again. The other Google apps follow AOSP: one the Play Store never updated goes away with its data, and an
-updated one (Chrome, Photos...) stays as an ordinary app the person can uninstall. Android's factory reset wipes
-nothing on these PCs: there is no `/misc` partition for recovery's command (`fstab.pc`), so uncrypt's `setup-bcb` fails
-and `RecoverySystemService` stops at "rebootRecoveryWithCommand failed to setup BCB" without a restart.
+updated one (Chrome, Photos...) stays as an ordinary app the person can uninstall. Erase all data (Settings > System >
+Reset options) clears all of it too: pc-init formats the data on the next boot (see Factory reset, #531).
 
 **Google apps right from the installer.** The installer's install screen has **Include Google apps** (live installs;
 on by default only when the stick has the add-on, below). With it on, the new install gets the `google-apps` add-on in its `addons/` before its first start,
@@ -3522,7 +3526,8 @@ it (below), else downloaded from the online list (needs the internet in the live
 so and the install can go on without them). PcInstaller README, "Include Google apps".
 
 **Google apps in the live session.** Put the add-on zip of the same release as the ISO, as downloaded
-(`google-apps-<version>-<stamp>.zip` from `https://download.capivapp.com.br/addon/`, the `url` of the `google-apps`
+(`google-apps-<release>-<build>.zip`, such as `google-apps-20261226-1213-1798313910.zip`, from
+`https://download.capivapp.com.br/addon/`, the `url` of the `google-apps`
 entry in lineage-pc-updates' `updates.json`; do not unpack it), in a folder `lineage-pc-addons` at the root of the
 stick:
 
@@ -3781,8 +3786,8 @@ Both are in `/product/app` (`PcBackTalk`, `PcEspeak`) and keep their upstream si
 
 ## Writing the stick
 
-Write the ISO as a disk image (Rufus's DD mode, balenaEtcher, `dd`). Rufus's ISO mode copies the files to an NTFS
-stick (`system.img` is over FAT32's 4 GB): the ISO holds the EFI partition's files in `EFI/BOOT` for it, and its GRUB
+Write the ISO as a disk image (Rufus's DD mode, balenaEtcher, `dd`). Rufus's ISO mode copies the files to a FAT32 or
+NTFS stick (`system.img` is an EROFS image under FAT32's 4 GB): the ISO holds the EFI partition's files in `EFI/BOOT` for it, and its GRUB
 finds the stick by `lineage/install-live.id` when the ISO's UUID is not there.
 
 ## Multiboot sticks (Ventoy)
@@ -3855,7 +3860,7 @@ license (see Credits).
   - The [minigbm](https://github.com/mateusseiboth/android_external_minigbm) and [aospext](https://github.com/mateusseiboth/android_glodroid_aospext) forks come from android-generic.
 - [facetimehd](https://github.com/patjak/facetimehd) by Patrik Jakobsson and contributors (GPL-2.0): the FaceTime HD camera driver, built by `kernel/build_facetimehd.sh`; [facetimehd-firmware](https://github.com/patjak/facetimehd-firmware): where the offsets and checksums of Apple's firmware and sensor files in `rootdir/pc-facetimehd-firmware.sh` come from. The firmware is Apple's and is downloaded from Apple, never shipped.
 - [vd55g0-linux-driver](https://github.com/STMicroelectronics/vd55g0-linux-driver) by STMicroelectronics (GPL-2.0): the VD55G0 sensor driver of the Surface Pro 9 IR camera, built by `kernel/build_vd55g0.sh` from our fork; its Surface support (ACPI, supplies, IR emitter, RAW10) is XCraftTM's patch from #228.
-- [KernelSU](https://github.com/tiann/KernelSU) by weishu and contributors (GPL-2.0 for the kernel module): the optional root of the KernelSU boot entry, built by `kernel/build_kernelsu.sh` from our fork ([mateusseiboth/KernelSU](https://github.com/mateusseiboth/KernelSU), branch `lineage-24.0`). Its manager is upstream's APK, not shipped.
+- [KernelSU](https://github.com/tiann/KernelSU) by weishu and contributors (GPL-2.0 for the kernel module): the KernelSU root (on by default, turned off in Settings > System > KernelSU or with the boot entry without it), built by `kernel/build_kernelsu.sh` from our fork ([mateusseiboth/KernelSU](https://github.com/mateusseiboth/KernelSU), branch `lineage-24.0`). Its manager is upstream's APK, not shipped.
 - [BackTalk](https://github.com/trypsynth/backtalk) (Apache-2.0): the screen reader of the microG edition, and [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) for Android: its speech engine. Both APKs are upstream's, fetched by `a11y/fetch_a11y.sh`, not changed.
 - [Android-x86](https://www.android-x86.org): the original Android-on-PC work, including installing into a folder and booting through GRUB.
 - [GloDroid](https://github.com/GloDroid): aospext (Mesa built inside the Android build) and minigbm's gbm_mesa backend.
