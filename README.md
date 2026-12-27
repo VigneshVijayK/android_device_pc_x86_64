@@ -1075,6 +1075,11 @@ capture PCM only, named `DMIC capture dmic-hifi-0`. The audio HAL opened card 0'
 records nothing. `pc-audio.sh` now also takes, after the exact `DMIC` names above, the capture PCM of any non-USB card whose
 id has `dmic` or `pdm` in it, and publishes it as `vendor.audio.mic.alsa` (`CARD_2_DEV_0`); playback stays on card 0.
 No kernel option and no card reordering is needed.
+A card found by that name alone is set aside when card 0's HD Audio codec declares a fixed microphone pin
+(`[Fixed] Mic` in its codec file): the microphone then stays on card 0 (#650). On ACP 7 the kernel makes the
+`acppdmmach` card from the firmware's `_WOV` alone, and Lenovo's firmware returns 1 there even on laptops whose
+microphone is on the codec (Lenovo IdeaPad Slim 5 14AGP11, Conexant SN6140, where the ACP card recorded silence). The
+ACP laptops above have no fixed microphone pin on their codec and keep the ACP card.
 
 A headset in the 3.5 mm jack (#292) was never seen: a PC has no `/sys/class/switch/h2w`, `WiredAccessoryManager` logged
 "This kernel does not have wired headset support" and every recording used the built-in microphone. The kernel does report

@@ -213,12 +213,18 @@ find_mic() {
         ls -d "$card"/pcm*c 2>/dev/null | head -n 1 | sed 's|$|/info|'
         return
     done
+    has_codec_mic && return
     find_dmic_pcm
 }
 
 # The capture PCM of any card that is not USB and is named for a digital microphone (DMIC or PDM, whatever
 # the card's own id is). The exact names above come first: a SOF card has several DMIC PCMs, and only
 # one of them is the 48 kHz one.
+# Such a card is only a name, and on an ACP 7 machine the kernel makes it from the firmware's _WOV alone
+# (acppdmmach, snd_acp_legacy_mach). Lenovo's firmware returns 1 there even when the microphone is on the
+# HD Audio codec: a Lenovo IdeaPad Slim 5 14AGP11's SN6140 declares it ("Pin Default 0x95a60120: [Fixed] Mic
+# at Int Top"), and the ACP card recorded silence (#650). The ACP laptops whose microphone is on the ACP card
+# (#303, #292, acp63 boards) have no fixed microphone pin on their codec, so a codec that declares one wins.
 find_dmic_pcm() {
     for card in /proc/asound/card[0-9]*; do
         [ -f "$card/usbid" ] && continue
@@ -285,15 +291,22 @@ publish_headset() {
     publish_pcm c "$HEADSET_MIC_PCM" vendor.audio.headset_mic.alsa "headset microphone"
 }
 
-# Whether card 0's codec has a microphone soldered in: a pin whose default configuration is Fixed (or Both)
-# and is a Mic ("Pin Default 0x90a60130: [Fixed] Mic at Int N/A"). A desktop's microphone pins are jacks
-# ("[Jack] Mic at Ext Rear"), which have capture PCMs even with nothing plugged in. A card 0 without a
-# codec file (not HD Audio) is taken to have one, so nothing changes there.
-has_builtin_mic() {
-    codecs=$(ls /proc/asound/card0/codec#* 2>/dev/null) || return 0
-    [ -n "$codecs" ] || return 0
+# Whether card 0's HD Audio codec has a microphone soldered in: a pin whose default configuration is Fixed
+# (or Both) and is a Mic ("Pin Default 0x90a60130: [Fixed] Mic at Int N/A"). A desktop's microphone pins are
+# jacks ("[Jack] Mic at Ext Rear"), which have capture PCMs even with nothing plugged in. False for a card 0
+# without a codec file (not HD Audio).
+has_codec_mic() {
+    codecs=$(ls /proc/asound/card0/codec#* 2>/dev/null) || return 1
+    [ -n "$codecs" ] || return 1
     echo "$codecs" | while read -r codec; do cat "$codec"; done |
         grep -qE 'Pin Default 0x[0-9a-f]+: \[(Fixed|Both)\] Mic'
+}
+
+# Whether the PC has a microphone of its own, for the USB fallback: card 0's codec has one, or card 0 has
+# no codec file (not HD Audio), which is taken to have one, so nothing changes there.
+has_builtin_mic() {
+    ls /proc/asound/card0/codec#* >/dev/null 2>&1 || return 0
+    has_codec_mic
 }
 
 # The name the HAL takes for a PCM, "CARD_<n>_DEV_<m>", from its /proc/asound/card<n>/pcm<m>c/info.
