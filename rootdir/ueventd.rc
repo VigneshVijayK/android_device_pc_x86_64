@@ -14,11 +14,11 @@ modalias_handling enabled
 # Brightness: the composer (drm_hwcomposer, user system) writes the panel's backlight itself.
 /sys/class/backlight/*    brightness    0664   system     system
 
-# Keyboard backlight of MacBooks (applesmc): system_server writes it when the keyboard backlight keys are pressed (#158).
-/sys/class/leds/smc::kbd_backlight    brightness    0664   system     system
-# Keyboard backlight of the Wilco EC (Dell Latitude 7410 Chromebook Enterprise, wilco_ec), found through
-# keyboard/Vendor_0001_Product_0001_Version_ab83.idc (#448).
-/sys/class/leds/platform::kbd_backlight    brightness    0664   system     system
+# Keyboard backlights: system_server (EventHub, user system) writes the LED a keyboard's IDC or its own LED names when
+# the keyboard backlight keys are pressed, and retries every ~100 ms while the write fails. Every driver's LED: MacBooks
+# (smc::kbd_backlight, #158), the Wilco EC through keyboard/Vendor_0001_Product_0001_Version_ab83.idc
+# (platform::kbd_backlight, #448), ASUS laptops and the ROG Flow Z13 (asus::kbd_backlight, #486), ThinkPads, Dell.
+/sys/class/leds/*kbd_backlight    brightness    0664   system     system
 
 # i915's GPU error state (the process behind a GPU HANG): root-only from the kernel, and the Diagnostics app (user
 # system) copies it into the logs zip (#387).
