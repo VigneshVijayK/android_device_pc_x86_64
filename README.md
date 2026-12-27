@@ -5,9 +5,16 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 
 ## Download
 
-- ISOs: [SourceForge](https://sourceforge.net/projects/capivaos/files/android-17/) or the faster
-  [Google Drive mirror](https://drive.google.com/drive/folders/1AagGNpQH3B95SoMwQtx95HVGm5BQeh1N?usp=drive_link).
-- Installed systems update themselves from the **System updates** app.
+- ISO: one combined image, `lineage-pc-combined-<stamp>.iso`, with microG built in. The newest one is always at
+  [download.capivapp.com.br/ISO/lineageos-pc-latest.iso](https://download.capivapp.com.br/ISO/lineageos-pc-latest.iso)
+  (checksum in `lineageos-pc-latest.iso.sha256` beside it); the dated ISOs are on the
+  [Google Drive mirror](https://drive.google.com/drive/folders/1AagGNpQH3B95SoMwQtx95HVGm5BQeh1N?usp=drive_link) and
+  [SourceForge](https://sourceforge.net/projects/capivaos/files/android-17/).
+- Google apps (Google Play services, the Play Store and Google's apps) are an add-on, not another ISO: **Include Google
+  apps** in the installer, the Google apps page of the first-run setup, or later System updates > Add-ons (see
+  [Google services](#google-services)).
+- Installed systems update themselves from the **System updates** app; updates, patches and add-ons come from
+  `download.capivapp.com.br`.
 
 ## Status
 
@@ -19,13 +26,13 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | Boot | `pc-init` initrd (folder install, live ISO); the live ISO boots to the desktop in QEMU/KVM; UEFI Secure Boot through shim + MOK checked in QEMU (shim, GRUB, signed kernel) |
 | HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth with the profiles of a PC, USB cameras, IIO sensors (accelerometer, gyroscope, magnetometer, rotation vector, light), our Power HAL. They start in QEMU; real hardware is tested one PC at a time, see [Tested devices](#tested-devices) |
 | Installer | `PcInstaller` app + `pc-installd` root service ([packages/apps/PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller)), UEFI and BIOS, install, update (also from a USB drive on an installed system) and removal; GRUB's BIOS boot sector checked in QEMU, Android not yet booted |
-| Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3; runs in QEMU/KVM (screenshots below) |
+| Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3; runs in QEMU/KVM (screenshots below). Desktop windows by default with three-button navigation; tablet mode and the touch-first tablet UI are options the person turns on |
 | Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland |
 | ARM apps | arm64 through libndk_translation (Berberis), 32-bit ARM through Intel Houdini 14, both from a local-only vendor folder |
-| Google services | microG by default; a Google apps edition for builders who bring the files themselves |
+| Google services | microG in every image; Google Play services, the Play Store and Google's apps as the `google-apps` add-on (installer, first-run setup or System updates), made from a Googlebook image's files, which are not in the public tree |
 | Browser | Chromium "Android Desktop" (Google's snapshot builds, fetched by the builder, signed with our key); Jelly when the fetch or the key is missing |
-| Screen reader and voice | microG edition: BackTalk (`fyi.quin.backtalk`) and eSpeak NG (`com.reecedunn.espeak`), fetched by the builder; Google apps edition: TalkBack and Google's voice |
-| Remote desktop | CapivaRDP ([rdp-client-android](https://github.com/mateusseiboth/rdp-client-android), `br.com.capivapp.rdpclient`), the owner's signed APK from the local `vendor/capivapp` (never pushed), in both editions; builds without it lack the app |
+| Screen reader and voice | BackTalk (`fyi.quin.backtalk`) and eSpeak NG (`com.reecedunn.espeak`), fetched by the builder; with the Google apps add-on, TalkBack and Google's voice in their place |
+| Remote desktop | CapivaRDP ([rdp-client-android](https://github.com/mateusseiboth/rdp-client-android), `br.com.capivapp.rdpclient`), the owner's signed APK from the local `vendor/capivapp` (never pushed), in the official images; builds without it lack the app |
 | Surface | linux-surface kernel patches, touch screen and pen (iptsd), sensors, Type Cover keyboard, Pro 7 microphones |
 | Updates | **System updates** applies one-file updates and patches to an installed system ([docs/UPDATES.md](docs/UPDATES.md)) |
 | Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation; runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder |
@@ -46,18 +53,19 @@ device/pc/pc_x86_64/patches/apply.sh
 
 `patches/apply.sh` applies the few fixes this tree carries for projects it does not fork
 (`patches/<project path>/*.patch`, with `git am`, so the original author stays); run it again after every
-`repo sync`, it skips what a project already has. Today: Mesa's BLORP fix for Sandy Bridge and older
-Intel graphics from Mesa 26.1.2 (garbled text and images on Mesa 26.1,
-[mesa#15435](https://gitlab.freedesktop.org/mesa/mesa/-/issues/15435)), a Bluetooth stack fix that
+`repo sync`, it skips what a project already has. Among them: a Bluetooth stack fix that
 lets old controllers without Low Energy (Bluetooth 2.1/3.0, such as the Atheros AR3011) turn on with
-Classic only, instead of crashing the Bluetooth process in a loop, Mesa svga's RGBA and RGBX window
-buffers for VMware, a fix to the default Bluetooth HAL, which spun on short rfkill reads at full CPU
-and flooded logcat (Realtek RTL8852BU), the audio HAL opening the built-in microphone's PCM on SOF cards
-(Surface Pro 7), inputflinger counting a Surface Type Cover as an alphabetic keyboard, and linkerconfig
+Classic only, instead of crashing the Bluetooth process in a loop, linkerconfig
 letting the system namespace load from `/system/${LIB}/arm`, where Houdini keeps its helper for 32-bit ARM
 apps (see [ARM apps](#arm-apps)), and ANGLE ignoring a texture unit at or above
 `GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS` in a context without error checking (`EGL_CONTEXT_OPENGL_NO_ERROR_KHR`)
 instead of writing past its per-unit arrays, which crashed Genshin Impact on high environment quality (#561).
+Fixes that used to be patches here are now commits in our forks (see the Forks table): Mesa's BLORP fix for Sandy
+Bridge and older Intel graphics from Mesa 26.1.2 (garbled text and images on Mesa 26.1,
+[mesa#15435](https://gitlab.freedesktop.org/mesa/mesa/-/issues/15435)) and svga's RGBA and RGBX window buffers for
+VMware (`external/mesa3d`), the default Bluetooth HAL, which spun on short rfkill reads at full CPU and flooded logcat
+(Realtek RTL8852BU), and the audio HAL opening the built-in microphone's PCM on SOF cards (Surface Pro 7)
+(`hardware/interfaces`), and inputflinger counting a Surface Type Cover as an alphabetic keyboard (`frameworks/native`).
 MediaProvider's FUSE daemon (`patches/packages/providers/MediaProvider`) sees what the Linux containers change in
 the storage: they write `/data/media/<userId>` through their own mount, past FUSE, and with lookups and
 attributes kept forever and a writeback cache, Files and every other app kept a file's old size, date and contents
@@ -128,7 +136,7 @@ two that live outside the Android tree).
 | [CapivaConnect](https://github.com/mateusseiboth/android_packages_apps_CapivaConnect) | **CapivaConnect**, the link with your phone (the CapivaConnect phone app, KDE Connect protocol): the phone panel in the status bar with battery, signal, what plays, recent photos, notifications with reply and calls, plus files, links and clipboard both ways. Off until switched on in Settings > Connected devices, where a QR code leads to the phone app. |
 | [PcRemote](https://github.com/mateusseiboth/android_packages_apps_PcRemote) | **Remote desktop**: lets another computer connect to this one by RDP, switched on in Settings. |
 | [PcAdBlock](https://github.com/mateusseiboth/android_packages_apps_PcAdBlock) | **Ad blocking** for every app, from block lists you add by URL (Settings > Network & internet). |
-| [PcRoot](https://github.com/mateusseiboth/android_packages_apps_PcRoot) | **Root access**, off by default: `su`, the root service and a root manager (Settings > System > Root access). |
+| [PcRoot](https://github.com/mateusseiboth/android_packages_apps_PcRoot) | **Root access**, off by default: `su`, the root service and a root manager (Settings > System > Root access). Hidden while KernelSU runs, see [Root access](#root-access). |
 | [PcKeyMapper](https://github.com/mateusseiboth/android_packages_apps_PcKeyMapper) | **Key Mapper**: turns keys and the mouse into touches on the screen, per game. `Ctrl+Shift+K` places the controls over the game: taps, a joystick on WASD or the arrows, and aiming with the mouse. |
 | [PcGames](https://github.com/mateusseiboth/android_packages_apps_PcGames) | **Games**: one full-screen place for the Android and Linux games, made for the controller, and the instant replay, which keeps the last minutes of the screen and the sound and saves them to Movies/Replays (off until switched on in the hub). |
 | [PcClipboard](https://github.com/mateusseiboth/android_packages_apps_PcClipboard) | Clipboard history: texts, images and links copied recently, one click away in the status bar. |
@@ -153,7 +161,7 @@ two that live outside the Android tree).
 | [frameworks/base](https://github.com/mateusseiboth/android_frameworks_base) | The desktop: status bar with media chip (equalizer and title, a click opens the media player), clipboard button, notification cards, windows, task bar, Single bar, lid and power button behavior (SystemUI, WM Shell and the window manager). |
 | [Launcher3](https://github.com/mateusseiboth/android_packages_apps_Launcher3) | The desktop (icons, files and apps dropped on it, Linux apps), app list and task bar, icon packs and per-app icon and name editing. |
 | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) | The desktop's overlays and feature flags. |
-| [Settings](https://github.com/mateusseiboth/android_packages_apps_Settings) | Settings for a computer: monitors, battery only when there is one, remote desktop, Power (profile, turbo, idle states, power limits, fan curve, power button), screen timeout on battery and when plugged in on a laptop, Single bar, Root access, ad blocking and the network manager's pages, and Adaptive brightness only on a PC with a light sensor. |
+| [Settings](https://github.com/mateusseiboth/android_packages_apps_Settings) | Settings for a computer: monitors, battery only when there is one, remote desktop, Power (profile, turbo, idle states, power limits, fan curve, power button), screen timeout on battery and when plugged in on a laptop, Single bar, Root access, KernelSU, ad blocking and the network manager's pages, and Adaptive brightness only on a PC with a light sensor. |
 | [SetupWizard](https://github.com/mateusseiboth/android_packages_apps_SetupWizard) | The first-boot setup (PC setup pages, see "First-run setup"); not shown on the live ISO. |
 | [frameworks/native](https://github.com/mateusseiboth/android_frameworks_native) | SurfaceFlinger with two screens: the built-in one paces the frames. |
 | [Connectivity](https://github.com/mateusseiboth/android_packages_modules_Connectivity) | Local network access for the Linux containers. |
@@ -164,6 +172,16 @@ two that live outside the Android tree).
 | [logging](https://github.com/mateusseiboth/android_system_logging) | System apps read the logs without a consent dialog. |
 | [FreeRDP](https://github.com/mateusseiboth/FreeRDP) | FreeRDP, the RDP library behind the remote desktop and the RDP client. |
 | [iptsd](https://github.com/mateusseiboth/iptsd) | The touch screen and pen of Surface devices (linux-surface's daemon, built for Android). |
+| [linux-surface](https://github.com/mateusseiboth/linux-surface) | The Surface kernel patches `build_kernel.sh` takes (see "Surface devices"). |
+| [Mesa](https://github.com/mateusseiboth/android_external_mesa3d) | AOSP's Mesa with our fixes (nouveau, VMs, hasvk, the panel's render node, BLORP on old Intel graphics, svga window buffers). |
+| [hardware/interfaces](https://github.com/mateusseiboth/android_hardware_interfaces) | The audio HAL on a PC's sound cards (the PCM each device names, headset jack, HDMI and DisplayPort from the display's ELD, built-in microphone processing), the external camera HAL for webcams, and Bluetooth and health HAL fixes. |
+| [frameworks/av](https://github.com/mateusseiboth/android_frameworks_av) | Bit-perfect audio policy for USB DACs. |
+| [Wifi](https://github.com/mateusseiboth/android_packages_modules_Wifi) | Wi-Fi power save, PNO, UWB and Wi-Fi after the hotspot. |
+| [cros-codecs](https://github.com/mateusseiboth/android_system_cros-codecs) and [cros-libva](https://github.com/mateusseiboth/android_external_rust_cros-libva) | Hardware video decoding over VA-API, with i965's DRM_PRIME import and decoder fixes. |
+| [intel-vaapi-driver](https://github.com/mateusseiboth/android_external_intel-vaapi-driver) | The i965 VA-API driver for Intel graphics older than Broadwell (see "Sources"). |
+| [Recorder](https://github.com/mateusseiboth/android_packages_apps_Recorder) | Reports a microphone it cannot open instead of crashing (a desktop PC may have none). |
+| [KernelSU](https://github.com/mateusseiboth/KernelSU) | KernelSU's module for our kernel (see "Root access"). |
+| [broadcom-wl](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) | Broadcom's wl for the BCM4352, BCM4360 and the chips b43 has no firmware for. |
 
 ## Build
 
@@ -177,7 +195,8 @@ meson setup ... external/mesa3d  # see "Mesa host tools" below
 # once: Rust for NVK (see "Mesa host tools")
 rustup target add x86_64-linux-android i686-linux-android && cargo install bindgen-cli cbindgen
 device/pc/pc_x86_64/kernel/stage_firmware.sh          # /lib/firmware -> vendor/pc/firmware
-device/pc/pc_x86_64/kernel/build_kernel.sh            # -> out/kernel-pc (modules signed with your key; builds Broadcom's wl, the FaceTime HD driver and the Surface IR camera driver too)
+device/pc/pc_x86_64/kernel/build_kernel.sh            # -> out/kernel-pc (modules signed with your key; builds Broadcom's wl, the FaceTime HD driver, the Surface IR camera driver and KernelSU's module too)
+device/pc/pc_x86_64/kernel/fetch_microcode.sh         # -> out/microcode, the early CPU microcode build_iso.py puts in the initrd
 source build/envsetup.sh && lunch lineage_pc_x86_64-cp2a-userdebug && m systemimage
 python3 device/pc/pc_x86_64/iso/build_iso.py out/lineage-pc.iso   # signs GRUB and the kernel with your key
 ```
@@ -198,7 +217,8 @@ does is these public steps, in this order, from the top of the tree:
 repo sync -c --no-tags                                            # then, if you have a kernel/pc clone of your own: mv kernel/pc kernel/pc.old first
 device/pc/pc_x86_64/patches/apply.sh                              # patches for projects we do not fork
 device/pc/pc_x86_64/kernel/stage_firmware.sh                      # firmware for vendor/pc/firmware
-device/pc/pc_x86_64/kernel/build_kernel.sh                        # kernel, signed modules, wl, facetimehd, vd55g0
+device/pc/pc_x86_64/kernel/build_kernel.sh                        # kernel, signed modules, wl, facetimehd, vd55g0, kernelsu
+device/pc/pc_x86_64/kernel/fetch_microcode.sh                     # early CPU microcode for the initrd
 device/pc/pc_x86_64/browser/fetch_chromium.sh                     # default browser (needs your PC_CHROMIUM_CERT)
 device/pc/pc_x86_64/a11y/fetch_a11y.sh                            # BackTalk and eSpeak NG
 device/pc/pc_x86_64/secureboot/fetch_shim.sh                      # shim and MokManager
@@ -229,12 +249,14 @@ modules, the firmware, Chromium and the a11y apps. Check each one inside the ima
   `$PC_SECUREBOOT_KEYS` (default `../keys`). The build stops without it.
 - **Command:** `device/pc/pc_x86_64/kernel/build_kernel.sh` from the top of the tree (`config` only writes the
   `.config`). Outputs go to `out/kernel-pc`: `arch/x86/boot/bzImage` and `modules-install/lib/modules/<release>`,
-  including Broadcom's wl, the FaceTime HD driver and the Surface IR camera driver.
+  including Broadcom's wl, the FaceTime HD driver, the Surface IR camera driver and KernelSU's module.
 
 ### Trying a kernel without building Android
 
 The kernel builds without the Android tree, on any Linux machine (an ARM one too, cross-compiling); then
-`iso/remaster_iso.py` puts it and its modules into an official ISO, without root:
+`iso/remaster_iso.py` puts it and its modules into an ISO, without root. The ISO's `system.img` has to be ext4, as
+`build_iso.py` writes it: the official ISOs carry it as EROFS (half the download), which `remaster_iso.py` cannot edit
+(it changes the image with debugfs), so remaster an ISO built from the same tree:
 
 ```sh
 # the tree build_kernel.sh expects: kernel/pc (the kernel source as a git repository),
@@ -243,7 +265,7 @@ The kernel builds without the Android tree, on any Linux machine (an ARM one too
 PC_SECUREBOOT_KEYS=~/keys device/pc/pc_x86_64/kernel/build_kernel.sh all
 sbsign --key ~/keys/pc-secureboot.key --cert ~/keys/pc-secureboot.crt \
     --output bzImage.signed out/kernel-pc/arch/x86/boot/bzImage
-device/pc/pc_x86_64/iso/remaster_iso.py lineage-pc-gapps-<date>.iso lineage-pc-test.iso \
+device/pc/pc_x86_64/iso/remaster_iso.py lineage-pc.iso lineage-pc-test.iso \
     --kernel bzImage.signed --key ~/keys/pc-secureboot.der \
     --modules out/kernel-pc/modules-install/lib/modules/<release>
 ```
@@ -437,7 +459,8 @@ Kernel command line: `pc.src=<folder>` (default `lineage`), `pc.live=1` (data in
 `pc.persist=1` with `pc.live=1` (data in `LineageOS/userdata.img` on the stick, see below), `pc.addons=0` with
 `pc.live=1` (leave out the add-on zips of `lineage-pc-addons/`, see "Google apps in the live session"),
 `pc.previous=1` (boot the previous system), `pc.apex_reset=1` (remove the decompressed APEXes once), `pc.ksu=0`
-(start without KernelSU, which is otherwise loaded before Android starts, see "Root access"), `pc.id=<id>` (only a folder holding `install-<id>.id`; the
+(start without KernelSU, which is otherwise loaded before Android starts unless Settings > System > KernelSU is off;
+`pc.ksu=1` loads it even then, see "Root access"), `pc.id=<id>` (only a folder holding `install-<id>.id`; the
 live ISO uses `pc.id=live`, so a USB stick and an installed system never boot each other; a live boot also
 requires the folder's `kernel` to be the running one, read from the bzImage's version text, so an older live ISO kept on an
 internal disk is skipped and the stick that was booted is used, #290 #410), plus `androidboot.hardware=pc` and
@@ -592,8 +615,8 @@ or password, as on a phone. Settings > Security shows "Encrypted".
   is not empty, which would reboot the PC at every start. So the choice exists only when the data is new (a new
   install, or one whose data was removed); adding the marker to an install with data changes nothing. To encrypt an
   existing install, back up and install again without keeping the data. The marker's answer becomes
-  `ro.crypto.state` and `ro.crypto.type`. An in-place "Encrypt" button needs a data reset by pc-init and a screen in
-  System updates, which are not done.
+  `ro.crypto.state` and `ro.crypto.type`. pc-init can now erase the data (see Factory reset), but an "Encrypt" button
+  that writes the marker and erases the data from a running system is not done.
 - **How**: `rootdir/fstab.pc` has a `/data` line with `fileencryption=aes-256-xts:aes-256-cts:v2` that vold reads
   (nothing mounts from it; pc-init mounts `/data`). The kernel already has `FS_ENCRYPTION`, inline crypto and the
   AES-NI/XTS code. There is no metadata encryption (it needs `dm-default-key`, which only Android's common kernels
@@ -695,33 +718,46 @@ uninstalled, the app goes back to the global pack's icon or its own.
 The first start of an installed system runs a setup in the style of GNOME's initial setup, for a PC screen
 (keyboard and mouse first, touch too), light or dark with the system. It is `pc.PcSetupActivity` in
 [SetupWizard](https://github.com/mateusseiboth/android_packages_apps_SetupWizard), a Compose window with a hero
-panel, step marks and Back, Skip and Next (Alt+Left and Alt+Right work anywhere). Pages in order:
+panel, step marks and Back, Skip and Next (Alt+Left and Alt+Right work anywhere). Pages in order (`PcPage`):
 
 1. **Welcome**: the language (searchable).
-2. **Keyboard**: the layout of the physical keyboard (Japanese OADG109A included) with a field to try it.
-3. **Network**: Wi-Fi networks and the password; a cable counts as connected; Skip when offline; saved networks join
+2. **Accessibility**: Ctrl+Alt+Z runs the accessibility shortcut (`KeyGestureController`), once a feature is set for
+   it, and a button opens the accessibility settings. It comes right after the language, so someone who needs it finds
+   it before anything else.
+3. **Keyboard**: the layout of the physical keyboard (Japanese OADG109A included) with a field to try it.
+4. **Network**: Wi-Fi networks and the password; a cable counts as connected; Skip when offline; saved networks join
    with no password.
-4. **Time zone and clock**: time zone search, the 24-hour switch and **Hardware clock in local time** for a dual boot
+5. **Google apps**: installs the `google-apps` add-on through System updates (download, apply, restart), or says it
+   can be added later in System updates > Add-ons. Only shown when the Google apps are not in and not waiting for the
+   restart.
+6. **Time zone and clock**: time zone search, the 24-hour switch and **Hardware clock in local time** for a dual boot
    with Windows (the property `persist.sys.pc.rtc_local` of "Dual boot with Windows: the hardware clock", the same
    switch as in Settings).
-5. **Your name**: the user's name, the one the login screen shows. With Google apps it also shows the Google
+7. **Your name**: the user's name, the one the login screen shows. With Google apps it also shows the Google
    account, with the button that opens the add-account flow of Google Play services.
-6. **Taskbar**: single bar, two bars or classic with live previews; writes `pc_single_bar` and `pc_classic_bar` as
+8. **Restore apps and data**: from a backup (the page says so when no backup app is installed).
+9. **Screen lock**: none, a PIN or a password.
+10. **Taskbar**: single bar, two bars or classic with live previews; writes `pc_single_bar` and `pc_classic_bar` as
    Settings > System > Taskbar does, when the page is left.
-7. **Appearance**: light, dark or automatic (UiModeManager) and an accent color (the preset Wallpaper & style stores
+11. **Appearance**: light, dark or automatic (UiModeManager) and an accent color (the preset Wallpaper & style stores
    in `theme_customization_overlay_packages`), applied at once.
-8. **Privacy**: location (with Google Location Accuracy on the Google apps edition, microG's online location service
+12. **Privacy**: location (with Google Location Accuracy when Google apps are in, microG's online location service
    on microG) and diagnostics, the same consents the classic pages wrote.
-9. **Accessibility**: Ctrl+Alt+Z runs the accessibility shortcut (`KeyGestureController`), once a feature is set for it.
-10. **Ready**: summary and Start.
+13. **Ready**: summary and Start.
 
-The LineageOS pages that still make sense on a PC stay between the pieces (restore from a backup, device specific
-pages, biometrics and screen lock); SIM, recovery update, navigation, theme and the old Location and Features pages
-are not in the PC script (`raw/pc_wizard_script.xml`).
+The LineageOS pages that still make sense on a PC (device specific pages and biometrics) sit between the two pieces,
+after Your name; SIM, recovery update, navigation, theme and the old Location and Features pages are not in the PC
+script (`raw/pc_wizard_script.xml`). The setup leaves three-button navigation as it is (LineageOS's setup turned
+gestures on as it started); gestures are used only when the person picks them in Settings.
 
-- **Google apps edition**: Google's own setup runs first (welcome, network, account), unchanged. Its script
-  (`raw/wizard_script.xml`) then hands over to the PC setup (`pc_phase=gms`: keyboard to Ready, without the pages
-  Google already showed), whose Ready page sets `device_provisioned` and `user_setup_complete` (what the old Finish
+- **People added later** (on the login screen or in Settings > Users) get the PC setup too, with only the pages that
+  belong to the person: Welcome, Accessibility, Keyboard, Your name, Restore, Screen lock, Taskbar, Appearance, Privacy
+  and Ready (`raw/pc_wizard_script_user.xml`). The network, the Google apps, the time zone and the hardware clock
+  belong to the whole PC, and the first person already chose them.
+- **With Google apps** (the add-on put in by the installer, or an install of the former Google apps edition): Google's
+  own setup runs first (welcome, network, account), unchanged. Its script (`raw/wizard_script.xml`) then hands over to
+  the PC setup (`pc_phase=gms`: Accessibility, Keyboard, Time zone, Your name, Taskbar, Appearance, Privacy and Ready,
+  without the pages Google already showed), whose Ready page sets `device_provisioned` and `user_setup_complete` (what the old Finish
   page did) and goes on to Google's exit step.
 - **Live session** (`pc.live=1` on the kernel command line): the setup never shows. At every start SetupWizard sets the
   provisioning flags, turns off its own and Google's setup screens and goes to the launcher; language is the build's
@@ -884,7 +920,7 @@ no `Running old microcode` taint line; `cat /sys/devices/system/cpu/cpu0/microco
 
 Most PCs have no serial port, so the GRUB entry **LineageOS (debug: adb over network)** turns adb on over
 TCP 5555 from boot (`androidboot.pc.adb=1`, handled in `rootdir/init.pc.rc`), without opening Settings.
-Every installed system's GRUB menu has its own adb entry; otherwise press `e` on an entry and add `androidboot.pc.adb=1` to the `linux` line.
+Every installed system has its own adb entry, "LineageOS (<place>), debug: adb over network", in its "more options" submenu of the startup menu; otherwise press `e` on an entry and add `androidboot.pc.adb=1` to the `linux` line.
 Then, from another computer on the same network:
 
 ```
@@ -917,8 +953,8 @@ release the firmware sends (0xcf), so a long press opens what Settings sets for 
 assistant) instead of sleeping the PC like a short one. Before, KEY_POWER went down and up within microseconds
 however long the button was held. The first press after a start is still a whole stroke, as for the volume buttons.
 
-Surface keyboard covers (Type Cover) are classified as alphabetic keyboards by a patch in
-`patches/frameworks/native`; the kernel's Intel VMD is built in (`CONFIG_VMD`), so the initrd finds an NVMe
+Surface keyboard covers (Type Cover) are classified as alphabetic keyboards in our frameworks/native fork
+(inputflinger); the kernel's Intel VMD is built in (`CONFIG_VMD`), so the initrd finds an NVMe
 disk behind Intel RST on Surface, Dell and HP laptops. The Go 2 and Go 4 accelerometer and light sensor
 should work through the sensors HAL below (not yet confirmed on those devices).
 
@@ -927,7 +963,7 @@ interface `wlan0` here, not `mlan0` (`kernel/patches/`): Android's Wi-Fi only us
 When its firmware does not activate host sleep during a suspend (the Surface Pro 3 does not while the
 station is disconnected, which is always the case at that point: Android sets no WoWLAN trigger, so cfg80211
 disconnects first), the driver cancels the host sleep configuration and, as no WoWLAN trigger is set, suspends
-without it (`kernel/patches/0095`, #539). Before, the suspend was aborted with -14 again and again, and the
+without it (`kernel/patches-on-surface/0008`, #539). Before, the suspend was aborted with -14 again and again, and the
 configuration left in the firmware dropped broadcast frames (DHCP) after the wake until Wi-Fi was turned off and on.
 
 The Surface Pro 3's buttons (`MSHW0028`, `surface_pro3_button`) report nothing while the system sleeps: a power press
@@ -949,7 +985,7 @@ same link frequency and frame rate. Its IR camera (`SMO55F0`, ST VD55G0) is the 
 The Surface Pro 7's built-in microphones are DMICs behind the DSP, and its NHLT table is empty, so the kernel
 would leave the audio controller to legacy HDA (no microphone). A kernel patch (`kernel/patches/`) picks SOF
 for it by DMI and sets two DMICs. `rootdir/pc-audio.sh` then finds the card's `DMIC` capture PCM and sets
-`vendor.audio.mic.alsa` (`CARD_0_DEV_6`); the audio HAL patch in `patches/hardware/interfaces` opens that PCM
+`vendor.audio.mic.alsa` (`CARD_0_DEV_6`); the audio HAL in our `hardware/interfaces` fork opens that PCM
 for the built-in microphone (any SOF card gets it), instead of the headset's on device 0. `pc-mixer` turns on
 the DSP microphones' `Dmic0 Capture Switch`, which starts off on SOF cards (the level stays as the topology sets it).
 
@@ -962,7 +998,7 @@ driver, so every SOF PC waited the whole 40 s before its levels and PCMs were se
 audio was card 0 meanwhile (an ASUS Vivobook K6502HC, #552) nothing played for the first 45 s. Each path ls prints
 now counts as the card. The card has the headset jack ("Jack Out") on PCM 0 and the
 speakers ("Speaker") on another PCM, while the audio HAL opens device 0: `pc-audio.sh` sets
-`vendor.audio.speaker.alsa` (`CARD_0_DEV_2`) and the audio HAL patch `0008` opens that PCM for the speaker output.
+`vendor.audio.speaker.alsa` (`CARD_0_DEV_2`) and the audio HAL (`hardware/interfaces` fork) opens that PCM for the speaker output.
 `pc-mixer` also turns on the card's `Speaker Switch`, `Headphone Switch`, the amplifier's `DAC Switch` and the
 headset microphone's capture switches, which start off (on Linux the sof-soundwire UCM profile does it).
 Android has no wired headphone output on this card, so the jack plays nothing while the speaker output is routed.
@@ -1029,7 +1065,7 @@ The Lenovo Chromebook 500e Gen 3 (Google Boten, Jasper Lake, SOF with RT5682 and
 and its capture PCMs are `DMIC (*)` (device 5, 48 kHz) and `DMIC16kHz (*)` (device 6, 16 kHz only). With
 `vendor.audio.mic.alsa` set by hand the HAL still failed with `cannot set hw params: Invalid argument`: the topology's
 DMIC PCMs take two channels at least (and only some formats), and the HAL opened the PCM with exactly what the recording
-stream asks for, a single channel. The audio HAL patch `0013` reads the PCM's parameters (`pcm_params_get`) before opening
+stream asks for, a single channel. The audio HAL (`hardware/interfaces` fork) reads the PCM's parameters (`pcm_params_get`) before opening
 a built-in capture PCM and uses the closest format and channel count it takes, then converts to the stream's in the capture
 thread (S16/S24/S32/float, extra microphones dropped, mono as the mean of the first two). The sample rate is never changed:
 the 48 kHz `DMIC (*)` is the one `pc-audio.sh` publishes (the 16 kHz one does not match the lookup). No kernel option is
@@ -1085,7 +1121,7 @@ A headset in the 3.5 mm jack (#292) was never seen: a PC has no `/sys/class/swit
 "This kernel does not have wired headset support" and every recording used the built-in microphone. The kernel does report
 the jack as input devices (`SW_HEADPHONE_INSERT`, `SW_MICROPHONE_INSERT`), so `PcDesktopFrameworkOverlay` (vendor/pc/ui) sets
 `config_useDevInputEventForAudioJack`. `primary_audio_policy_configuration.xml` has the matching `Wired Headset`,
-`Wired Headphones` and `Wired Headset Mic` device ports and routes, and the audio HAL patch `0015` lets the primary module
+`Wired Headphones` and `Wired Headset Mic` device ports and routes, and the audio HAL (`hardware/interfaces` fork) lets the primary module
 connect them (they are the card's analog PCM, card 0 device 0, as the stream opens it by default). A display's HDMI or
 DisplayPort jack is also an input device (line out and video out together): `WiredAccessoryManager` ignores those two switches,
 because `HdmiAudioJackObserver` connects displays with the PCM as their address.
@@ -1179,7 +1215,7 @@ a device that plays nothing and is also a keyboard or a mouse (an HID boot keybo
 device with relative axes: a TV remote's voice search microphone) ranks below a microphone, a webcam or a headset.
 With no USB microphone left the property is cleared (card 0's default). A new microphone starts the audio HAL again
 (`ctl.restart vendor.audio-hal-aidl`, audioserver follows), because a recording that stays open (a hotword) keeps
-the PCM it started on; a new stream reads the property at its start anyway (`patches/hardware/interfaces/0012`).
+the PCM it started on; a new stream reads the property at its start anyway (`hardware/interfaces` fork).
 
 Android's own USB audio path runs in its multi-device mode (`ro.audio.multi_usb_mode=true`, `device.mk`):
 `UsbAlsaManager` keeps one USB output and one USB input, each the last one plugged in of its kind, instead of a single
@@ -1195,7 +1231,7 @@ that takes sound is connected, but no switch or extcon, so Android never heard o
 connects `AUDIO_DEVICE_OUT_HDMI` while one is on, with the jack's PCM as its address (`CARD_0_DEV_3`) and the monitor name
 from the display's ELD as its name; with several on, the display connected last plays. A change counts once it has held
 1.5 s, so a mode change (resolution, refresh rate) does not stop the media playing on the display. The policy's primary
-module has an `HDMI Out` device port and a dynamic `hdmi output` mix port, and the audio HAL patch `0014` gives it the
+module has an `HDMI Out` device port and a dynamic `hdmi output` mix port, and the audio HAL (`hardware/interfaces` fork) gives it the
 display's formats from the ELD control of that PCM: 16-bit LPCM, stereo plus 5.1 and 7.1 when the display takes them, its
 sample rates up to 48 kHz. `StreamPrimary` opens the PCM named by the address. Media goes to the display when it is
 connected (Android's rule for a wired output); the output picker lists it with the display's name.
