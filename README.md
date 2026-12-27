@@ -1959,6 +1959,11 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   (`camera/libcamera/patches/0017`): libipa started it from unity gains, the sensor's raw green, as our tuning files
   have no colour gains curve, and the gains move a fifth of the way per frame, so every open of the camera and every
   reconfiguration (a video call changing resolution) flashed green for about half a second (#558).
+  On such a camera all the Android streams come from one RGB libcamera stream, and they share its buffers
+  (`camera/libcamera/patches/0018`): a mapped stream used to allocate its own the first time a request left out the
+  first stream, which libcamera refuses once the camera runs, so every photo (a still capture with only the JPEG
+  stream) crashed the camera provider in `Request::addBuffer` (#558). A request now waits up to a second for a free
+  buffer, fails instead of crashing when none comes, and a failed request gives its buffers back.
 - **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs, #426; not tested yet): the
   same libcamera build has the `ipu3` pipeline handler (CIO2 receiver and ImgU ISP, with the ImgU firmware
   `intel/ipu3-fw.bin`) and its IPA, which has no tuning for these sensors and takes `ipa/ipu3/uncalibrated.yaml`.
