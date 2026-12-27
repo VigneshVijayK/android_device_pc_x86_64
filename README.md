@@ -3564,6 +3564,16 @@ the file's first one with its CPU number, and the file's header and footer kept;
 over the originals, before zygote starts. Both are installed only when `vendor/pc-ndk-local` is there. To check on
 a running system: `adb shell grep -c ^processor /system/etc/berberis/cpuinfo.arm64.txt` gives the PC's CPU count.
 
+**Translation mode** (#119, #601, #505). The arm64 translator runs in its default `two-gear` mode: code is
+translated quickly on its first run and optimized again once it is hot. `init.pc.rc` no longer sets
+`berberis.mode=heavy-optimize`, which optimized every piece of code before its first run: Chromium based
+browsers (Quetta, Titanium) spent over 5 s at a time in `HeavyOptimizeRegion` on their main thread and were
+reported as not responding. The translator maps all of its code with `MAP_32BIT`, which the kernel kept in the
+1 GB between 1 GB and 2 GB, and the two copies of hot code filled it in Call of Duty Mobile (#119,
+`mmap_posix.cc:128: CHECK failed`). `kernel/patches/0103` starts that window at 256 MB, so the translator gets
+1.75 GB and its code still lands below 2 GB. To try another mode until the next restart:
+`su -c 'setprop berberis.mode heavy-optimize'` and restart the app (an unknown mode name aborts every ARM app).
+
 **Fixes to libndk_translation 37.2 r08** (`ndk-translation-fixes/`). The folder holds byte patches for five
 bugs in the translator. The first two crashed WordCraft at start, the third aborted Where Winds Meet after
 hours of play (#526), the fourth sent arm64 seccomp filters (Chromium's renderer sandbox) to the host kernel (#601),

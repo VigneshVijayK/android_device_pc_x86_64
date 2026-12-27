@@ -1,0 +1,42 @@
+From: LineageOS for PCs (issues #119, #505, #601)
+Subject: [PATCH] x86/mm: MAP_32BIT mappings start at 256MB instead of 1GB
+
+A 64-bit process that asks for MAP_32BIT gets an address between 1GB and
+2GB, so all such mappings of a process share 1GB (minus up to 32MB of
+randomization).
+
+Android's ARM translator, libndk_translation (Berberis), maps every
+piece of translated code with MAP_32BIT. Its default mode translates code
+quickly first and again optimized once it is hot, and keeps both. Call of
+Duty Mobile filled the 1GB in 1 to 2 minutes and the translator aborted
+(#119, "mmap_posix.cc:128: CHECK failed"). The workaround was the
+heavy-optimize mode, which translates each piece once but optimized, and
+which stalls large ARM apps: Chromium based browsers spend over 5 s in
+the optimizer on their main thread and are reported as not responding
+(#601, #505).
+
+Start the window at 256MB. The code still lands below 2GB, which is all
+MAP_32BIT promises, and the translator gets 1.75GB instead of 1GB.
+64-bit Android processes keep that range empty: binaries are PIE and
+mmap() goes top-down from the top of the address space.
+
+--- a/arch/x86/kernel/sys_x86_64.c
++++ b/arch/x86/kernel/sys_x86_64.c
+@@ -105,9 +105,14 @@
+ 		   it to that.  This means we need to move the
+ 		   unmapped base down for this case. This can give
+ 		   conflicts with the heap, but we assume that glibc
+-		   malloc knows how to fall back to mmap. Give it 1GB
+-		   of playground for now. -AK */
+-		*begin = 0x40000000;
++		   malloc knows how to fall back to mmap. -AK
++
++		   Start at 256MB, not 1GB: Android's ARM translator
++		   (libndk_translation) maps all of its translated
++		   code with MAP_32BIT, and 1GB is too small for a
++		   big ARM game. 64-bit Android processes leave the
++		   range below 1GB empty. */
++		*begin = 0x10000000;
+ 		*end = 0x80000000;
+ 		if (current->flags & PF_RANDOMIZE) {
+ 			*begin = randomize_page(*begin, 0x02000000);
