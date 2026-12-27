@@ -1387,7 +1387,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `cmd gpu vkjson` names the card with `NVK` in its `deviceName`. Before Volta the display reads the pitch of a
   linear buffer in units of 256 bytes, and Mesa gave linear scanout buffers the 128 byte alignment of any texture
   (it looked for the bind flags in the wrong field): on a screen whose width is not a multiple of 64 pixels (1680,
-  1440, 1366) the display stopped and the screen froze (#340). `patches/external/mesa3d/0007` gives them 256 bytes,
+  1440, 1366) the display stopped and the screen froze (#340). Our Mesa (`external/mesa3d`) gives them 256 bytes,
   and `kernel/patches/0052` refuses a plane whose linear pitch the display cannot read, so drm_hwcomposer composes
   that layer on the GPU instead. From Volta on, nouveau programmed a plane that did not fit within the screen's mode
   with its full size: the first frame after a switch to a smaller mode, still composed at the old size, stopped the
@@ -1402,8 +1402,8 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   Check: `dumpsys SurfaceFlinger | grep 'Sync configuration'` names `EGL_ANDROID_native_fence_sync`. Texture clears (`glClearTexImage`, used by Skia and Chrome) read a plain surface
   template as nouveau's own surface and set up the render target from stack garbage: the GPU trapped
   (`RT_WIDTH_OVERRUN`, PTE write faults, `DATA_ERROR` on method `0x19d0`), the channel was killed and the app or
-  SurfaceFlinger restarted, back to the login screen (#340). `patches/external/mesa3d/0008`-`0010` are Mesa's own
-  fixes for it, backported. `0011`: a killed channel no longer crashes Mesa in `pushbuf_dump` (the rejected pushbuf
+  SurfaceFlinger restarted, back to the login screen (#340). Our Mesa carries Mesa's own fixes for it, backported.
+  A killed channel no longer crashes Mesa in `pushbuf_dump` (the rejected pushbuf
   zeroed the memory limits); a robust context gets a reset status, any other ends with
   `nouveau: the kernel killed the GPU channel` in logcat, and `nvc0: linear render target ...` names a linear
   render target the 3D engine cannot use. A GK104/GK106/GK107 that hangs with `SCHED_ERROR 0a [CTXSW_TIMEOUT]` and
@@ -1561,7 +1561,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   The IDC file is chosen by vendor and product, so the MacBook's touchpad (`bcm5974`) read it too and became a
   second owner of the LED: the keyboard backlight controller kept one state per device, and the touchpad's
   never saw F5/F6, so it rewrote its own level on every key press and the light only flashed.
-  `patches/frameworks/native/0002` attaches the extra lights of an IDC file to devices with keys only.
+  Our `frameworks/native` attaches the extra lights of an IDC file to devices with keys only.
 - **Keyboard backlight set by the laptop's own key** (#512): on a Lenovo IdeaPad 5 14ALC05 Fn+Space is handled by the
   EC, which changes `platform::kbd_backlight` (ideapad-laptop, off, low, high) itself. Android's
   `KeyboardBacklightController` owns that LED (it is under the "Ideapad extra buttons" device, and the AT keyboard's
@@ -1591,7 +1591,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `Vendor_0a5c_Product_4502.idc` (Surface Pro 7+ Type Cover touchpad over Bluetooth, #354) and
   `Vendor_3175_Product_a001.idc` (Brydge 12.3 Pro+, #166) raise libgestures' Palm Pressure: their contacts
   read above the default of 200, so every touch was taken as a palm.
-- **Huawei MateBook 2016 HZ-W19**: tested on 20261204-2053. Sound, Wi-Fi on 5 GHz, Bluetooth, sensors, suspend and battery work. The volume rocker works without any option on 20261214-1847 (the `intel_hid` fix was accepted upstream). The GalaxyCore GC5024 camera has a driver since #483 (not tested yet); the FPC fingerprint reader has none.
+- **Huawei MateBook 2016 HZ-W19**: tested on 20261204-2053. Sound, Wi-Fi on 5 GHz, Bluetooth, sensors, suspend and battery work. The volume rocker works without any option on 20261214-1847 (the `intel_hid` fix was accepted upstream). The GalaxyCore GC5024 camera works, with normal colours, on 20261221-1630 (#483); the FPC fingerprint reader has no driver.
 - **Lenovo Legion Go 2 controller** (#236, 17ef:61eb in XInput mode): `xpad` reports it as "Generic X-Box pad",
   with the right stick on `ABS_RX`/`ABS_RY` and the triggers on `ABS_Z`/`ABS_RZ`. Android's `Generic.kl` reads
   `ABS_Z`/`ABS_RZ` as the right stick, so the triggers moved the right stick.
@@ -1605,7 +1605,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   buttons. The USB one has no `BTN_TOUCH`, so Android dropped it; the virtio one also advertises
   wheel keys, so Android made it a keyboard. In both, clicks did nothing.
   `touch/idc/QEMU_Tablet.idc` sets `touch.deviceType = touchScreen` and the new
-  `touch.emulateTouch` property; `patches/frameworks/native` then classifies the device as a
+  `touch.emulateTouch` property; our `frameworks/native` then classifies the device as a
   single-touch screen and uses the primary button as the touch contact, so a click and drag arrive as
   a touch at the absolute coordinates. The file is installed for QEMU's USB tablet names, the virtio
   tablet's name, and the virtio tablet's vendor/product ID (0627:0003). `device.internal = 1` treats
@@ -1614,19 +1614,24 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   cursor for a touch screen, so QEMU's own pointer is kept visible with the display option
   `show-cursor=on` (`iso/run_vm.sh` sets it for `--tablet` and `--virtio-tablet`).
 - **Tablet mode** (#119): on a PC with a touchscreen, a switch in Settings > System and a quick settings tile
-  turn it on and off. A 2-in-1's tablet mode switch (`SW_TABLET_MODE`) turns it on when the screen folds back
-  and off when it unfolds, also when that happened while the PC was off. While it is on, the built-in keyboard,
+  turn it on and off. It is never on by default, and the PC does not go into it by itself: a 2-in-1's tablet mode
+  switch (`SW_TABLET_MODE`) turns it on when the screen folds back and off when it unfolds, also when that happened
+  while the PC was off, only with Settings > System > **Tablet mode on fold** on (`Settings.Global
+  pc_tablet_mode_auto`, off by default, #531). While it is on, the built-in keyboard,
   touchpad and pointing stick are disabled and hidden from apps (games such as Call of Duty Mobile then show
   their touch controls) and the on-screen keyboard shows; USB and Bluetooth keyboards and mice keep working.
   A built-in device that carries the volume, brightness, power or sleep keys (a keyboard, or a touchpad or pointing stick
   sharing its device node with the tablet's buttons) stays on, hidden from apps, and only those keys get through.
   Built-in means what Android calls internal: not on USB or Bluetooth, or an IDC file with `device.internal = 1`
   (the way to mark a laptop keyboard that sits on an internal USB bus). The device that reports the fold or the
+  lid is never disabled, and without a touchscreen nothing is.
   Apps also get the touchscreens without keyboard, d-pad and gamepad sources (a HID keyboard collection merged
   into the touchscreen would make games see an external controller).
-  lid is never disabled, and without a touchscreen nothing is. The state is `Settings.Global pc_tablet_mode` and
+  The state is `Settings.Global pc_tablet_mode` and
   survives restarts; `PcTabletModeController` in `frameworks/base` does the work and `dumpsys input` lists the
-  devices it disabled.
+  devices it disabled. Settings > System > **Touch-first tablet UI** (`Settings.Global pc_tablet_mode_switch_ui`,
+  off by default; contributed by elminpl, frameworks/base PR #6) also turns the display touch-first while tablet
+  mode is on: apps go full screen, the active desk's windows included (#557, #486).
 - **Touchpad key** (#260): the laptop's touchpad key (Fn+F6 on an ASUS Vivobook; the kernel's `KEY_TOUCHPAD_TOGGLE`, `KEY_TOUCHPAD_ON` and
   `KEY_TOUCHPAD_OFF`, which `Generic.kl` maps to F21, F22 and F23, or a plain F21 from the keyboard) turns the built-in touchpad off and on.
   Only keys of a built-in device count and they never reach apps. Only the toggle (`KEY_TOUCHPAD_TOGGLE`, F21) is the user's choice and
@@ -1645,13 +1650,13 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   reads.
   On the legacy Intel ROM (Wireless 7260, USB 8087:07dc) the discovery LE scan runs at half the duty cycle:
   at 100% the controller never ran the Classic inquiry, which ended after 12.8 s with no result while LE
-  devices showed ([#167](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/167), not confirmed
-  yet; `patches/packages/modules/Bluetooth/0003`).
+  devices showed ([#167](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/167), confirmed there:
+  devices show after the update; `patches/packages/modules/Bluetooth/0003`).
   The stack asks for LE Read Buffer Size V2 only when the controller has an ISO feature (CIS, ISO broadcaster
   or synchronized receiver), as Linux does; otherwise it reads V1. An Intel Wireless-AC 9560 (USB 8087:0aaa,
   no ISO) lists V2 among its commands but refuses it, and the Bluetooth process crashed at every start and
   stayed off. A V2 answer that still fails now falls back to V1 instead of aborting
-  ([#464](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/464), not confirmed yet;
+  ([#464](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/464), confirmed on 20261220-1618;
   `patches/packages/modules/Bluetooth/0006`).
   Dongles sold as the CSR8510 (USB 0a12:0001) that are clones list commands they never answer, and after
   one of them they answer nothing, not even a Reset, until they are unplugged. Linux spots them and works
@@ -1660,7 +1665,8 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   treats those commands as unsupported (`patches/packages/modules/Bluetooth/0007`). `kernel/patches-on-surface/0007`
   lets the kernel's suspend cycle for these clones (without it their ACL data never arrives) also work
   when the dongle is plugged in while the PC runs
-  ([#513](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/513), not confirmed yet).
+  ([#513](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/513), confirmed with a test patch on
+  20261224-0800).
   A Command Complete or Command Status for an opcode other than the command in flight is logged and dropped,
   as Linux does: the Qualcomm QCA6174 of the Surface Go (USB 0cf3:e302) answers LE Set Random Address twice,
   and the second answer, arriving while Write Extended Inquiry Response was in flight, aborted the Bluetooth
@@ -1698,10 +1704,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   The Wi-Fi hotspot runs on `hostapd` (`BOARD_HOSTAPD_DRIVER`, package `hostapd`) with its AIDL service
   `IHostapd/default`; without it the hotspot cannot start or change its settings.
   With no vendor HAL there is no Wi-Fi plus hotspot concurrency: starting the hotspot tears the station down, and
-  `patches/packages/modules/Wifi` makes the framework tell the client mode manager, so Wi-Fi starts again when the
+  our `packages/modules/Wifi` makes the framework tell the client mode manager, so Wi-Fi starts again when the
   hotspot stops.
   Most PC adapters have no hardware PNO (scheduled scan), so a PNO scan with the screen off gets "not supported".
-  `patches/packages/modules/Wifi/0003` stops the framework from retrying that refusal: it set a wake alarm 2 s ahead
+  Our `packages/modules/Wifi` stops the framework from retrying that refusal: it set a wake alarm 2 s ahead
   five times in a row, and the kernel aborts every suspend attempted while a wake alarm is less than 2 s away
   (alarmtimer `-EBUSY`), so a PC whose Wi-Fi dropped while it slept went through five failed suspends, each a full
   device suspend and resume, after every such wake (#351). Other PNO failures (busy, timeout) are still retried.
@@ -1929,15 +1935,14 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   controls carry none of the usual names, and it logs the codec's subsystem id, #139); HD Audio capture uses a
   48 kHz stereo profile with the capture unmuted; SOF cards (Surface Pro 7) get their DMIC microphones, and Intel
   AVS cards (Chromebooks) their speaker card and DMIC (#59). Recordings no longer stutter: the audio HAL stopped
-  pacing capture like the emulator and reads the sound card one period at a time (`patches/hardware/interfaces/0005`
-  and `0006`, #72). An AVS volume control starts at its maximum: the DMIC topology's `DMIC Volume` started at 0 and the
+  pacing capture like the emulator and reads the sound card one period at a time (our `hardware/interfaces`, #72). An AVS volume control starts at its maximum: the DMIC topology's `DMIC Volume` started at 0 and the
   microphone recorded silence (`kernel/patches/0013`, #59). The kernel skips HD Audio jack events of a codec without a driver, which panicked a PC
   that restarted right after boot (`kernel/patches/0010`, #80).
 - **Playback delay and crackle** (#167): playback went through three buffers of 4096 frames in series (the mixer's,
   the audio HAL's pipe and the sound card's), about a third of a second between a GBA emulator and the speaker,
   and the HAL paced the stream like the emulator, which skipped a whole buffer of sound each time AudioFlinger was
   late (`logcat -s AHAL_StreamPrimary` showed `skipping transfer (4096 frames)` hundreds of times while Eden played).
-  `patches/hardware/interfaces/0010` makes playback write straight to the sound card from the stream's worker (the
+  Our `hardware/interfaces` makes playback write straight to the sound card from the stream's worker (the
   blocking write paces it; nothing is dropped or skipped) and sets the primary output's buffer to 20 ms (1024 frames at
   48 kHz) instead of 85 ms. Capture keeps its pipe and buffer. There is still no fast (`FAST`/`RAW`) or MMAP output:
   the policy has only the primary output, so AudioFlinger logs `mismatch between requested flags` for Oboe/AAudio
@@ -1945,12 +1950,12 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   mix, so it is not offered yet.
 - Two loud sounds at once no longer crackle (#585: TalkBack's speech over its earcons or a notification). The primary
   output is offered in float first, so AudioFlinger hands its mix to the HAL with headroom over full scale, and the HAL
-  (`hardware/interfaces`, branch `fix-585-output-limiter`) limits a float stream's peaks to -0.2 dBFS before writing the
+  (our `hardware/interfaces`) limits a float stream's peaks to -0.2 dBFS before writing the
   PCM in its own format, instead of the 16-bit format clipping every sample above full scale.
 - Clicks right after speech with other sounds playing (#603: games for the blind, TalkBack over a game) are gone. The
   sound card's playback buffer held exactly one 20 ms buffer of AudioFlinger's, and when a track has nothing ready (TTS
   at the end of each sentence) AudioFlinger waits a whole buffer before writing the mix, so the card ran dry and
-  restarted. The HAL (`hardware/interfaces`, branch `fix-603-pcm-buffer`) opens a built-in playback PCM with two of the
+  restarted. The HAL (our `hardware/interfaces`) opens a built-in playback PCM with two of the
   stream's buffers (2048 frames in 4 periods of 512 at 48 kHz), 20 ms more delay. The HAL logs one `playback:` line
   per stream (`logcat -s AHAL_StreamAlsaMonoPipe`) with its writes, the lowest fill and the underruns.
 - **Slow drivers**: `kernel/modules.blocklist` keeps modules whose probe takes seconds out of ueventd, which loads
@@ -1961,13 +1966,13 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   camera HAL's SELinux policy finds the gralloc allocator and mapper. `camera/media_profiles_V1_0.xml` gives
   webcams 100 to 107 a 640x480 recording profile at 30 fps (H.264 and AAC), which a camera app's video mode
   needs; CameraX builds 720p and 1080p from it on a webcam that has those sizes. The webcam HAL also lists
-  each frame rate as a fixed range (`patches/hardware/interfaces/0004`): CameraX apps such as Aperture only
+  each frame rate as a fixed range (our `hardware/interfaces`): CameraX apps such as Aperture only
   offer video at a fixed rate, and crashed in video mode without one (#72).
   A laptop's built-in webcam (`removable` = `fixed` on its USB device) reports the front camera, a plug-in one
   the external camera; both keep the HAL's IDs from 100. Aperture took only cameras 0 and 1 as main cameras and
   left the built-in webcam out as an auxiliary camera, so it found no camera while other apps used it (#520):
   `patches/packages/apps/Aperture/0002` makes the camera with the lowest ID of each facing a main camera too.
-  The HAL locks the frames it fills with `CPU_WRITE_OFTEN` only (`patches/hardware/interfaces/0017`): with the
+  The HAL locks the frames it fills with `CPU_WRITE_OFTEN` only (our `hardware/interfaces`): with the
   consumer's `CPU_READ_OFTEN` in the lock, gralloc read every frame in through a GPU copy on AMD and copied it
   back at unlock, 30 times a second (#351).
   A webcam that does not stream 640x480 or 320x240 (only 16:9 sizes, a Dell Chromebook 11 3189's) still lists them:
@@ -1975,7 +1980,8 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   configuration failed, so Aperture closed in video mode. The HAL also waits up to 3 s, as cameraservice does, for
   the buffer of each request, and gives back a buffer that comes after it gave up: one kept buffer left the preview
   stream unable to drain, and switching to video closed the camera (#548, both in the `hardware/interfaces` fork).
-- **Cameras behind an Intel IPU6** (Surface Pro 9, #130; in progress, not tested yet): [libcamera](https://libcamera.org/)
+- **Cameras behind an Intel IPU6** (Surface Pro 9, #130, and Surface Go 4, #558; both Surface Go 4 cameras give a
+  picture on 20261225-1604, the Surface Pro 9 has not tried the camera HAL yet): [libcamera](https://libcamera.org/)
   (LGPL-2.1+, upstream v0.8.0 at `external/libcamera-upstream`; AOSP's `external/libcamera` is ChromeOS' older copy
   without the software ISP) is built by aospext with its simple pipeline, software ISP and Android camera HAL
   (`camera.libcamera`), which LineageOS' AIDL provider for camera HAL modules loads (`ro.hardware.camera=libcamera`,
@@ -2004,7 +2010,9 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   first stream, which libcamera refuses once the camera runs, so every photo (a still capture with only the JPEG
   stream) crashed the camera provider in `Request::addBuffer` (#558). A request now waits up to a second for a free
   buffer, fails instead of crashing when none comes, and a failed request gives its buffers back.
-- **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs, #426; not tested yet): the
+- **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs; pictures reported
+  on the Surface Go 1, #426, the Surface Pro 6, #466, the Huawei MateBook HZ-W19, #483, and the Dell Latitude 5290
+  2-in-1, #517): the
   same libcamera build has the `ipu3` pipeline handler (CIO2 receiver and ImgU ISP, with the ImgU firmware
   `intel/ipu3-fw.bin`) and its IPA, which has no tuning for these sensors and takes `ipa/ipu3/uncalibrated.yaml`.
   The ImgU gives NV12 itself, so no software ISP. `camera/libcamera/configuration.yaml` lists `ipu3` in
@@ -2022,7 +2030,8 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   YUV outputs (main and viewfinder): when Android asks for more YUV sizes than that, as a camera app's photo mode
   with a preview, a YUV stream and a JPEG stream does, the HAL makes the smallest YUV stream from a larger NV12
   one in software, centre cropped to its aspect ratio and scaled (`0011`, #466).
-  The GalaxyCore GC5024 front camera of the Huawei MateBook HZ-W19 and MateBook E (#483, not tested yet) comes from
+  The GalaxyCore GC5024 front camera of the Huawei MateBook HZ-W19 and MateBook E (#483, works on the HZ-W19 on
+  20261221-1630) comes from
   [neariot's huawei-matebook-e-camera](https://github.com/neariot/huawei-matebook-e-camera) (GPL-2.0): its sensor
   driver (`kernel/patches/0074`, `CONFIG_VIDEO_GC5024` in `pc.config`), ipu-bridge's `GCTI5024` entry (`0075`)
   and the TPS68470 board data of both models (`0076`; the HZ-W19's matches any INT3472 instance). It streams the
@@ -2050,7 +2059,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   (the board data names the clock consumers), `0084` (ipu-bridge's `INT3477`, 360 MHz) and `0085` (the ACPI ID
   of ov8858) are his patches, and `0086` makes ov8858 wait for the endpoint ipu-bridge adds. libcamera already has
   the helpers and properties of both sensors; they take `uncalibrated.yaml`.
-  The Dell Latitude 5290 2-in-1 (#517, not tested yet) has the same module on its PMIC `INT3472:05`. Its board data
+  The Dell Latitude 5290 2-in-1 (#517, both cameras work on 20261222-1705) has the same module on its PMIC `INT3472:05`. Its board data
   (`0090`) takes the 5175's values plus the VCM supply of the rear DW9714 lens driver (`vcc` of
   `i2c-INT3477:00-VCM`), as [Vitalii Tytskyi's 5290 kernel](https://github.com/vitovt/dell-5290-camera-kernel)
   (tested there with both cameras) does. `0088` is Thierry's quirk for the 5285's I2C4 (`INT3446`), whose MMIO
@@ -2071,9 +2080,9 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   loads the module and binds the camera; the driver picks the calibration file by sensor (the files are optional,
   the camera works without them but with less accurate colors). The driver exposes one `/dev/video` node that
   streams YUYV at the sensor's size (1280x720, or 848x588 on the 12-inch MacBook) and no MJPEG, which the external
-  camera HAL did not list: `patches/hardware/interfaces/0011` adds YUYV (converted with `libyuv::YUY2ToI420`; a
+  camera HAL did not list: our `hardware/interfaces` adds YUYV (converted with `libyuv::YUY2ToI420`; a
   webcam with both keeps MJPEG) and reports a camera on the PCI bus as the front camera, like a built-in USB
-  webcam. Not checked on a MacBook yet (see Tested devices). `pc-facetimehd-firmware.sh` needs `curl` (added to the
+  webcam. It works on a MacBook Air 7,2 after the firmware download (#185, see Tested devices). `pc-facetimehd-firmware.sh` needs `curl` (added to the
   image, HTTPS with Android's CA folder), `sha256sum`, `gzip`, `head` and `tail` from toybox, and `pc-xzcat`
   (`xzcat/`, built on `liblzma` of external/lzma, installed in `/vendor/bin`) because toybox has no `xz` or `xzcat`:
   that missing tool made the first version fail on every Android PC with "Could not download the firmware from Apple"
@@ -2127,9 +2136,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
     allocated linear (minigbm, only while connected screens hang on two GPUs), the display's GPU copies it into a
     scanout buffer of its own (EGL on its render node, `libEGL_mesa.so`; the CPU if EGL fails) on a separate thread,
     and the plane flips to the copy. The copy runs about one frame behind; the client target before is released with
-    the fences of its dma-buf (taken once its copy is submitted, `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`), which the renderer waits for before drawing into it again, so no frame is drawn over while it is copied and the panel is never held back, so the renderer is never handed back a buffer
-    still being read, and a client target already imported on the display's GPU is kept (five at most, released on a mode or size change) instead of
-    imported again for every frame (the lag and flicker on a 240 Hz monitor). The monitor keeps its own refresh rate. Laptops with one GPU, and PCs with no panel, are unchanged.
+    the fences of its dma-buf (taken once its copy is submitted, `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`), which the renderer
+    waits for before drawing into it again: no frame is drawn over while it is copied, and the panel is never held
+    back. A client target already imported on the display's GPU is kept (five at most, released on a mode or size
+    change) instead of imported again for every frame (the lag and flicker on a 240 Hz monitor). The monitor keeps its own refresh rate. Laptops with one GPU, and PCs with no panel, are unchanged.
     `logcat -s drmhwc` shows `Display N is on another GPU than the renderer`, `Client target copy path ...: EGL` and,
     every two seconds, the copy rate and time (about 3.4 ms when idle at 1080p; a mean far above that while the screen moves is what to report).
   - If the Radeon stays on as the display GPU, idle heat comes from its clocks: amdgpu's SI power management
@@ -2150,7 +2160,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   HEVC IDR, CRA or BLA, VP8, VP9 and AV1 key frames): the HEVC pictures that lean on the frames before a CRA
   (RASL) are dropped, not decoded against missing references (#357).
   `logcat -s PcDecoder PcOutputBlocks minigbm` shows `10-bit stream: frames are P010`.
-  Tried on a Ryzen 5600G only. `setprop
+  First tested on a Ryzen 5600G; the Intel paths here come from reports on Intel PCs (#125, #547). `setprop
   persist.vendor.pc.hwvideo 0` turns the video engine off (only the software codecs stay), at once and after restarts. On Intel GPUs on the `xe` kernel driver (Lunar Lake and later) the decoders are not offered, so video uses the software decoders: the decoded frames came out as green static (#160). `setprop persist.vendor.pc.hwvideo.xe 1` and a restart lets the decoders use that GPU again, for testing. Output buffers and copies: a SurfaceView's buffers (the screen's, `HW_COMPOSER` in the buffer queue's usage) get the decoder's frames with no copy, in the driver's layout (tiled on Intel, with its modifier). Every other buffer (an app's SurfaceTexture or ImageReader, as Facebook, Instagram and Chromium play through, and ByteBuffers) is linear. Intel's media drivers (iHD, i965) write decoded frames tiled whatever the buffer says (#62), so on Intel such a buffer comes with a tiled one from the HAL to decode into (`DecodeBuffers` in `codec2/service/PcOutputBlocks.cpp`, reused for the stream, about as many as the decoder keeps references), and the bridge copies each frame into the app's buffer with the GPU's video processor (`Copier` in `codec2/bridge/src/lib.rs`, VA-API VPP, before the frame goes out; #125; the decoder's surface of each decode buffer and the video processor's of each app buffer are made once and kept for the stream, #472). AMD's VA driver writes linear buffers as they are: no copy there. `logcat -s pc_vadec` says `linear buffers get their frames through the video processor` when the driver is Intel's, and `PcOutputBlocks` logs both layouts. H.264 and HEVC input may end with zero bytes after its last NAL unit (ExoPlayer's MPEG-TS samples, as HLS live TV apps play, end with the first zero of the next start code): the bridge takes them as read, where the decoder failed every picture with `No NAL found` and the app showed "could not decode the video" (#531). An encoder's input surface (screen recording) comes
   from the framework (`debug.stagefright.c2inputsurface=-1`): there is no OMX to ask for it. On i965 (Braswell and other older Intel GPUs) the screen's RGB frames go to NV12 through the driver's video processing with no background color: with one, i965 cleared the target with the blitter while the conversion was drawing it, and the top of some frames of a screen recording came out black (#547). A multi-touch screen is declared on every PC (with `faketouch`), so the Play Store lists the apps and games that require one; the key mapper plays their touches from the keyboard and mouse.
 - **Play Store and the headless system user**: the Play Store stays installed in user 0. The Play Store of the
@@ -2259,6 +2269,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
 - **Wake-ups**: `rootdir/pc-wakeup.sh` stops touchpads, touch screens, IIO sensors and the sensor hub behind them
   (light and proximity sensors woke a PC from S3 by themselves), USB devices that are not keyboards and wired network
   cards from waking a sleeping PC; a closed laptop wakes only from the power button or lid.
+  A firmware that lists S3 but sets the "low power S0" flag made the kernel sleep with `s2idle`, which drained a Lenovo
+  ThinkBook 21DM (i5-1235U) by 4% an hour with the lid closed: `pc-wakeup.sh` selects `deep` (S3) in
+  `/sys/power/mem_sleep` when the firmware offers it. `androidboot.pc.mem_sleep=s2idle` on the kernel command line keeps
+  `s2idle` for a machine whose S3 does not resume ([#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121)).
   `setprop persist.vendor.pc.mem_sleep s2idle` writes `s2idle` to `/sys/power/mem_sleep` at once and at every boot,
   also on a machine whose kernel picks `deep` by itself (#301); any mode the kernel lists works, and the property
   wins over `androidboot.pc.mem_sleep=`. While the PC sleeps with S3, runtime PM leaves PCI bridges, LPSS, SMBus and the PMC awake
@@ -2290,10 +2304,6 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   A touch screen contact that never gets its release (the same screen, #136) no longer kills touch until the
   screen is locked: InputDispatcher (our `frameworks/native`) ends the old touch when the next finger goes down,
   also when it goes down as a second pointer while only gesture monitors (swipe-up) hold the old contact.
-  A firmware that lists S3 but sets the "low power S0" flag made the kernel sleep with `s2idle`, which drained a Lenovo
-  ThinkBook 21DM (i5-1235U) by 4% an hour with the lid closed: `pc-wakeup.sh` now selects `deep` (S3) in
-  `/sys/power/mem_sleep` when the firmware offers it. `androidboot.pc.mem_sleep=s2idle` on the kernel command line keeps
-  `s2idle` for a machine whose S3 does not resume ([#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121)).
 
 ### Tested devices
 
