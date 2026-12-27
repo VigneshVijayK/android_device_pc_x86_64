@@ -4097,6 +4097,17 @@ phone, a tablet or a Googlebook. The system and the other apps keep seeing this 
   own process environment; Mesa (`external/mesa3d`, `MESA_VK_*_OVERRIDE`, `MESA_GL_VERSION_INFO_OVERRIDE`) and ANGLE
   read them. The default is an Adreno 740 and the SoC a Snapdragon 8 Gen 2; a profile can set its own with the
   `GPU.*` and `SoC.*` keys. Details in `frameworks/base` `docs/pc-mobile-mode.md`.
+- **ARM phone without emulator traces** (#653, same list and switch as the ARM processor, nothing new to turn on):
+  the ABI lists and SoC now also reach native code (`__system_property_get`, `getprop`, ARM code) through a second
+  property file the zygote uses for these apps (`/data/system/pc-mobile-mode/<user>.arm.props`). The translator's
+  properties are hidden (`ro.dalvik.vm.native.bridge` reads `0`, `ro.enable.native.bridge.exec` and
+  `ro.berberis.version` are absent, as are `ro.kernel.qemu` and `ro.boot.qemu`), `ro.boot.hardware` is the profile's
+  hardware and `ro.build.characteristics` says `default` instead of `desktop`. `uname -m` says `aarch64`: the zygote
+  gives the app its own UTS namespace and writes `/proc/sys/kernel/arch`, which kernel patch
+  `0104-uts-kernel.arch-writable-in-a-UTS-namespace-of-its-own` allows only outside the initial namespace. The Galaxy
+  S25 Ultra profile carries its own SoC (SM8750, `sun`) and GPU (Adreno 830), so profile + ARM processor + phone GPU
+  name one phone. Still visible: `/proc/self/maps` (translator libraries), `ro.hardware.egl=mesa`, the PC's sensors
+  and battery, the GL/Vulkan extension lists, `getauxval(AT_HWCAP)`.
 - The profiles are files in `/product/etc/pc-device-profiles/*.properties`, one module each
   (`pc-device-profile-<id>`, listed in `device.mk`; the sources are `frameworks/base/data/pc-device-profiles`). A new
   profile is a new file, a new `prebuilt_etc` there and a new line in `device.mk`.
