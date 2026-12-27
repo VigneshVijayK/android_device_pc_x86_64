@@ -87,3 +87,6 @@ vendor.pc.opengles.version u:object_r:vendor_pc_opengles_prop:s0 exact int
 vendor.pc.display.primary_is_monitor u:object_r:vendor_pc_display_prop:s0 exact bool
 # drm_hwcomposer saw a screen that can vary its refresh (#351): Settings > Display shows the VRR switch.
 vendor.pc.display.vrr_capable u:object_r:vendor_pc_display_prop:s0 exact bool
+
+# Set by pc-radios.sh presence (wifi/): true while a Wi-Fi adapter is there, false once none showed up.
+vendor.pc.wifi.present u:object_r:vendor_pc_wifi_prop:s0 exact bool

@@ -1684,6 +1684,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   Settings uses): airplane mode for `KEY_RFKILL` and a radio slider, Wi-Fi for `KEY_WLAN`, Bluetooth for
   `KEY_BLUETOOTH`. Android has no key code for these keys, so they cannot go through a key layout. A second press
   within a second is ignored (some HPs send the key from the keyboard and from HPQ6001). `logcat -s pc-radio-keys`.
+  `pc-radios.sh presence` (service `pc-wifi-presence`, from boot) sets `vendor.pc.wifi.present` from
+  `/sys/class/ieee80211`: the image declares Wi-Fi for every PC, so SystemUI reads this property to hide the Wi-Fi
+  tile and status icon and to show an Ethernet tile on a PC without a Wi-Fi adapter. True at once, false only after 10 s
+  without an adapter; a USB adapter plugged later turns it back to true.
   `usbmodeswitch/pc-usb-modeswitch` (daemon, `.rc` in the same folder) switches USB Wi-Fi dongles out of their
   "driver CD" mode (#418): a Realtek RTL8821CU first shows up as a mass-storage disk (`0bda:1a2b`, and `0bda:a192`
   for RTL8852BU/CU) that the kernel ignores on purpose, and needs one SCSI eject (usb_modeswitch's `StandardEject`)

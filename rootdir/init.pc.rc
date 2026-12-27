@@ -170,6 +170,16 @@ service pc-radios /vendor/bin/pc-radios.sh
     group root
     disabled
 
+# Says whether this PC has Wi-Fi hardware (vendor.pc.wifi.present): the image declares Wi-Fi for every PC, and
+# SystemUI hides the Wi-Fi tile and icon, and shows an ethernet tile, on a PC without it (wifi/pc-radios.sh presence).
+service pc-wifi-presence /vendor/bin/pc-radios.sh presence
+    user root
+    group root
+    disabled
+
+on boot
+    start pc-wifi-presence
+
 on property:sys.boot_completed=1
     start pc-radios
 
