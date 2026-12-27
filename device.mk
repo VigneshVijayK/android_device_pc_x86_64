@@ -98,6 +98,10 @@ PRODUCT_VENDOR_PROPERTIES += ro.vendor.hwc.use_overlay_planes=0
 # through the daemon. To compare: setprop persist.sys.fuse.passthrough.enable false, then reboot.
 PRODUCT_PRODUCT_PROPERTIES += persist.sys.fuse.passthrough.enable=true
 
+# 4 MiB for each log buffer, instead of 256 KiB. The Shell and the window manager log a few hundred lines a minute
+# while windows move, so a bug report saved minutes after the problem had lost the lines that explain it (#606).
+PRODUCT_PRODUCT_PROPERTIES += ro.logd.size=4M
+
 # Vulkan features. pc-drivers.sh lays pc-no-vulkan.xml over them without a Vulkan GPU.
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.vulkan.level-1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.level.xml \
