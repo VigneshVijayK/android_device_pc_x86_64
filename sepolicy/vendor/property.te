@@ -55,3 +55,7 @@ get_prop(system_server, vendor_pc_display_prop)
 vendor_public_prop(vendor_pc_wifi_prop)
 get_prop(domain, vendor_pc_wifi_prop)
 set_prop(pc_radios, vendor_pc_wifi_prop)
+
+# Individual internal battery readings published by the Health HAL.
+vendor_restricted_prop(vendor_pc_battery_prop)
+get_prop(system_app, vendor_pc_battery_prop)
