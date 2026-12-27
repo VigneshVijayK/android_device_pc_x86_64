@@ -594,6 +594,16 @@ fn is_one_unit_per_buffer(codec: i32) -> bool {
     matches!(codec, CODEC_VP8 | CODEC_VP9)
 }
 
+/// H.264 and HEVC come as Annex B: NAL units after `00 00 01` start codes.
+fn is_annex_b(codec: i32) -> bool {
+    matches!(codec, CODEC_H264 | CODEC_HEVC)
+}
+
+/// Whether `data` holds a `00 00 01` start code, that is, one more NAL unit.
+fn has_start_code(data: &[u8]) -> bool {
+    data.windows(3).any(|window| window == [0, 0, 1])
+}
+
 // Streams the bridge does not decode. cros-codecs writes NV12 for 8-bit 4:2:0 and P010 for HEVC
 // Main 10; any other 10-bit stream would come out as a wrong picture, and some inputs make it panic
 // (an HEVC profile it has no case for, an AV1 OBU without a size or longer than its data), which
@@ -749,6 +759,14 @@ impl Bridge {
     }
 
     fn decode(&mut self, timestamp: u64, data: &[u8]) -> Result<usize, i32> {
+        // Zero bytes may follow a NAL unit (trailing_zero_8bits), and a buffer may end with them:
+        // ExoPlayer's MPEG-TS samples (HLS live TV) end with the first zero of the next 4-byte start
+        // code. The decoder takes one NAL unit a call and leaves them out of what it took, and on
+        // its own would fail every picture with "No NAL found" (#531). What follows the last start
+        // code is no NAL unit: it is taken as read.
+        if is_annex_b(self.codec) && !has_start_code(data) {
+            return Ok(data.len());
+        }
         let callbacks = self.callbacks;
         let dropped = self.dropped.clone();
         let import_mode = self.import_mode;
