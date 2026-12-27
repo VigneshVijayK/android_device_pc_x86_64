@@ -25,20 +25,20 @@
 
   <!-- Desktop UI (Googlebook-like): WM Shell/SystemUI and Launcher3 changes, overlays and flags. -->
   <remove-project name="LineageOS/android_frameworks_base" />
-  <project path="frameworks/base" name="android_frameworks_base" remote="pc" revision="pc" />
+  <project path="frameworks/base" name="android_frameworks_base" remote="pc" revision="lineage-24.0" />
   <!-- Connectivity: the Linux containers' uids keep local network access (Android 17 blocks the LAN for
        uids without the permission, and the containers' uids belong to no package). -->
   <remove-project name="LineageOS/android_packages_modules_Connectivity" />
-  <project path="packages/modules/Connectivity" name="android_packages_modules_Connectivity" remote="pc" revision="pc" />
+  <project path="packages/modules/Connectivity" name="android_packages_modules_Connectivity" remote="pc" revision="lineage-24.0" />
 
   <!-- SurfaceFlinger: with two screens the internal one (the desktop's) paces and presents first. -->
   <remove-project name="LineageOS/android_frameworks_native" />
-  <project path="frameworks/native" name="android_frameworks_native" remote="pc" revision="pc" />
+  <project path="frameworks/native" name="android_frameworks_native" remote="pc" revision="lineage-24.0" />
   <!-- Recorder that reports a microphone it can't open instead of crashing (no microphone on a desktop PC). -->
   <remove-project name="LineageOS/android_packages_apps_Recorder" />
   <project path="packages/apps/Recorder" name="android_packages_apps_Recorder" remote="pc" revision="lineage-24.0" />
   <remove-project name="LineageOS/android_packages_apps_Launcher3" />
-  <project path="packages/apps/Launcher3" name="android_packages_apps_Launcher3" remote="pc" revision="pc" />
+  <project path="packages/apps/Launcher3" name="android_packages_apps_Launcher3" remote="pc" revision="lineage-24.0" />
   <project path="vendor/pc/ui" name="android_vendor_pc_ui" remote="pc" revision="lineage-24.0" />
 
   <!-- Installer (app + root service), run from the live ISO. -->
@@ -79,7 +79,7 @@
   <project path="external/broadcom-wl" name="broadcom-wl-linux-mainline" remote="pc" revision="lineage-pc" />
   <!-- KernelSU, the optional root of the "LineageOS (KernelSU)" boot entry: our fork of tiann/KernelSU (tag v3.3.2) with
        our commits on branch lineage-24.0. kernel/build_kernelsu.sh builds its kernel/ folder into kernelsu.ko, signed
-       like the other modules; pc-init loads it only with pc.ksu=1. It needs its full history: the module's version is
+       like the other modules; pc-init loads it unless KernelSU is turned off (Settings or pc.ksu=0). It needs its full history: the module's version is
        counted from it. -->
   <project path="external/kernelsu" name="KernelSU" remote="pc" revision="lineage-24.0" />
   <!-- Linux apps: the Wayland compositor, one Android window per Linux window. -->
@@ -90,7 +90,7 @@
   <project path="packages/apps/PcRemote" name="android_packages_apps_PcRemote" remote="pc" revision="lineage-24.0" />
   <project path="external/freerdp" name="FreeRDP" remote="pc" revision="pc" />
   <remove-project name="LineageOS/android_packages_apps_SetupWizard" />
-  <project path="packages/apps/SetupWizard" name="android_packages_apps_SetupWizard" remote="pc" revision="pc" />
+  <project path="packages/apps/SetupWizard" name="android_packages_apps_SetupWizard" remote="pc" revision="lineage-24.0" />
 
   <project path="device/pc/pc_x86_64" name="android_device_pc_x86_64" remote="pc" revision="lineage-24.0" />
   <!-- microG (open source, in the public build): GmsCore, GsfProxy, FakeStore and F-Droid; its
@@ -98,10 +98,10 @@
   <project path="vendor/partner_gms" name="android_vendor_partner_gms" remote="microg" revision="master" />
   <!-- Settings: the default display is a monitor (resolution, refresh rate, size). -->
   <remove-project name="LineageOS/android_packages_apps_Settings" />
-  <project path="packages/apps/Settings" name="android_packages_apps_Settings" remote="pc" revision="pc" />
+  <project path="packages/apps/Settings" name="android_packages_apps_Settings" remote="pc" revision="lineage-24.0" />
   <!-- adb_root: Settings of the signed-in user (headless system user mode) may ask for it. -->
   <remove-project name="LineageOS/android_packages_modules_adb" />
-  <project path="packages/modules/adb" name="android_packages_modules_adb" remote="pc" revision="pc" />
+  <project path="packages/modules/adb" name="android_packages_modules_adb" remote="pc" revision="lineage-24.0" />
   <!-- logd: the system apps of the signed-in user read the logs without a consent dialog (HSUM). -->
   <remove-project name="LineageOS/android_system_logging" />
   <project path="system/logging" name="android_system_logging" remote="pc" revision="pc" groups="pdk" />
@@ -129,11 +129,11 @@
        headset, HDMI/DP ELD, external camera) and packages/modules/Wifi (power save, PNO, UWB, Wi-Fi after the
        hotspot), branch pc. -->
   <remove-project name="LineageOS/android_frameworks_av" />
-  <project path="frameworks/av" name="android_frameworks_av" remote="pc" revision="pc" groups="pdk,sysui-studio" />
+  <project path="frameworks/av" name="android_frameworks_av" remote="pc" revision="lineage-24.0" groups="pdk,sysui-studio" />
   <remove-project name="LineageOS/android_hardware_interfaces" />
-  <project path="hardware/interfaces" name="android_hardware_interfaces" remote="pc" revision="pc"
+  <project path="hardware/interfaces" name="android_hardware_interfaces" remote="pc" revision="lineage-24.0"
            groups="pdk,sysui-studio" />
   <remove-project name="LineageOS/android_packages_modules_Wifi" />
-  <project path="packages/modules/Wifi" name="android_packages_modules_Wifi" remote="pc" revision="pc"
+  <project path="packages/modules/Wifi" name="android_packages_modules_Wifi" remote="pc" revision="lineage-24.0"
            groups="pdk-cw-fs,pdk-fs,sysui-studio" />
 </manifest>

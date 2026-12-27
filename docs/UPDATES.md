@@ -75,9 +75,9 @@ The installed flavor: `microg` when the running system has the google-apps add-o
 (`product/etc/pc-addons/google-apps`), `gapps` when it has the Play Store (`Phonesky`), `microg` when it has microG's
 GmsCore without it, `none` otherwise. An update of another flavor is refused, except the case below.
 
-## One update for every edition (from the release after 20261216-1540)
+## One update for every edition (from the release after 20261216-1607)
 
-There is one OTA, the microG edition. `updates.json` has it under `system`, which only updaters from 20261216-1540 on
+There is one OTA, the microG edition. `updates.json` has it under `system`, which only updaters from 20261216-1607 on
 read:
 
 ```json
@@ -90,7 +90,7 @@ read:
 "addons": [{"name": "google-apps", "build": "1797...", "flavors": ["microg"], ...}]
 ```
 
-The per-edition `updates` object stays frozen at 20261216-1540 (the cut-off): updaters before it read only that, update
+The per-edition `updates` object stays frozen at 20261216-1607 (the cut-off): updaters before it read only that, update
 up to the cut-off, and continue from there with the new rule. No bridge package.
 
 A Google apps edition install is offered `system` only when the list has the `google-apps` add-on with the same
