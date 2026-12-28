@@ -1810,7 +1810,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8`), and binds it like the Broadcom patches. A line
   with a fifth column `zip:MEMBER:OFFSET:LENGTH` works that way; the first two columns are the id and the path under
   `/vendor/firmware`. `device.mk` adds its placeholder only while the linux-firmware tree has no such file, and the
-  script skips a line whose file in the image is not empty. Kernel patch `0106` stops btmtk from resetting the
+  script skips a line whose file in the image is not empty. Kernel patch `0109` stops btmtk from resetting the
   controller after a firmware that is missing: it reset it about twice a second without end (`reset high-speed USB
   device` in the kernel log), and a few hundred resets can leave the chip silent until the PC loses standby power.
   A new entry means a new line in the table and a new placeholder in `device.mk`.
