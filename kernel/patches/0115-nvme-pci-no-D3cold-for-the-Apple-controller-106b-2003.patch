@@ -1,0 +1,67 @@
+From: LineageOS for PCs (issue #677)
+Subject: [PATCH] nvme-pci: no D3cold for the Apple controller 106b:2003
+
+A MacBook10,1 (12", 2017) with the Apple NVMe controller 106b:2003 hung
+on every suspend, with S3 as with s2idle: the screen went off, the
+keyboard backlight stayed on and only a forced power off brought it back,
+the last kernel line being "PM: suspend entry". With D3cold forbidden for
+the controller (echo 0 > /sys/bus/pci/devices/0000:01:00.0/d3cold_allowed)
+it suspends and resumes reliably in both modes, and it cools down in S3.
+Desktop Linux on these MacBooks needs the same setting.
+
+Add NVME_QUIRK_NO_D3COLD, which calls pci_d3cold_disable() at probe, and
+set it for 106b:2003. As with the other quirks, nvme.quirks= can set it
+(no_d3cold) or clear it (^no_d3cold) for a given VID:DID.
+
+Reported and tested by aelph in issue #677 of android_device_pc_x86_64.
+
+---
+--- a/drivers/nvme/host/nvme.h
++++ b/drivers/nvme/host/nvme.h
+@@ -183,6 +183,11 @@ enum nvme_quirks {
+ 	 * Admin queue DMA buffers must be page aligned
+ 	 */
+ 	NVME_QUIRK_ADMIN_PAGE_ALIGN		= (1 << 23),
++
++	/*
++	 * The platform hangs when the controller is put into D3cold.
++	 */
++	NVME_QUIRK_NO_D3COLD			= (1 << 24),
+ };
+ 
+ static inline char *nvme_quirk_name(enum nvme_quirks q)
+@@ -236,6 +241,8 @@ static inline char *nvme_quirk_name(enum nvme_quirks q)
+ 		return "dmapool_align_512";
+ 	case NVME_QUIRK_ADMIN_PAGE_ALIGN:
+ 		return "admin_page_align";
++	case NVME_QUIRK_NO_D3COLD:
++		return "no_d3cold";
+ 	}
+ 
+ 	return "unknown";
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -3727,6 +3727,9 @@ static struct nvme_dev *nvme_pci_alloc_dev(struct pci_dev *pdev,
+ 	dma_set_min_align_mask(&pdev->dev, NVME_CTRL_PAGE_SIZE - 1);
+ 	dma_set_max_seg_size(&pdev->dev, 0xffffffff);
+ 
++	if (dev->ctrl.quirks & NVME_QUIRK_NO_D3COLD)
++		pci_d3cold_disable(pdev);
++
+ 	/*
+ 	 * Limit the max command size to prevent iod->sg allocations going
+ 	 * over a single page.
+@@ -4283,7 +4286,12 @@ static const struct pci_device_id nvme_id_table[] = {
+ 		 */
+ 		.driver_data = NVME_QUIRK_SINGLE_VECTOR |
+ 				NVME_QUIRK_QDEPTH_ONE },
+-	{ PCI_DEVICE(PCI_VENDOR_ID_APPLE, 0x2003) },
++	{ PCI_DEVICE(PCI_VENDOR_ID_APPLE, 0x2003),
++		/*
++		 * MacBook10,1: suspend (s2idle or S3) hangs with the
++		 * controller in D3cold, the machine has to be powered off.
++		 */
++		.driver_data = NVME_QUIRK_NO_D3COLD, },
+ 	{ PCI_DEVICE(PCI_VENDOR_ID_APPLE, 0x2005),
+ 		.driver_data = NVME_QUIRK_SINGLE_VECTOR |
+ 				NVME_QUIRK_128_BYTES_SQES |

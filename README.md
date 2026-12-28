@@ -2389,6 +2389,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   ThinkBook 21DM (i5-1235U) by 4% an hour with the lid closed: `pc-wakeup.sh` selects `deep` (S3) in
   `/sys/power/mem_sleep` when the firmware offers it. `androidboot.pc.mem_sleep=s2idle` on the kernel command line keeps
   `s2idle` for a machine whose S3 does not resume ([#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121)).
+  The Apple NVMe controller `106b:2003` (MacBook10,1) hung every suspend, S3 or `s2idle`, when it went into D3cold:
+  `kernel/patches/0115` adds the nvme quirk `no_d3cold` and sets it for that controller
+  ([#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677)). Another controller can be given it
+  with `nvme.quirks=VID:DID:no_d3cold` on the kernel command line.
   `setprop persist.vendor.pc.mem_sleep s2idle` writes `s2idle` to `/sys/power/mem_sleep` at once and at every boot,
   also on a machine whose kernel picks `deep` by itself (#301); any mode the kernel lists works, and the property
   wins over `androidboot.pc.mem_sleep=`. While the PC sleeps with S3, runtime PM leaves PCI bridges, LPSS, SMBus and the PMC awake
