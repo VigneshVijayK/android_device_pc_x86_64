@@ -3616,6 +3616,11 @@ mode or turns the screen on or off: it goes off in a commit of its own while the
 after turns it back on (#486). amdgpu takes its vblank reference and holds Panel Replay off only when VRR goes from off
 to on on a lit screen, so VRR kept on across a suspend came back without them, and the panel lagged. The bottom of the
 range needs nothing from Android: amdgpu caps the vertical blank at the slowest rate of the range and repeats frames below it.
+While VRR is on, `drm_hwcomposer` gives SurfaceFlinger vsync events at the mode's period in phase with the last one
+(`VSyncWorker`), not the panel's vblanks (#681): those come at uneven times under VRR, SurfaceFlinger never fit them to
+the mode and kept hardware vsync on, so the vblank interrupt never went off and amdgpu never entered Panel Replay
+(`replay_residency` 0 on a ROG Flow Z13). Check: `dumpsys SurfaceFlinger` shows `hwVsyncState=Disabled` while the
+screen stands still, and `replay_residency` under Diagnostics > Logs (`display.txt`) grows.
 
 ## To do
 
