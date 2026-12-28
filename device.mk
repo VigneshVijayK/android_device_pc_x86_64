@@ -191,6 +191,14 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2-0a5c-6420.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2-0a5c-6420.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM43142A0-0a5c-216d.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM43142A0-0a5c-216d.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2.hcd
+# The MT7927's (MT6639) Bluetooth firmware (#665): MediaTek has not released it for redistribution, so linux-firmware has
+# only the chip's Wi-Fi files and pc-bt-firmware.sh takes it from ASUS's Windows driver. The placeholder goes in only
+# while the linux-firmware tree has no such file: an empty file where the kernel looks first would hide a .xz of it.
+PC_MT6639_BT_FW := mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin
+PC_MT6639_BT_FW_TREE := $(wildcard $(foreach suffix,.bin .bin.xz .bin.zst, \
+    $(PC_FIRMWARE_DIR)/$(PC_MT6639_BT_FW:.bin=$(suffix))))
+PRODUCT_COPY_FILES += $(if $(PC_MT6639_BT_FW_TREE),, \
+    device/pc/pc_x86_64/bluetooth/firmware/placeholder/BT_RAM_CODE_MT6639_2_1_hdr.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/$(PC_MT6639_BT_FW))
 
 # The touchscreen firmware of the Mobile Demand Flex10A (#294) and of the Gateway GWTC116-2 comes from the makers' own
 # drivers, so it is not shipped: pc-touch-firmware.sh downloads it on that PC and binds it over its empty placeholder here.

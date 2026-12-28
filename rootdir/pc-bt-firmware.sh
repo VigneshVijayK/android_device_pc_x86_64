@@ -1,7 +1,9 @@
 #!/system/bin/sh
-# Bluetooth patches (.hcd) that linux-firmware does not have and that are not ours to ship: Broadcom's WIDCOMM license
-# forbids redistribution. The PC that owns the controller downloads the file itself, as the FaceTime HD camera does
-# (pc-facetimehd-firmware.sh), and the files stay in /metadata/pc-firmware/btfw (the install folder, kept by updates).
+# Bluetooth patches that linux-firmware does not have and that are not ours to ship: Broadcom's WIDCOMM license forbids
+# redistribution of its .hcd files, and MediaTek has not released the MT7927's (MT6639) Bluetooth firmware for
+# redistribution (linux-firmware has its Wi-Fi files only). The PC that owns the controller downloads the file itself,
+# as the FaceTime HD camera does (pc-facetimehd-firmware.sh), and the files stay in /metadata/pc-firmware/btfw (the
+# install folder, kept by updates).
 # The kernel only looks in /vendor/firmware, which is read-only, so each file in the table has an empty placeholder
 # there (device.mk, PRODUCT_COPY_FILES) and the downloaded file is bound over it. The placeholder makes the kernel
 # refuse the patch, so a PC without the download behaves as before (the controller stays on its ROM code).
@@ -19,21 +21,34 @@
 # hci_uart_bcm instead of re-enumerated.
 CACERTS=/system/etc/security/cacerts
 store=/metadata/pc-firmware/btfw
-target=/vendor/firmware/brcm
+target=/vendor/firmware
 TAG=pc-bt-firmware
 mode=${1:-apply}
 
-# VID:PID name URL sha256 (one line per patch; the name is what the kernel asks for, under brcm/).
+# VID:PID path URL sha256 [from] (one line per controller; the path is what the kernel asks for, under /vendor/firmware,
+# and the file is kept in the store under its base name). Without "from" the URL is the file itself. With
+# "zip:MEMBER:OFFSET:LENGTH" the URL is a ZIP archive and the file is LENGTH bytes at OFFSET of its MEMBER; the sha256 is
+# always the file's.
 # BCM4356A2-0a5c-6420.hcd: Huawei MateBook HZ-W19 (#322), build 0293 of winterheart/broadcom-bt-firmware at the pinned
 # commit, 41531 bytes.
 # BCM43142A0-0a5c-216d.hcd: HP 250 G4 (#516), build 0329, same commit, 29618 bytes. Without it the ROM code times out on
 # Read Local Supported Features (0x1003), hci0 never finishes its setup and the Bluetooth switch stays greyed out.
 # BCM4356A2.hcd on dmi:Xiaomi_Inc-Mipad2: the Xiaomi Mi Pad 2's UART BCM4356A2 (#579), "BCM4356 37.4MHz Xiaomi A3-0084",
 # from xiaomi-latte-dev/docs (fix_file) at the pinned commit, 64031 bytes. Without it the chip stays on its ROM code.
+# BT_RAM_CODE_MT6639_2_1_hdr.bin: MediaTek MT7927 (MT6639) Bluetooth, the USB ids btmtk lists for it (#665, ASUS ROG
+# Crosshair X870E Glacial, 0489:e13a). It is in mtkwlan.dat of ASUS's MediaTek MT7925/MT7927 Wi-Fi driver V5.7.0.6054
+# (zip sha256 f421e3e6ea7fa335ebb3fb70d76f550709fe2f8bd52633d518e4b42bfa0219cb, 24704280 bytes), build 20260611041233,
+# 571349 bytes. Without it btmtk cannot set the controller up and the Bluetooth switch stays off.
 TABLE='
-0a5c:6420 BCM4356A2-0a5c-6420.hcd https://raw.githubusercontent.com/winterheart/broadcom-bt-firmware/f326999656515a0749258dfefb7cc6731e9933d5/brcm/BCM4356A2-0a5c-6420.hcd 1de8298472cc7fa7b794b51fb639d309bbcaf0082c6fa1fea3fa62713098f65a
-0a5c:216d BCM43142A0-0a5c-216d.hcd https://raw.githubusercontent.com/winterheart/broadcom-bt-firmware/f326999656515a0749258dfefb7cc6731e9933d5/brcm/BCM43142A0-0a5c-216d.hcd 9ac1e0fac850eec21cda47977858039ffc774d0cfffc6688093a722efc5a3ec0
-dmi:Xiaomi_Inc-Mipad2 BCM4356A2.hcd https://raw.githubusercontent.com/xiaomi-latte-dev/docs/c0c672d128e4e0dac497b4af7b40fea64df6ec19/fix_file/BCM4356A2.hcd a0043d2b08feca9541c72ddff7a14bd4a8811151aa0a1a19df575019cf608ca6
+0a5c:6420 brcm/BCM4356A2-0a5c-6420.hcd https://raw.githubusercontent.com/winterheart/broadcom-bt-firmware/f326999656515a0749258dfefb7cc6731e9933d5/brcm/BCM4356A2-0a5c-6420.hcd 1de8298472cc7fa7b794b51fb639d309bbcaf0082c6fa1fea3fa62713098f65a
+0a5c:216d brcm/BCM43142A0-0a5c-216d.hcd https://raw.githubusercontent.com/winterheart/broadcom-bt-firmware/f326999656515a0749258dfefb7cc6731e9933d5/brcm/BCM43142A0-0a5c-216d.hcd 9ac1e0fac850eec21cda47977858039ffc774d0cfffc6688093a722efc5a3ec0
+dmi:Xiaomi_Inc-Mipad2 brcm/BCM4356A2.hcd https://raw.githubusercontent.com/xiaomi-latte-dev/docs/c0c672d128e4e0dac497b4af7b40fea64df6ec19/fix_file/BCM4356A2.hcd a0043d2b08feca9541c72ddff7a14bd4a8811151aa0a1a19df575019cf608ca6
+0489:e13a mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip 2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8 zip:mtkwlan.dat:500236:571349
+0489:e0fa mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip 2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8 zip:mtkwlan.dat:500236:571349
+0489:e10f mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip 2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8 zip:mtkwlan.dat:500236:571349
+0489:e110 mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip 2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8 zip:mtkwlan.dat:500236:571349
+0489:e116 mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip 2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8 zip:mtkwlan.dat:500236:571349
+13d3:3588 mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip 2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8 zip:mtkwlan.dat:500236:571349
 '
 
 note() { log -t "$TAG" "$*" 2> /dev/null; echo "$TAG: $*" > /dev/kmsg 2> /dev/null; }
@@ -79,25 +94,44 @@ is_unmetered() {
     dumpsys connectivity 2> /dev/null | grep "NetworkAgentInfo.*network{$net}" | grep -m1 NOT_METERED | grep -q VALIDATED
 }
 
-# One try. 0 when the file is stored.
+# unpack FROM ARCHIVE OUT: the file a "zip:MEMBER:OFFSET:LENGTH" line takes out of the downloaded ARCHIVE, written to OUT.
+unpack() {
+    spec=${1#zip:}
+    member=${spec%%:*}
+    spec=${spec#*:}
+    offset=${spec%%:*}
+    length=${spec#*:}
+    unzip -p "$2" "$member" | head -c "$((offset + length))" | tail -c "$length" > "$3"
+}
+
+# One try: $1 (name), $2 (URL), $3 (sha256), $4 (from, may be empty). 0 when the file is stored. A ZIP archive is
+# downloaded to /data/local/tmp (an MT7927 driver is 24 MB, more than /metadata should hold) and removed afterwards.
 fetch() {
     tmp=$(mktemp "$store/$1.XXXXXX") || { note "cannot write $store"; return 1; }
-    curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 120 -f -o "$tmp" "$2" 2> "$tmp.err"
+    download_to=$tmp
+    if [ -n "$4" ]; then
+        download_to=$(mktemp /data/local/tmp/pc-bt-firmware.XXXXXX) || { note "cannot write /data/local/tmp"; rm -f "$tmp"; return 1; }
+    fi
+    curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 600 -f -o "$download_to" "$2" 2> "$tmp.err"
     code=$?
-    [ "$code" -eq 0 ] || { note "$1: curl exit $code: $(cat "$tmp.err") (date: $(date))"; rm -f "$tmp" "$tmp.err"; return 1; }
+    [ "$code" -eq 0 ] || { note "$1: curl exit $code: $(cat "$tmp.err") (date: $(date))"; rm -f "$tmp" "$tmp.err" "$download_to"; return 1; }
     rm -f "$tmp.err"
+    if [ -n "$4" ]; then
+        unpack "$4" "$download_to" "$tmp" || note "$1: cannot unpack it"
+        rm -f "$download_to"
+    fi
     is_valid "$tmp" "$3" || { note "$1: checksum does not match, not installed"; rm -f "$tmp"; return 1; }
     chmod 0644 "$tmp" && mv "$tmp" "$store/$1" || { note "$1: cannot store it"; rm -f "$tmp"; return 1; }
     note "$1: downloaded and checked"
 }
 
-# Waits for the network and downloads $2 (name), $3 (URL), $4 (sha256). 0 when it is stored.
+# Waits for the network and downloads $1 (name), $2 (URL), $3 (sha256), $4 (from). 0 when it is stored.
 download() {
     [ "$(getprop persist.vendor.pc.btfw.download 1)" = 0 ] && { note "$1: download turned off"; return 1; }
     mkdir -p "$store" || { note "cannot make $store"; return 1; }
     delay=30
     for attempt in 1 2 3 4 5 6 7; do
-        is_unmetered && fetch "$1" "$2" "$3" && return 0
+        is_unmetered && fetch "$1" "$2" "$3" "$4" && return 0
         note "$1: try $attempt of 7 failed or no unmetered network, again in $delay s"
         sleep "$delay"
         delay=$((delay * 2 > 600 ? 600 : delay * 2))
@@ -106,9 +140,10 @@ download() {
     return 1
 }
 
-# Binds the stored file over the placeholder, then re-enumerates the controller once per boot.
+# Binds the stored file $1 over the placeholder at $3 (path under /vendor/firmware), then re-enumerates the controller
+# $2 once per boot.
 install() {
-    is_bound "$1" || mount -o bind,ro "$store/$1" "$target/$1" || { note "$1: cannot bind it"; return 1; }
+    is_bound "$3" || mount -o bind,ro "$store/$1" "$target/$3" || { note "$1: cannot bind it"; return 1; }
     marker=/dev/pc-bt-firmware-$(echo "$2" | tr : -)
     [ -e "$marker" ] && return 0
     case "$2" in
@@ -130,16 +165,20 @@ install() {
 # (pc-ish-firmware.sh, #448).
 printf '%s\n' "$TABLE" | {
     status=0
-    while read -r ids name url hash; do
+    while read -r ids path url hash from; do
         [ -n "$ids" ] || continue
         has_controller "$ids" || continue
+        # Only over an empty placeholder: an image whose linux-firmware has the file loads it as it is.
+        [ -f "$target/$path" ] || continue
+        [ -s "$target/$path" ] && ! is_bound "$path" && continue
+        name=${path##*/}
         is_valid "$store/$name" "$hash" || rm -f "$store/$name"
         if [ ! -f "$store/$name" ]; then
             [ "$mode" = download ] || continue
-            for tool in curl sha256sum mktemp cut; do command -v "$tool" > /dev/null 2>&1 || { note "$tool is missing from this system"; exit 1; }; done
-            download "$name" "$url" "$hash" || continue
+            for tool in curl sha256sum mktemp cut unzip head tail; do command -v "$tool" > /dev/null 2>&1 || { note "$tool is missing from this system"; exit 1; }; done
+            download "$name" "$url" "$hash" "$from" || continue
         fi
-        install "$name" "$ids" || status=1
+        install "$name" "$ids" "$path" || status=1
     done
     exit "$status"
 }

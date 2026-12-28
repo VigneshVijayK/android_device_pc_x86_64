@@ -1777,7 +1777,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   Low Energy only (classic scan finds nothing). linux-firmware has only `BCM-0a5c-6410.hcd`. The MateBook HZ-W19's
   BCM4356A2 (USB `0a5c:6420`, #322) needs `BCM4356A2-0a5c-6420.hcd` (build 0293). Broadcom's WIDCOMM license lets the
   file be used only with Broadcom products and does not allow redistribution, so it is not in the image or in any repo:
-  the PC downloads it itself, as it does Apple's camera firmware. `rootdir/pc-bt-firmware.sh` has a table (USB id, name,
+  the PC downloads it itself, as it does Apple's camera firmware. `rootdir/pc-bt-firmware.sh` has a table (USB id, path,
   URL, sha256); the entries come from [winterheart/broadcom-bt-firmware](https://github.com/winterheart/broadcom-bt-firmware)
   at commit `f326999656515a0749258dfefb7cc6731e9933d5`: this one is 41531 bytes, sha256
   `1de8298472cc7fa7b794b51fb639d309bbcaf0082c6fa1fea3fa62713098f65a`. The HP 250 G4's BCM43142A0 (USB `0a5c:216d`,
@@ -1800,6 +1800,19 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   [xiaomi-latte-dev/docs](https://github.com/xiaomi-latte-dev/docs) at commit
   `c0c672d128e4e0dac497b4af7b40fea64df6ec19`. Its placeholder `brcm/BCM4356A2.hcd` stays empty on every other PC, and
   the kernel refuses an empty file as it does a missing one.
+  **MediaTek MT7927 Bluetooth** (MT6639 on USB, #665: ASUS ROG Crosshair X870E Glacial, `0489:e13a`): the kernel drives
+  it (btusb and btmtk) and linux-firmware has the chip's Wi-Fi files, but not `mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin`,
+  which MediaTek has not released for redistribution (linux-firmware MR !946 was closed for that). Without it btmtk
+  cannot set the controller up and the Bluetooth switch stays off. Its table lines (the six USB ids btmtk lists for
+  MT6639) take it out of ASUS's own Windows driver: the script downloads
+  `DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip` (24 MB, into `/data/local/tmp`, removed afterwards) from
+  `dlcdnets.asus.com`, takes the 571349 bytes at offset 500236 of its `mtkwlan.dat` (build 20260611041233, sha256
+  `2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8`), and binds it like the Broadcom patches. A line
+  with a fifth column `zip:MEMBER:OFFSET:LENGTH` works that way; the first two columns are the id and the path under
+  `/vendor/firmware`. `device.mk` adds its placeholder only while the linux-firmware tree has no such file, and the
+  script skips a line whose file in the image is not empty. Kernel patch `0106` stops btmtk from resetting the
+  controller after a firmware that is missing: it reset it about twice a second without end (`reset high-speed USB
+  device` in the kernel log), and a few hundred resets can leave the chip silent until the PC loses standby power.
   A new entry means a new line in the table and a new placeholder in `device.mk`.
 
   **Touchscreen firmware of the Mobile Demand Flex10A (#294).** Its Silead GSL3680 (ACPI `MSSL1680:00`) needs a firmware
