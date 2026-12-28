@@ -1,0 +1,63 @@
+btmtk's retry without end when a MediaTek Bluetooth firmware file is missing, by Javier Tia (jetm), as his
+mediatek-mt7927-dkms package carries it for MT7927 boards.
+
+Source: https://github.com/jetm/mediatek-mt7927-dkms/blob/d4c7b6d4ed0c51aa93953c7e092d6d9e2a097e2a/mt6639-bt-02-no-reset-when-firmware-absent.patch
+(GPL-2.0). The change is his, unchanged; only the paths are the kernel tree's (the package patches btmtk.c in a
+folder of its own) and the paragraph about the package is left out. Not in linux-bluetooth yet.
+
+#665: an ASUS ROG Crosshair X870E Glacial (MT7927, Bluetooth USB 0489:e13a) logged "Failed to load firmware file (-2)"
+and "reset high-speed USB device" over and over, since the MT6639 firmware is not in linux-firmware. With this patch
+the controller stays untouched until pc-bt-firmware.sh has put the firmware in place and re-enumerated it.
+
+From: Javier Tia <floss@jetm.me>
+Subject: [PATCH] Bluetooth: btmtk: do not reset the controller when firmware is absent
+
+btmtk_usb_setup() retries the firmware download once when
+btmtk_setup_firmware_79xx() fails, guarding the retry with
+BTMTK_FIRMWARE_DL_RETRY in btmtk_data->flags. The guard never holds.
+
+btmtk_data is allocated inside the hci_dev by hci_alloc_dev_priv() in
+btusb_probe(), and btmtk_reset_sync() reaches btusb_mtk_reset(), which calls
+usb_queue_reset_device(). btusb supplies neither pre_reset nor post_reset, so
+usb_reset_device() takes its unbind path and the driver is unbound and rebound
+across the reset. btusb_disconnect() frees the hci_dev holding the flag and
+btusb_probe() allocates a fresh, zeroed one, so BTMTK_FIRMWARE_DL_RETRY reads
+clear on the next attempt. "Retry once" becomes once per probe, which is once
+per reset, which does not terminate.
+
+With the firmware file missing the loop runs until the machine is powered off.
+odouglsantos recorded 398 resets in one boot and 1335 in another on an MT6639
+(0489:e13a), one per firmware failure, roughly one every 0.58 seconds. Several
+hundred resets leave the controller unable to answer a control transfer at
+all: it stops enumerating, and because the standby rail keeps it powered a
+reboot does not clear it. See
+https://github.com/jetm/mediatek-mt7927-dkms/issues/23.
+
+A subsystem reset cannot make a missing file appear, so skip the reset when
+the firmware failed to load with -ENOENT. Failures a reset can plausibly clear
+keep the existing single retry.
+
+---
+ drivers/bluetooth/btmtk.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/bluetooth/btmtk.c b/drivers/bluetooth/btmtk.c
+--- a/drivers/bluetooth/btmtk.c
++++ b/drivers/bluetooth/btmtk.c
+@@ -1389,8 +1389,14 @@ int btmtk_usb_setup(struct hci_dev *hdev)
+ 						btmtk_usb_hci_wmt_sync,
+ 						dev_id);
+ 		if (err < 0) {
+-			/* retry once if setup firmware error */
+-			if (!test_and_set_bit(BTMTK_FIRMWARE_DL_RETRY, &btmtk_data->flags))
++			/*
++			 * Retry once if setup firmware error, but never when
++			 * the firmware file is absent: the reset unbinds the
++			 * driver, so the retry guard is lost with the hci_dev
++			 * and the retry repeats without bound.
++			 */
++			if (err != -ENOENT &&
++			    !test_and_set_bit(BTMTK_FIRMWARE_DL_RETRY, &btmtk_data->flags))
+ 				btmtk_reset_sync(hdev);
+ 			bt_dev_err(hdev, "Failed to set up firmware (%d)", err);
+ 			return err;
