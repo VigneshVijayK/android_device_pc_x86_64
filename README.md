@@ -3338,6 +3338,9 @@ More options sit on the same page, Settings > System > Taskbar:
 - **Clock before the network icon** (`pc_clock_before_status`, 0 when unset, Single bar and Classic layout): the
   clock moves to the left of the status icons, so the status area reads clipboard, clock, network, notifications bell.
   SystemUI follows it live (`PcBarSettings.clockBeforeStatus`). Settings > System > Taskbar > Status area.
+- **Power icon on the bar** (`pc_status_power_icon`, 1 when unset, #648): the power symbol before the status icons,
+  in the button that opens the quick settings and their power options. Off hides it; SystemUI follows it live
+  (`PcBarSettings.powerIconShown`). Settings > System > Taskbar > Status area.
 - **Taskbar size** (`pc_taskbar_size`, 0 when unset, #248): 0 Small (1x), 1 Medium (1.25x), 2 Large (1.5x); the labels
   were Normal, Large and Larger before #346, the stored values did not change. Launcher3's `PcBar` scales the bar's
   height, the app tiles and icons, the Start button, the divider and the navigation buttons (`PcBarSize` holds the
