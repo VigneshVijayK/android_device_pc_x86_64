@@ -1,0 +1,233 @@
+From: LineageOS for PCs
+Subject: [PATCH] iio: kxcjk-1013: report tablet mode on the Gateway GWTC116-2
+
+This 2-in-1 has a KXCJ91008 in the display (KIOX010A) and one in the base
+(KIOX020A), and reports no tablet mode switch: Windows compares the two
+sensors. Do the same and report SW_TABLET_MODE, so that Android's existing
+controller manages the keyboard and the touchpad. Both sensors stay available
+through IIO.
+
+Tablet mode starts past a hinge angle of 200 degrees and ends below 170. Fully
+folded and closed read the same: the mode it came from is kept there, and the
+lid switch tells a closed lid. With the hinge close to vertical the angle
+cannot be measured and the mode stays.
+
+The geometry and the thresholds are those of gwtc116-tablet-mode.py.
+
+Source: https://github.com/andymenard/gwtc116-linux
+
+---
+diff --git a/drivers/iio/accel/kxcjk-1013.c b/drivers/iio/accel/kxcjk-1013.c
+--- a/drivers/iio/accel/kxcjk-1013.c
++++ b/drivers/iio/accel/kxcjk-1013.c
+@@ -7,12 +7,16 @@
+ #include <linux/i2c.h>
+ #include <linux/interrupt.h>
+ #include <linux/delay.h>
++#include <linux/dmi.h>
++#include <linux/input.h>
+ #include <linux/bitops.h>
+ #include <linux/module.h>
+ #include <linux/slab.h>
+ #include <linux/string.h>
+ #include <linux/types.h>
+ #include <linux/acpi.h>
++#include <linux/workqueue.h>
++#include <acpi/button.h>
+ #include <linux/pm.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/regulator/consumer.h>
+@@ -1379,6 +1383,177 @@ static irqreturn_t kxcjk1013_data_rdy_trig_poll(int irq, void *private)
+ 		return IRQ_HANDLED;
+ }
+ 
++#if IS_ENABLED(CONFIG_ACPI) && IS_REACHABLE(CONFIG_INPUT)
++#define KX_HINGE_POLL_MS	250
++
++/* 2-in-1s whose two sensors are known to sit as kx_hinge_mode() expects */
++static const struct dmi_system_id kx_hinge_dmi[] = {
++	{
++		/* Gateway GWTC116-2 */
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "GPU Company"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "GWTC116-2"),
++		},
++	},
++	{ }
++};
++
++/* One machine has one hinge. The lock guards the pointers; the work runs only while all of them are set. */
++static DEFINE_MUTEX(kx_hinge_lock);
++static struct kxcjk1013_data *kx_hinge_display;
++static struct kxcjk1013_data *kx_hinge_base;
++static struct input_dev *kx_hinge_input;
++static int kx_hinge_current;
++static int kx_hinge_pending;
++
++static int kx_hinge_read(struct kxcjk1013_data *data, int *axes)
++{
++	int i, ret;
++
++	mutex_lock(&data->mutex);
++	ret = kxcjk1013_set_power_state(data, true);
++	if (ret < 0)
++		goto unlock;
++
++	for (i = AXIS_X; i <= AXIS_Z; i++) {
++		ret = kxcjk1013_get_acc_reg(data, i);
++		if (ret < 0)
++			break;
++		axes[i] = sign_extend32(ret >> 4, 11);
++	}
++	kxcjk1013_set_power_state(data, false);
++unlock:
++	mutex_unlock(&data->mutex);
++	return ret < 0 ? ret : 0;
++}
++
++/*
++ * Returns 1 for tablet mode, 0 for laptop mode, or cur when the samples do not
++ * tell. det and dot are the sine and cosine of the hinge angle minus 180
++ * degrees, times the length of both vectors, so tangents replace the angle:
++ * tablet mode starts past 200 degrees and ends below 170.
++ */
++static int kx_hinge_mode(const int *base, const int *disp, int cur)
++{
++	/* The base's sensor is turned 90 degrees about Z: its X is the display's Y */
++	int by = base[AXIS_X], bz = base[AXIS_Z];
++	int dy = disp[AXIS_Y], dz = disp[AXIS_Z];
++	int b2 = by * by + bz * bz;
++	int d2 = dy * dy + dz * dz;
++	int g2 = b2 + base[AXIS_Y] * base[AXIS_Y];
++	s64 det = (s64)by * dz - (s64)bz * dy;
++	s64 dot = (s64)by * dy + (s64)bz * dz;
++
++	/* Closed. Fully folded back reads the same, but with the lid open. */
++	if (!acpi_lid_open())
++		return 0;
++
++	/* With the hinge close to vertical the angle cannot be measured */
++	if (4 * b2 < g2 || 4 * d2 < g2)
++		return cur;
++
++	/* Within 30 degrees of closed or fully folded: whichever it came from */
++	if (dot < 0 && abs(det) * 1000 < -dot * 577)
++		return cur < 0 ? 1 : cur;
++
++	if (det > 0 && (dot <= 0 || det * 1000 > dot * 364))
++		return 1;
++	if (det <= 0 && (dot <= 0 || -det * 1000 > dot * 176))
++		return 0;
++	return cur < 0 ? 0 : cur;
++}
++
++static void kx_hinge_poll(struct work_struct *work)
++{
++	int base[3], disp[3];
++	int mode;
++
++	if (!kx_hinge_read(kx_hinge_base, base) &&
++	    !kx_hinge_read(kx_hinge_display, disp)) {
++		mode = kx_hinge_mode(base, disp, kx_hinge_current);
++		/* Two samples in a row must agree */
++		if (mode >= 0 && mode != kx_hinge_current && mode == kx_hinge_pending) {
++			kx_hinge_current = mode;
++			input_report_switch(kx_hinge_input, SW_TABLET_MODE, mode);
++			input_sync(kx_hinge_input);
++		}
++		kx_hinge_pending = mode;
++	}
++
++	queue_delayed_work(system_freezable_wq, to_delayed_work(work),
++			   msecs_to_jiffies(KX_HINGE_POLL_MS));
++}
++static DECLARE_DELAYED_WORK(kx_hinge_work, kx_hinge_poll);
++
++static struct kxcjk1013_data **kx_hinge_slot(struct kxcjk1013_data *data)
++{
++	if (data->info == &kxcj91008_kiox010a_info)
++		return &kx_hinge_display;
++	if (data->info == &kxcj91008_kiox020a_info)
++		return &kx_hinge_base;
++	return NULL;
++}
++
++/* Starts the switch once both sensors are there. Without it the sensors still work. */
++static void kx_hinge_add(struct kxcjk1013_data *data)
++{
++	struct kxcjk1013_data **slot = kx_hinge_slot(data);
++	struct input_dev *input;
++
++	if (!slot || !dmi_check_system(kx_hinge_dmi))
++		return;
++
++	guard(mutex)(&kx_hinge_lock);
++	if (*slot)
++		return;
++	*slot = data;
++	if (!kx_hinge_display || !kx_hinge_base)
++		return;
++
++	input = input_allocate_device();
++	if (!input)
++		return;
++	input->name = "Gateway GWTC116-2 Tablet Mode Switch";
++	input->phys = "kxcjk1013/input0";
++	input->id.bustype = BUS_HOST;
++	input_set_capability(input, EV_SW, SW_TABLET_MODE);
++	if (input_register_device(input)) {
++		dev_warn(&data->client->dev, "no tablet mode switch\n");
++		input_free_device(input);
++		return;
++	}
++
++	kx_hinge_input = input;
++	kx_hinge_current = -1;
++	kx_hinge_pending = -1;
++	queue_delayed_work(system_freezable_wq, &kx_hinge_work, 0);
++}
++
++static void kx_hinge_remove(struct kxcjk1013_data *data)
++{
++	struct kxcjk1013_data **slot = kx_hinge_slot(data);
++
++	if (!slot)
++		return;
++
++	guard(mutex)(&kx_hinge_lock);
++	if (*slot != data)
++		return;
++	if (kx_hinge_input) {
++		cancel_delayed_work_sync(&kx_hinge_work);
++		/* Do not leave the keyboard off */
++		input_report_switch(kx_hinge_input, SW_TABLET_MODE, 0);
++		input_sync(kx_hinge_input);
++		input_unregister_device(kx_hinge_input);
++		kx_hinge_input = NULL;
++	}
++	*slot = NULL;
++}
++#else
++static void kx_hinge_add(struct kxcjk1013_data *data) {}
++static void kx_hinge_remove(struct kxcjk1013_data *data) {}
++#endif
++
+ static int kxcjk1013_probe(struct i2c_client *client)
+ {
+ 	const struct i2c_device_id *id = i2c_client_get_device_id(client);
+@@ -1522,6 +1697,7 @@ static int kxcjk1013_probe(struct i2c_client *client)
+ 		goto err_pm_cleanup;
+ 	}
+ 
++	kx_hinge_add(data);
+ 	return 0;
+ 
+ err_pm_cleanup:
+@@ -1545,6 +1721,7 @@ static void kxcjk1013_remove(struct i2c_client *client)
+ 	struct iio_dev *indio_dev = i2c_get_clientdata(client);
+ 	struct kxcjk1013_data *data = iio_priv(indio_dev);
+ 
++	kx_hinge_remove(data);
+ 	iio_device_unregister(indio_dev);
+ 
+ 	pm_runtime_disable(&client->dev);
