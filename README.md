@@ -1405,7 +1405,14 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   was a second copy of it (437 MB). OpenGL stays on nouveau's own driver up to Ada
   (`vendor.mesa.nouveau.use.zink=false` in `device.mk`; Mesa's loader would pick Zink on NVK there), unless the
   person turns Zink on (*OpenGL through Zink* under "NVIDIA options, off by default" below). Blackwell, which
-  nouveau's OpenGL does not run, gets Zink. To try Zink on Turing to Ada until the next boot: `setprop
+  nouveau's OpenGL does not run, gets Zink. In a gbm device (minigbm's `gbm_mesa`, the gralloc allocator and every
+  process's mapper) Zink never started before #682: Mesa's gbm asked for a kopper screen, and kopper is not built
+  for Android (`kopper_stubs.c` returns no screen). gbm fell back to `kms_swrast`, which cannot make buffers on a
+  render node, every allocation failed and SurfaceFlinger aborted on "output buffer not gpu writeable" every five
+  seconds. Our Mesa (`external/mesa3d`, `src/gbm/backends/dri/gbm_dri.c`) gives Zink a DRI3 screen on Android, as
+  EGL's Android platform does. `pc-gles-probe` (EGL's device platform at post-fs) still asks for kopper with Zink and
+  reports llvmpipe there; its OpenGL ES version is 3.2 either way. Check: `logcat -d | grep GBM-MESA` shows no
+  `Unable to create BO`, and `dumpsys SurfaceFlinger` names `zink` with `NVK` as the renderer. To try Zink on Turing to Ada until the next boot: `setprop
   debug.mesa.nouveau.use.zink true` (Mesa reads `debug.mesa.*` before `vendor.mesa.*`), then `stop; start`. Check: `dmesg | grep -i gsp` shows `RM version: 570.144`, and
   `cmd gpu vkjson` names the card with `NVK` in its `deviceName`. Before Volta the display reads the pitch of a
   linear buffer in units of 256 bytes, and Mesa gave linear scanout buffers the 128 byte alignment of any texture
