@@ -3612,10 +3612,11 @@ reported as not responding. The translator maps all of its code with `MAP_32BIT`
 1.75 GB and its code still lands below 2 GB. To try another mode until the next restart:
 `su -c 'setprop berberis.mode heavy-optimize'` and restart the app (an unknown mode name aborts every ARM app).
 
-**Fixes to libndk_translation 37.2 r08** (`ndk-translation-fixes/`). The folder holds byte patches for five
+**Fixes to libndk_translation 37.2 r08** (`ndk-translation-fixes/`). The folder holds byte patches for six
 bugs in the translator. The first two crashed WordCraft at start, the third aborted Where Winds Meet after
 hours of play (#526), the fourth sent arm64 seccomp filters (Chromium's renderer sandbox) to the host kernel (#601),
-the fifth killed every renderer of arm64 Chromium browsers such as Vivaldi, Edge and Quetta (#601, #505):
+the fifth killed every renderer of arm64 Chromium browsers such as Vivaldi, Edge and Quetta (#601, #505), the
+sixth froze Quetta's browser process with a blank page (#601):
 
 1. The JNI and proxy trampolines leave the old `JNIEnv*` in the high bits of `x0` after a `jboolean`, `jbyte`,
    `jchar` or `jshort` result. Rust's `jni` crate then panics with `Expected an exception after ExceptionCheck`.
@@ -3630,6 +3631,11 @@ the fifth killed every renderer of arm64 Chromium browsers such as Vivaldi, Edge
 5. The translator wraps the host JNI function table only once per process. An app zygote wraps zygote's
    `JNI<true>` table in its preload, and the renderers it forks move to `JNI<false>`, so their first JNI call
    (`NewStringUTF`) dies in `HandleNoExec`. It now wraps again whenever the table changes.
+6. A guest `fork()` is a raw clone syscall, so the child inherits the translator's locks as they were. A code
+   pool lock held by another thread stays locked in the child, its first translation waits forever, and a
+   parent that waits for the child hangs too (Quetta's browser forks from its IO thread and waits). The
+   fork now runs with the thread table, translation cache and code pool locks held, and both sides release
+   them right after.
 
 `python3 ndk-translation-fixes/apply_ndk_fixes.py vendor/pc-ndk-local` patches the local folder:
 

@@ -1,7 +1,7 @@
 {
  "libndk_translation.so": {
   "sha256_in": "0bc127323f8b3937deb03b9208c9d0c6434aa934e2fa4f6325b61256a8d8bc24",
-  "sha256_out": "2b7e6732309cd9de822bbdaf18c87208f9008fae66c9e1e0ec9f0a3bf2c9730a",
+  "sha256_out": "24f6662b2d3a13fb6b82145e795c4e1ea21fadda106152ca35cb6e91a4d08e24",
   "patches": [
    {
     "fix": "jni-table-rewrap",
@@ -977,6 +977,132 @@
     "what": "cave for GetStaticCharField (z16) store at 0x3b806f"
    },
    {
+    "fix": "fork-locks",
+    "offset": 3958726,
+    "old": "cccccccccccc",
+    "new": "4883c4305dc3",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3958837,
+    "old": "cccccccccccccccccccccc",
+    "new": "4889d8415c5be986ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3959254,
+    "old": "cccccccccccccccc",
+    "new": "4889c7e958450000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3959620,
+    "old": "cccccccccccccccccc",
+    "new": "488d7838e967430000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3960257,
+    "old": "cccccccccccccccccccccccccccccc",
+    "new": "e8ea424100e8f54e4100e9a43e0000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3960292,
+    "old": "cccccccccccccccccc",
+    "new": "488d7838e9d4ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3960899,
+    "old": "cccccccccccccccccccccccccc",
+    "new": "e8c83f41004889c3e955390000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3961861,
+    "old": "cccccccccccccccccc",
+    "new": "488b75f0e9d6310000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3962101,
+    "old": "cccccccccccccccccc",
+    "new": "488b7df8e907ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3962805,
+    "old": "cccccccccccccccccc",
+    "new": "488d7838e9462a0000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3962961,
+    "old": "cccccccccccccccccccccccccccccc",
+    "new": "e84a384100e865444100e955ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3963057,
+    "old": "cccccccccccccccccccccccccccc",
+    "new": "e87a444100488d7838e992ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3963670,
+    "old": "cccccccccccccccc",
+    "new": "4889c7e916250000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3963796,
+    "old": "cccccccccccccccccccc",
+    "new": "e8c73e4100e978ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3964289,
+    "old": "cccccccccccccccccccccccccccc",
+    "new": "488d7818e816334100e905feffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3964339,
+    "old": "cccccccccccccccccccc",
+    "new": "e8c83b4100e9c4ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3964450,
+    "old": "cccccccccccccccccccc",
+    "new": "4151534154e987ffffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3964757,
+    "old": "cccccccccccccccccccc",
+    "new": "5652514150e9c3feffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
     "fix": "vfork-thread-map",
     "offset": 3965075,
     "old": "cccccccccccccccc",
@@ -1003,6 +1129,13 @@
     "old": "cccccccccccccccccccccc",
     "new": "f7c300400000e971030000",
     "what": "cave for the CloneGuestThread vfork child cleanup"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3968127,
+    "old": "e88c234100",
+    "new": "e852090000",
+    "what": "CloneGuestThread: the fork clone runs with the translator locks held"
    },
    {
     "fix": "vfork-thread-map",
@@ -1047,6 +1180,13 @@
     "what": "cave for the CloneGuestThread vfork child cleanup"
    },
    {
+    "fix": "fork-locks",
+    "offset": 3970518,
+    "old": "cccccccccccccccccccc",
+    "new": "554889e557e975e9ffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
     "fix": "vfork-thread-map",
     "offset": 3971349,
     "old": "cccccccccccccc",
@@ -1066,6 +1206,125 @@
     "old": "cccccccccccccccccccccccccc",
     "new": "4889c7e8751c4100e973e5ffff",
     "what": "cave for the CloneGuestThread vfork child cleanup"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3973172,
+    "old": "cccccccccccccccccccc",
+    "new": "e867104100e973d8ffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3973636,
+    "old": "cccccccccccccccccccc",
+    "new": "e8970e4100e974000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3973762,
+    "old": "cccccccccccccccccccccccccccc",
+    "new": "e8c95a4100488d7838e924000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3973812,
+    "old": "cccccccccccccccccccc",
+    "new": "e8e70d4100e937d2ffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3974628,
+    "old": "cccccccccccccccccc",
+    "new": "488b55e8e964010000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3974993,
+    "old": "cccccccccccccccccccccccccc",
+    "new": "488b4de04c8b45d8e916000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3975028,
+    "old": "cccccccccccccccccccccc",
+    "new": "4c8b4dd031c0e9c4c8ffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3975589,
+    "old": "cccccccccccccccccccc",
+    "new": "e8a6534100e935c4ffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3976308,
+    "old": "cccccccccccccccccc",
+    "new": "488d7838e909000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3976326,
+    "old": "cccccccccccccccccccc",
+    "new": "e825044100e944000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3976404,
+    "old": "cccccccccccccccccccc",
+    "new": "e857104100e966beffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3976884,
+    "old": "cccccccccccccccccccc",
+    "new": "e8f7014100e906000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3976900,
+    "old": "cccccccccccccccccccc",
+    "new": "e8970b4100e908bbffff",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3977014,
+    "old": "cccccccccccccccccccc",
+    "new": "e875014100e964010000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3977380,
+    "old": "cccccccccccccccccccc",
+    "new": "e8d7084100e906000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3977396,
+    "old": "cccccccccccccccccc",
+    "new": "488d7818e907000000",
+    "what": "cave for the fork with the translator locks held"
+   },
+   {
+    "fix": "fork-locks",
+    "offset": 3977412,
+    "old": "cccccccccccccccccccc",
+    "new": "e8e7ff4000e967b7ffff",
+    "what": "cave for the fork with the translator locks held"
    },
    {
     "fix": "shrl-fold",

@@ -1,12 +1,13 @@
 # libndk_translation 37.2 r08 fixes
 
-Byte patches for five bugs in Google's arm64 translator (`libndk_translation.so` 37.2 r08,
+Byte patches for six bugs in Google's arm64 translator (`libndk_translation.so` 37.2 r08,
 BuildId `2ca17db7f675b311f11c4b13525c6b0e`) and in its `libproxy_arm64_to_x86_64_*.so` libraries.
 Fixes 1 and 2 keep WordCraft (`ai.storyteller.wordcraft.android`, Rust) from crashing at start. Fix 3
 keeps apps that run shell commands from arm64 code (Where Winds Meet, #526) from aborting hours later.
 Fix 4 keeps arm64 seccomp filters, such as the one of Chromium's renderer sandbox, away from the host kernel
 (found while looking at #601). Fix 5 keeps the renderers of arm64 Chromium browsers (Vivaldi, Edge, Quetta,
-#601 and #505) from dying 1 to 6 s after they start.
+#601 and #505) from dying 1 to 6 s after they start. Fix 6 keeps a guest `fork()` child from waiting forever
+on a translator lock another thread held at the fork, which froze the browser process of Quetta (#601).
 The binaries are proprietary and never go into git: this folder only holds the patcher, its table
 and the generator that made the table.
 
@@ -188,12 +189,64 @@ entry again only replaces its trampoline. CheckJNI switches tables the same way 
 Found in the VM with Vivaldi 8.3.4192.165 arm64. Without the fix every renderer died in `HandleNoExec` at
 `libart.so+0x6d6950`, with Fix 4 alone as well. With it, pages render.
 
+## Fix 6: translator locks across a guest fork (`fork-locks`)
+
+`CloneGuestThread` (open source in `guest_os_primitives/guest_thread_clone.cc`) sends a clone without
+`CLONE_VM`, the guest's `fork()`, to the host as a raw `syscall(SYS_clone, ...)`. Host bionic's `fork()` is not
+involved, so no host atfork handler runs, and the child gets every translator lock in the state it had at that
+instant. A lock that another thread held then stays locked in the child forever, because that thread does not
+exist there. The child resets its exec regions (`ResetCurrentGuestThreadAfterFork` -> `ResetAllExecRegions`),
+and its first translation waits in `CodePool::Add`:
+
+```
+pid 17068 (child of the browser, forked by Chrome_IOThread)
+  pthread_mutex_lock <- std::mutex::lock <- CodePool<ExecRegionAnonymousFactory>::Add
+  <- HeavyOptimizeRegion <- berberis_HandleLiteCounterThresholdReached <- ExecuteGuest
+  guest: libc.so fork+36 <- libchrome.so+0x8e6b584
+pid 16885 Chrome_IOThread
+  guest: libc.so wait4 <- libchrome.so+0x8e6b5a0
+```
+
+In `two-gear` mode every new region goes through a code pool (lite code to the cold pool, heavy code to the
+default pool), and a Chromium browser has dozens of threads translating at once, so the lock is often taken.
+Chromium forks from its IO thread and waits for the child. With the IO thread stuck in `wait4`, the browser no
+longer answers its renderers and the page stays blank.
+
+The clone syscall of that branch now runs with five locks held, as bionic's `fork()` holds malloc's locks, and
+parent and child release them right after it, before the child resets its thread table:
+
+| Lock | Instance | Mutex offset |
+|---|---|---|
+| guest thread table | `GuestThreadMap::GetInstance()` | `0x18` |
+| translation cache | `TranslationCache::GetInstance()` | `0x0` |
+| default code pool | `GetDefaultCodePoolInstance()` | `0x38` |
+| cold code pool | `GetColdCodePoolInstance()` | `0x38` |
+| function wrapper pool | `GetFunctionWrapperCodePoolInstance()` | `0x38` |
+
+- No path holds one of these locks while it takes another of them, so taking all five cannot deadlock with
+  the other threads. Each `std::mutex` is a normal bionic mutex, so the child can release its copy.
+- Nothing runs between taking the locks and the syscall, so the structures they guard (the pool's current
+  region and recovery map, the cache table, the thread table) are consistent in the child.
+- A clone with `CLONE_VM` (threads, `vfork()`, `posix_spawn()`) shares the locks with the parent and is not
+  changed.
+- **Hook:** at `0x3c8c7f`, `call syscall@plt` becomes a call to the cave, so the code after it is untouched.
+- **Cave:** a function that saves the six syscall arguments, takes the locks through the instance getters and
+  `std::mutex::lock` PLT entries, reloads the arguments, calls `syscall@plt`, releases the locks in reverse
+  order with `std::mutex::unlock` and returns the syscall result. 36 pieces in the `int3` padding near
+  `CloneGuestThread`, chained by `jmp rel32` (the gaps there hold 15 bytes at most).
+- The offsets are checked against the 37.2 r08 code that takes each lock: `GuestThreadMap::ResetThreadTable`,
+  `TranslationCache::AddAndLockForTranslation`, `CodePool<ExecRegionAnonymousFactory>::Add` and the wrapper
+  pool in `WrapGuestFunctionImpl`.
+
+Found in a dump of every Quetta process while its page stayed blank (#601, Lenovo 82KU, Ryzen 7 5700U, build
+20261227-1200).
+
 ## Every patch
 
 ### `libndk_translation.so`
 
 In: `0bc127323f8b3937deb03b9208c9d0c6434aa934e2fa4f6325b61256a8d8bc24`  
-Out: `2b7e6732309cd9de822bbdaf18c87208f9008fae66c9e1e0ec9f0a3bf2c9730a`
+Out: `24f6662b2d3a13fb6b82145e795c4e1ea21fadda106152ca35cb6e91a4d08e24`
 
 | Offset | Old bytes | New bytes | What |
 |---|---|---|---|
@@ -336,19 +389,56 @@ Out: `2b7e6732309cd9de822bbdaf18c87208f9008fae66c9e1e0ec9f0a3bf2c9730a`
 | `0x3b95dd` | `8803` | `eb07` | ExceptionCheck (z8) store at 0x3b95dd |
 | `0x3b95e6` | `cccccccccccccccc` | `0fb6c0488903ebf1` | cave for ExceptionCheck (z8) store at 0x3b95dd |
 | `0x3bd851` | `cccccccccccccccccccccccccccccc` | `0fb7c04889034883c408e916a8ffff` | cave for GetStaticCharField (z16) store at 0x3b806f |
+| `0x3c67c6` | `cccccccccccc` | `4883c4305dc3` | cave for the fork with the translator locks held |
+| `0x3c6835` | `cccccccccccccccccccccc` | `4889d8415c5be986ffffff` | cave for the fork with the translator locks held |
+| `0x3c69d6` | `cccccccccccccccc` | `4889c7e958450000` | cave for the fork with the translator locks held |
+| `0x3c6b44` | `cccccccccccccccccc` | `488d7838e967430000` | cave for the fork with the translator locks held |
+| `0x3c6dc1` | `cccccccccccccccccccccccccccccc` | `e8ea424100e8f54e4100e9a43e0000` | cave for the fork with the translator locks held |
+| `0x3c6de4` | `cccccccccccccccccc` | `488d7838e9d4ffffff` | cave for the fork with the translator locks held |
+| `0x3c7043` | `cccccccccccccccccccccccccc` | `e8c83f41004889c3e955390000` | cave for the fork with the translator locks held |
+| `0x3c7405` | `cccccccccccccccccc` | `488b75f0e9d6310000` | cave for the fork with the translator locks held |
+| `0x3c74f5` | `cccccccccccccccccc` | `488b7df8e907ffffff` | cave for the fork with the translator locks held |
+| `0x3c77b5` | `cccccccccccccccccc` | `488d7838e9462a0000` | cave for the fork with the translator locks held |
+| `0x3c7851` | `cccccccccccccccccccccccccccccc` | `e84a384100e865444100e955ffffff` | cave for the fork with the translator locks held |
+| `0x3c78b1` | `cccccccccccccccccccccccccccc` | `e87a444100488d7838e992ffffff` | cave for the fork with the translator locks held |
+| `0x3c7b16` | `cccccccccccccccc` | `4889c7e916250000` | cave for the fork with the translator locks held |
+| `0x3c7b94` | `cccccccccccccccccccc` | `e8c73e4100e978ffffff` | cave for the fork with the translator locks held |
+| `0x3c7d81` | `cccccccccccccccccccccccccccc` | `488d7818e816334100e905feffff` | cave for the fork with the translator locks held |
+| `0x3c7db3` | `cccccccccccccccccccc` | `e8c83b4100e9c4ffffff` | cave for the fork with the translator locks held |
+| `0x3c7e22` | `cccccccccccccccccccc` | `4151534154e987ffffff` | cave for the fork with the translator locks held |
+| `0x3c7f55` | `cccccccccccccccccccc` | `5652514150e9c3feffff` | cave for the fork with the translator locks held |
 | `0x3c8093` | `cccccccccccccccc` | `83fbffe9450d0000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c8955` | `cccccccccccccccccccccc` | `0f8538f7ffffe9020c0000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c8af4` | `cccccccccccccccccccc` | `4889c789dee916060000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c8c25` | `cccccccccccccccccccccc` | `f7c300400000e971030000` | cave for the CloneGuestThread vfork child cleanup |
+| `0x3c8c7f` | `e88c234100` | `e852090000` | CloneGuestThread: the fork clone runs with the translator locks held |
 | `0x3c8dda` | `4889c383f8ff` | `e946feffff90` | CloneGuestThread: after clone@plt, drop a CLONE_VFORK child from GuestThreadMap |
 | `0x3c8fa1` | `cccccccccccccccccccccccccccc` | `4889c30f84e9f0ffffe9c5000000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c9074` | `cccccccccccccccccccc` | `e807294100e976faffff` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c9114` | `cccccccccccccccccccc` | `e8a7284100e9a7000000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c91c5` | `cccccccccccccccccc` | `483b45b0e987f7ffff` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c9562` | `cccccccccccccccccccccccccc` | `e8192441004889c7e9a6030000` | cave for the CloneGuestThread vfork child cleanup |
+| `0x3c95d6` | `cccccccccccccccccccc` | `554889e557e975e9ffff` | cave for the fork with the translator locks held |
 | `0x3c9915` | `cccccccccccccc` | `89dee918010000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c9a34` | `cccccccccccccccccccc` | `e8971f4100e9d5000000` | cave for the CloneGuestThread vfork child cleanup |
 | `0x3c9b13` | `cccccccccccccccccccccccccc` | `4889c7e8751c4100e973e5ffff` | cave for the CloneGuestThread vfork child cleanup |
+| `0x3ca034` | `cccccccccccccccccccc` | `e867104100e973d8ffff` | cave for the fork with the translator locks held |
+| `0x3ca204` | `cccccccccccccccccccc` | `e8970e4100e974000000` | cave for the fork with the translator locks held |
+| `0x3ca282` | `cccccccccccccccccccccccccccc` | `e8c95a4100488d7838e924000000` | cave for the fork with the translator locks held |
+| `0x3ca2b4` | `cccccccccccccccccccc` | `e8e70d4100e937d2ffff` | cave for the fork with the translator locks held |
+| `0x3ca5e4` | `cccccccccccccccccc` | `488b55e8e964010000` | cave for the fork with the translator locks held |
+| `0x3ca751` | `cccccccccccccccccccccccccc` | `488b4de04c8b45d8e916000000` | cave for the fork with the translator locks held |
+| `0x3ca774` | `cccccccccccccccccccccc` | `4c8b4dd031c0e9c4c8ffff` | cave for the fork with the translator locks held |
+| `0x3ca9a5` | `cccccccccccccccccccc` | `e8a6534100e935c4ffff` | cave for the fork with the translator locks held |
+| `0x3cac74` | `cccccccccccccccccc` | `488d7838e909000000` | cave for the fork with the translator locks held |
+| `0x3cac86` | `cccccccccccccccccccc` | `e825044100e944000000` | cave for the fork with the translator locks held |
+| `0x3cacd4` | `cccccccccccccccccccc` | `e857104100e966beffff` | cave for the fork with the translator locks held |
+| `0x3caeb4` | `cccccccccccccccccccc` | `e8f7014100e906000000` | cave for the fork with the translator locks held |
+| `0x3caec4` | `cccccccccccccccccccc` | `e8970b4100e908bbffff` | cave for the fork with the translator locks held |
+| `0x3caf36` | `cccccccccccccccccccc` | `e875014100e964010000` | cave for the fork with the translator locks held |
+| `0x3cb0a4` | `cccccccccccccccccccc` | `e8d7084100e906000000` | cave for the fork with the translator locks held |
+| `0x3cb0b4` | `cccccccccccccccccc` | `488d7818e907000000` | cave for the fork with the translator locks held |
+| `0x3cb0c4` | `cccccccccccccccccccc` | `e8e7ff4000e967b7ffff` | cave for the fork with the translator locks held |
 | `0x45945f` | `48d3ea` | `d3ea90` | InsnFolding::NewInsnFromTwoImmediatesOperation, case Shrl: shr %cl,%rdx -> shr %cl,%edx |
 | `0x7cc2d4` | `cccccccccccccccccccc` | `bf3d010000e979170000` | cave for the guest seccomp EINVAL |
 | `0x7cc492` | `cccccccccccccccccccccccc` | `4883c4085b5dc3e936feffff` | cave for the guest seccomp EINVAL |

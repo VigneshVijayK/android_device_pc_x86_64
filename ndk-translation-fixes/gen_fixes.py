@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds fixes.json: the byte patches for five bugs in libndk_translation 37.2 r08.
+"""Builds fixes.json: the byte patches for six bugs in libndk_translation 37.2 r08.
 
 Run it on the untouched binaries (it needs objdump):
 
@@ -31,6 +31,13 @@ app zygote of Chromium browsers) still has zygote's swapable ids, wraps that tab
 and its children move to the pointer-id table after the fork. Guest calls into that table then hit
 host code nobody wrapped and die in HandleNoExec (#601). The guard now holds the low half of the
 table it wrapped, so a new table gets wrapped too (build_jni_table_rewrap).
+
+Fix 6, fork-locks: a guest fork() (clone without CLONE_VM) is a raw clone syscall, so no host atfork
+handler runs. The child gets a copy of every translator lock as it was at that instant, and a lock
+another thread held stays locked forever in the child. Its first translation then waits in
+CodePool::Add, and a parent that waits for the child (Quetta's browser IO thread, #601) hangs
+with it. The clone syscall of that branch now runs with the GuestThreadMap, TranslationCache and
+code pool locks held, and both sides release them right after (build_fork_locks).
 """
 import hashlib
 import json
@@ -109,6 +116,31 @@ JNI_LOAD = (0x3b0e58, '498b5d00')                     # mov 0x0(%r13),%rbx: rbx 
 JNI_MAPPING = 0x3b2cac                                # lock g_jni_guard_mutex and look the env up
 JNI_STORE = 0x3b2ca2
 JNI_STORE_OLD = 'c705b496480001000000'                # movl $1,g(%rip), rbx still the table
+
+# Fix 6, fork-locks. CloneGuestThread, branch without CLONE_VM: syscall(SYS_clone, flags, 0, parent_tid,
+# child_tid, 0) through syscall@plt, then `test %rax,%rax; jne <return>` and the child resets the thread
+# table and all exec regions. The call becomes a call to a cave that wraps it with the locks.
+FORK_VM_TEST = (0x3c8c59, 'f7c600010000')             # test $0x100,%esi (CLONE_VM)
+FORK_NR = (0x3c8c70, 'bf38000000')                    # mov $0x38,%edi (SYS_clone)
+FORK_CALL = 0x3c8c7f                                  # call syscall@plt
+FORK_AFTER = (0x3c8c84, '4885c0')                     # test %rax,%rax
+# Where 37.2 r08 shows the offset of each std::mutex it takes.
+FORK_MUTEX_SITES = ((0x3c9bb7, '4c8d7718'),           # GuestThreadMap::ResetThreadTable: lea 0x18(%rdi),%r14
+                    (0x7d7017, '4889fb'),             # TranslationCache::AddAndLockForTranslation: mutex at 0
+                    (0x3ce5a4, '4c8d6f38'),           # CodePool<ExecRegionAnonymousFactory>::Add: lea 0x38(%rdi),%r13
+                    (0x7d3a2e, '488d7838'))           # WrapGuestFunctionImpl, wrapper pool: lea 0x38(%rax),%rdi
+FORK_PLT = {'syscall': 'syscall',
+            'lock': '_ZNSt3__15mutex4lockEv',
+            'unlock': '_ZNSt3__15mutex6unlockEv',
+            'GuestThreadMap': '_ZN8berberis14GuestThreadMap11GetInstanceEv',
+            'TranslationCache': '_ZN8berberis16TranslationCache11GetInstanceEv',
+            'DefaultPool': '_ZN8berberis26GetDefaultCodePoolInstanceEv',
+            'ColdPool': '_ZN8berberis23GetColdCodePoolInstanceEv',
+            'WrapperPool': '_ZN8berberis34GetFunctionWrapperCodePoolInstanceEv'}
+# (instance getter, offset of its mutex) in locking order. No path holds one of these locks while it
+# takes another of them, so taking all five cannot deadlock with the other threads.
+FORK_LOCKS = (('GuestThreadMap', 0x18), ('TranslationCache', 0), ('DefaultPool', 0x38),
+              ('ColdPool', 0x38), ('WrapperPool', 0x38))
 
 
 def disassemble(path):
@@ -583,6 +615,75 @@ def build_jni_table_rewrap(path, data, original):
     return patches
 
 
+def build_fork_locks(path, data, original):
+    """A guest fork() is clone() without CLONE_VM, which CloneGuestThread passes to the host as a raw
+    clone syscall, so no host atfork handler runs. The child inherits each translator lock in the state
+    it had at that instant. With dozens of threads translating (Chromium in two-gear mode), a code pool
+    lock is often held by another thread, and the child's first translation after
+    ResetAllExecRegions waits in CodePool::Add forever. Quetta's browser forks from its IO thread and
+    waits for the child in wait4, so the browser stops answering and pages stay blank (#601).
+
+    The syscall now runs with the GuestThreadMap, TranslationCache and the three code pool locks held,
+    as bionic's fork() holds malloc's locks. Nothing else runs between taking them and the syscall, so
+    every structure they guard is consistent in the child. Parent and child release them right after,
+    before the child resets its thread table."""
+    insns = disassemble(path)
+    insns_at = {address: (size, text) for address, size, text in insns}
+    plt = {name: find_plt(insns, symbol) for name, symbol in FORK_PLT.items()}
+    for offset, old in (FORK_VM_TEST, FORK_NR, FORK_AFTER) + FORK_MUTEX_SITES:
+        if original[offset:offset + len(old) // 2].hex() != old:
+            raise SystemExit('%s %#x: the fork path is not what 37.2 r08 has' % (BRIDGE, offset))
+    if insns_at.get(FORK_CALL, (0, ''))[1] != 'call %x <syscall@plt>' % plt['syscall']:
+        raise SystemExit('%s: syscall@plt is not called where 37.2 r08 forks' % BRIDGE)
+    for site in (0x7d701a, 0x3c9bbe, 0x3ce5ab, 0x7d3a39):
+        if insns_at.get(site, (0, ''))[1] != 'call %x <%s@plt>' % (plt['lock'], FORK_PLT['lock']):
+            raise SystemExit('%s %#x: the mutex offsets are not what 37.2 r08 has' % (BRIDGE, site))
+    if any(FORK_CALL < target < FORK_AFTER[0] for target in find_branch_targets(insns)):
+        raise SystemExit('%s: a branch lands inside the fork call' % BRIDGE)
+
+    def call(name):
+        return b'\xe8\0\0\0\0', plt[name]
+
+    def mutex_address(offset):
+        # %rdi = %rax + offset (the getter returned the instance)
+        return (bytes.fromhex('4889c7') if offset == 0 else bytes.fromhex('488d78') + bytes([offset])), None
+
+    # Called like syscall(): the arguments are saved in the frame and reloaded for the real call.
+    # One instruction per entry: the padding gaps hold 15 bytes at most.
+    code = [(bytes.fromhex('55'), None),                 # push %rbp
+            (bytes.fromhex('4889e5'), None)]             # mov %rsp,%rbp
+    # push %rdi, %rsi, %rdx, %rcx, %r8, %r9, %rbx, %r12
+    code += [(bytes.fromhex(push), None) for push in ('57', '56', '52', '51', '4150', '4151', '53', '4154')]
+    for getter, offset in FORK_LOCKS:
+        code += [call(getter), mutex_address(offset), call('lock')]
+    # mov -0x8(%rbp),%rdi ... mov -0x30(%rbp),%r9
+    code += [(bytes.fromhex(load), None) for load in ('488b7df8', '488b75f0', '488b55e8', '488b4de0',
+                                                      '4c8b45d8', '4c8b4dd0')]
+    code += [(bytes.fromhex('31c0'), None),              # xor %eax,%eax (no vector arguments)
+             call('syscall'),
+             (bytes.fromhex('4889c3'), None)]            # mov %rax,%rbx (pid, 0 or -1 with errno)
+    for getter, offset in reversed(FORK_LOCKS):
+        code += [call(getter), mutex_address(offset), call('unlock')]
+    code += [(bytes.fromhex('4889d8'), None),             # mov %rbx,%rax
+             (bytes.fromhex('415c'), None),               # pop %r12
+             (bytes.fromhex('5b'), None),                 # pop %rbx
+             (bytes.fromhex('4883c430'), None),           # add $0x30,%rsp (the saved arguments)
+             (bytes.fromhex('5d'), None),                 # pop %rbp
+             (bytes.fromhex('c3'), None)]                 # ret
+    caves = place_chain(find_free_padding(insns, data, original), FORK_CALL, code)
+    hook = b'\xe8' + (caves[0][0] - (FORK_CALL + 5)).to_bytes(4, 'little', signed=True)
+    patches = []
+    for offset, blob in caves + [(FORK_CALL, hook)]:
+        if offset != FORK_CALL and data[offset:offset + len(blob)] != b'\xcc' * len(blob):
+            raise SystemExit('%s %#x: cave is not free padding' % (BRIDGE, offset))
+        data[offset:offset + len(blob)] = blob
+        what = ('CloneGuestThread: the fork clone runs with the translator locks held'
+                if offset == FORK_CALL else 'cave for the fork with the translator locks held')
+        patches.append(dict(fix='fork-locks', offset=offset, old=original[offset:offset + len(blob)].hex(),
+                            new=blob.hex(), what=what))
+    return patches
+
+
 def main():
     folder = Path(sys.argv[1])
     table = {}
@@ -595,6 +696,7 @@ def main():
             patches += build_vfork_thread_map(path, data, original)
             patches += build_guest_seccomp(path, data, original)
             patches += build_jni_table_rewrap(path, data, original)
+            patches += build_fork_locks(path, data, original)
         if not patches:
             continue
         table[path.name] = dict(sha256_in=hashlib.sha256(original).hexdigest(),
