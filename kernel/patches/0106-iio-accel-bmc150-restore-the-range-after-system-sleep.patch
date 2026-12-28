@@ -1,0 +1,75 @@
+From: LineageOS for PCs (issue #651)
+Subject: [PATCH] iio: accel: bmc150: restore the range after system sleep
+
+On the Lenovo IdeaPad Miix 510 (BMA222E, ACPI BOSC0200) the chip comes
+back from S3 with its reset values. The range register is back at +-2g
+while data->range still says +-4g, so in_accel_scale stays 0.306458 and
+every sample reads twice the real acceleration: flat on a table the
+device reports about 19.4 m/s^2 instead of 9.5 (a raw magnitude of
+31 before sleep, about 63 after). Android's orientation listener takes
+samples above 13.8 m/s^2 as the device being moved, so auto rotation
+stops after the first sleep and comes back only with a reboot, which
+runs chip_init() again. Writing in_accel_scale by hand fixes it until the next sleep.
+
+On system resume, write back the range, the bandwidth, the slope
+settings and the interrupt latch mode that chip_init() set, from the
+values the driver keeps.
+---
+ drivers/iio/accel/bmc150-accel-core.c | 39 +++++++++++++++++++++++++++
+ 1 file changed, 39 insertions(+)
+
+--- a/drivers/iio/accel/bmc150-accel-core.c
++++ b/drivers/iio/accel/bmc150-accel-core.c
+@@ -1787,6 +1787,44 @@
+ EXPORT_SYMBOL_NS_GPL(bmc150_accel_core_remove, "IIO_BMC150");
+ 
+ #ifdef CONFIG_PM_SLEEP
++/*
++ * The chip can lose power in system sleep and come back with its reset
++ * values, a +-2g range among them, while the driver still scales the
++ * samples for the range it set: an accelerometer at rest then reads 2 g.
++ * Write back the settings chip_init() made and the driver keeps.
++ */
++static int bmc150_accel_restore_config(struct bmc150_accel_data *data)
++{
++	struct device *dev = regmap_get_device(data->regmap);
++	int ret;
++
++	ret = regmap_write(data->regmap, BMC150_ACCEL_REG_PMU_RANGE,
++			   data->range);
++	if (ret < 0) {
++		dev_err(dev, "Error writing reg_pmu_range\n");
++		return ret;
++	}
++
++	ret = regmap_write(data->regmap, BMC150_ACCEL_REG_PMU_BW,
++			   data->bw_bits);
++	if (ret < 0) {
++		dev_err(dev, "Error writing reg_pmu_bw\n");
++		return ret;
++	}
++
++	ret = bmc150_accel_update_slope(data);
++	if (ret < 0)
++		return ret;
++
++	ret = regmap_write(data->regmap, BMC150_ACCEL_REG_INT_RST_LATCH,
++			   BMC150_ACCEL_INT_MODE_LATCH_INT |
++			   BMC150_ACCEL_INT_MODE_LATCH_RESET);
++	if (ret < 0)
++		dev_err(dev, "Error writing reg_int_rst_latch\n");
++
++	return ret;
++}
++
+ static int bmc150_accel_suspend(struct device *dev)
+ {
+ 	struct iio_dev *indio_dev = dev_get_drvdata(dev);
+@@ -1806,6 +1844,7 @@
+ 
+ 	mutex_lock(&data->mutex);
+ 	bmc150_accel_set_mode(data, BMC150_ACCEL_SLEEP_MODE_NORMAL, 0);
++	bmc150_accel_restore_config(data);
+ 	bmc150_accel_fifo_set_mode(data);
+ 	mutex_unlock(&data->mutex);
+ 
