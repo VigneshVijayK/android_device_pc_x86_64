@@ -2010,6 +2010,14 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   first stream, which libcamera refuses once the camera runs, so every photo (a still capture with only the JPEG
   stream) crashed the camera provider in `Request::addBuffer` (#558). A request now waits up to a second for a free
   buffer, fails instead of crashing when none comes, and a failed request gives its buffers back.
+  Closing such a camera no longer hangs for 5 seconds (#558): the requests that were still being captured or
+  converted when it stopped came back as successful frames without a timestamp, which the camera service keeps in
+  flight until `waitUntilDrained` times out. They now complete as cancelled
+  (`camera/libcamera/patches/0019`), and the HAL fails any request that still has no sensor timestamp
+  (`camera/libcamera/patches/0020`). The focus motor of the Surface Go 4's rear OV8865 (DW9714) gets its
+  `/dev/v4l-subdev` node (`kernel/patches/0105`): the IR camera's OV7251 fails to probe there, so the ISYS notifier
+  never completes, and a lens that binds after the sensors got no node. The simple pipeline has no autofocus
+  algorithm yet, so the lens stays at its rest position.
 - **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs; pictures reported
   on the Surface Go 1, #426, the Surface Pro 6, #466, the Huawei MateBook HZ-W19, #483, and the Dell Latitude 5290
   2-in-1, #517): the

@@ -1,0 +1,78 @@
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Sun, 27 Dec 2026 20:45:00 -0400
+Subject: [PATCH] media: v4l2-async: a lens bound after the sub-device nodes gets its node
+
+Sub-device nodes are registered by the root notifier, in its complete()
+callback, and by IPU6 ISYS also in its bound() callback, so that the
+cameras that probe work when another one does not. A sub-device bound
+through a sensor's own notifier (its lens or flash) reaches neither: on
+the Surface Go 4 the IR camera's OV7251 fails to probe (-121), the ISYS
+notifier never completes, and the DW9714 focus motor of the OV8865, which
+ipu-bridge instantiates when the sensor binds and which probes later,
+is bound and linked to the sensor but gets no /dev/v4l-subdev node. The
+camera stack finds the lens and cannot open it, so there is no autofocus.
+
+When a sub-device binds through a sub-device notifier and the V4L2
+device already exposes sub-device nodes, register its node too, read
+only or not as the existing ones are.
+
+Needed for the autofocus of the Surface Go 4 rear camera (#558).
+---
+ drivers/media/v4l2-core/v4l2-async.c | 38 ++++++++++++++++++++++++++++
+ 1 file changed, 38 insertions(+)
+
+diff --git a/drivers/media/v4l2-core/v4l2-async.c b/drivers/media/v4l2-core/v4l2-async.c
+--- a/drivers/media/v4l2-core/v4l2-async.c
++++ b/drivers/media/v4l2-core/v4l2-async.c
+@@ -338,6 +338,41 @@
+ #endif
+ }
+ 
++/*
++ * A sub-device bound through a sub-device notifier, such as a sensor's lens
++ * or flash, after the V4L2 device has exposed its sub-device nodes, gets its
++ * node too. The nodes are otherwise registered by the root notifier's
++ * complete() callback, which never runs while a sensor of the device fails
++ * to probe, or by its bound() callback, which is not called for the
++ * sub-devices of sub-device notifiers.
++ */
++static void v4l2_async_register_late_subdev_node(struct v4l2_async_notifier *notifier,
++						 struct v4l2_device *v4l2_dev,
++						 struct v4l2_subdev *sd)
++{
++	struct v4l2_subdev *other;
++	bool read_only;
++	int ret;
++
++	if (!notifier->sd || sd->devnode ||
++	    !(sd->flags & V4L2_SUBDEV_FL_HAS_DEVNODE))
++		return;
++
++	list_for_each_entry(other, &v4l2_dev->subdevs, list) {
++		if (!other->devnode)
++			continue;
++
++		read_only = test_bit(V4L2_FL_SUBDEV_RO_DEVNODE,
++				     &other->devnode->flags);
++		ret = __v4l2_device_register_subdev_nodes(v4l2_dev, read_only);
++		if (ret)
++			dev_warn(notifier_dev(notifier),
++				 "v4l2-async: no device node for %s (%d)\n",
++				 dev_name(sd->dev), ret);
++		return;
++	}
++}
++
+ static int v4l2_async_match_notify(struct v4l2_async_notifier *notifier,
+ 				   struct v4l2_device *v4l2_dev,
+ 				   struct v4l2_subdev *sd,
+@@ -388,6 +423,9 @@
+ 	dev_dbg(notifier_dev(notifier), "v4l2-async: %s bound (ret %d)\n",
+ 		dev_name(sd->dev), ret);
+ 
++	if (registered)
++		v4l2_async_register_late_subdev_node(notifier, v4l2_dev, sd);
++
+ 	return 0;
+ 
+ err_call_unbind:

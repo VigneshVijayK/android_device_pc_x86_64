@@ -1,0 +1,50 @@
+From 31dfd987aa98d204b336396d54ccade55a4ccdc3 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Sun, 27 Dec 2026 20:38:10 -0400
+Subject: [PATCH] android: fail requests that complete without a sensor
+ timestamp
+
+A shutter notification with a timestamp of 0 leaves the request in
+flight in the camera service for good: the in-flight entry is removed
+only once its shutter timestamp is set. Closing the camera then waits
+for the HAL to drain until it times out.
+
+A request that completes without a SensorTimestamp captured nothing.
+Report it with CAMERA3_MSG_ERROR_REQUEST and return its buffers in
+error, as for a request that did not complete.
+---
+ src/android/camera_device.cpp | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/src/android/camera_device.cpp b/src/android/camera_device.cpp
+index a8b4cec..24808a3 100644
+--- a/src/android/camera_device.cpp
++++ b/src/android/camera_device.cpp
+@@ -1431,6 +1431,24 @@ void CameraDevice::requestComplete(Request *request)
+ 	uint64_t sensorTimestamp = static_cast<uint64_t>(request->metadata()
+ 								 .get(controls::SensorTimestamp)
+ 								 .value_or(0));
++
++	/*
++	 * The framework keeps a request whose shutter has no timestamp in
++	 * flight for good, and closing the camera then waits for it until it
++	 * times out. A request that completes without a sensor timestamp
++	 * captured nothing: it fails as a whole.
++	 */
++	if (!sensorTimestamp) {
++		LOG(HAL, Error) << "Request " << request->cookie()
++				<< " completed without a sensor timestamp";
++
++		abortRequest(descriptor);
++		returnInternalBuffers(descriptor);
++		completeDescriptor(descriptor);
++
++		return;
++	}
++
+ 	notifyShutter(descriptor->frameNumber_, sensorTimestamp);
+ 
+ 	LOG(HAL, Debug) << "Request " << request->cookie() << " completed with "
+-- 
+2.56.1
+

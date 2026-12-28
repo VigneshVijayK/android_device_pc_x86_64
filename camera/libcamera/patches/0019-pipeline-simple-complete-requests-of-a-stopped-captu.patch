@@ -1,0 +1,81 @@
+From 55365dca766dc3c67e6d6f2135a8420f3d9e6ef7 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Sun, 27 Dec 2026 20:38:10 -0400
+Subject: [PATCH] pipeline: simple: complete requests of a stopped capture as
+ cancelled
+
+When the converter or the Software ISP is in use and a capture buffer
+comes back cancelled or failed, the user-facing buffers of the request
+at the head of the conversion queue are completed untouched. They keep
+the status they had, FrameSuccess, so the request completes as
+RequestComplete without a SensorTimestamp. The Android HAL then sends a
+shutter with a timestamp of 0, the camera service keeps those requests
+in flight, and closing the camera waits 5 seconds for them
+(waitUntilDrainedLocked: -110).
+
+Give those buffers the status of the capture buffer, so that the request
+completes as cancelled (or with a failed buffer).
+
+The Software ISP also hands back the output buffers it still holds as
+cancelled when it stops. Their requests waited for ISP metadata that
+never comes, and stopDevice() then dropped their frame info, so they
+were never completed. A request whose output buffer comes back
+unprocessed no longer waits for metadata.
+---
+ src/libcamera/pipeline/simple/simple.cpp | 23 +++++++++++++++++++++--
+ 1 file changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/src/libcamera/pipeline/simple/simple.cpp b/src/libcamera/pipeline/simple/simple.cpp
+index 176ddb7..6708ae9 100644
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -41,6 +41,7 @@
+ #include "libcamera/internal/delayed_controls.h"
+ #include "libcamera/internal/device_enumerator.h"
+ #include "libcamera/internal/formats.h"
++#include "libcamera/internal/framebuffer.h"
+ #include "libcamera/internal/global_configuration.h"
+ #include "libcamera/internal/media_device.h"
+ #include "libcamera/internal/pipeline_handler.h"
+@@ -912,9 +913,16 @@ void SimpleCameraData::imageBufferReady(FrameBuffer *buffer)
+ 		if (conversionQueue_.empty())
+ 			return;
+ 
++		/*
++		 * The user-facing buffers were not written: they carry the
++		 * status of the capture, so that the request completes as
++		 * cancelled or failed and not as a frame without a timestamp.
++		 */
+ 		const RequestOutputs &outputs = conversionQueue_.front();
+-		for (auto &[stream, buf] : outputs.outputs)
++		for (auto &[stream, buf] : outputs.outputs) {
++			buf->_d()->metadata().status = buffer->metadata().status;
+ 			pipe->completeBuffer(outputs.request, buf);
++		}
+ 		SimpleFrameInfo *info = frameInfo_.find(outputs.request->sequence());
+ 		if (info)
+ 			info->metadataRequired = false;
+@@ -1025,8 +1033,19 @@ void SimpleCameraData::conversionOutputDone(FrameBuffer *buffer)
+ {
+ 	SimplePipelineHandler *pipe = SimpleCameraData::pipe();
+ 
+-	/* Complete the buffer and the request. */
++	/*
++	 * A buffer the Software ISP gives back unprocessed (cancelled when it
++	 * stops) gets no metadata from it, so the request must not wait for
++	 * any.
++	 */
+ 	Request *request = buffer->request();
++	if (buffer->metadata().status != FrameMetadata::FrameSuccess) {
++		SimpleFrameInfo *info = frameInfo_.find(request->sequence());
++		if (info)
++			info->metadataRequired = false;
++	}
++
++	/* Complete the buffer and the request. */
+ 	if (pipe->completeBuffer(request, buffer))
+ 		tryCompleteRequest(request);
+ }
+-- 
+2.56.1
+
