@@ -1,0 +1,93 @@
+From: LineageOS for PCs (issue #676)
+Subject: [PATCH] Input: applespi: drop the unused relative axes and report the position resolution
+
+The SPI touchpad of the 12" MacBooks (MacBook8,1 to 10,1) and the MacBook
+Pro 13,x/14,x was registered with REL_X and REL_Y besides its multitouch
+axes, although the driver never reports a relative event. Android classes
+such a device as a mouse as well as a touchpad, gives it both a cursor and
+a touchpad mapper, and the first physical click (BTN_LEFT, seen by both)
+aborted system_server in InputDispatcher::findTouchedWindowTargets:
+"Expected ACTION_HOVER_MOVE instead of MotionEvent".
+
+The pad also reported ABS_MT_POSITION_X/Y with resolution 0, so libgestures
+assumed 32 units/mm and saw it three times too large: two finger scroll and
+two finger tap never fired (the bcm5974 case of patch 0018, issue #140).
+
+Remove the two relative axes and report the resolution of each pad model:
+95 x 90 units/mm (MacBook8,1 to 10,1), 96 x 94 (MacBookPro13,1/13,2/14,1/
+14,2) and 96 x 95 (MacBookPro13,3/14,3), the values of systemd's
+hwdb.d/60-evdev.hwdb for "Apple SPI Touchpad". They are set before
+input_mt_init_slots(), which copies them to ABS_X/ABS_Y.
+
+Reported and tested on a MacBook10,1 by aelph in issue #676 of
+android_device_pc_x86_64 (with 94 x 92 and REL_X/REL_Y removed: pointer,
+click, two finger scroll and tap, three and four finger gestures).
+
+---
+--- a/drivers/input/keyboard/applespi.c
++++ b/drivers/input/keyboard/applespi.c
+@@ -359,12 +359,14 @@ struct spi_settings {
+ 	u64	reset_rec_usec;		/* ? (cur val: 10) */
+ };
+ 
+-/* this mimics struct drm_rect */
++/* the first four mimic struct drm_rect; res_x/res_y are in units per mm */
+ struct applespi_tp_info {
+ 	int	x_min;
+ 	int	y_min;
+ 	int	x_max;
+ 	int	y_max;
++	int	res_x;
++	int	res_y;
+ };
+ 
+ struct applespi_data {
+@@ -509,15 +511,15 @@ struct applespi_tp_model_info {
+ static const struct applespi_tp_model_info applespi_tp_models[] = {
+ 	{
+ 		.model = 0x04,	/* MB8 MB9 MB10 */
+-		.tp_info = { -5087, -182, 5579, 6089 },
++		.tp_info = { -5087, -182, 5579, 6089, 95, 90 },
+ 	},
+ 	{
+ 		.model = 0x05,	/* MBP13,1 MBP13,2 MBP14,1 MBP14,2 */
+-		.tp_info = { -6243, -170, 6749, 7685 },
++		.tp_info = { -6243, -170, 6749, 7685, 96, 94 },
+ 	},
+ 	{
+ 		.model = 0x06,	/* MBP13,3 MBP14,3 */
+-		.tp_info = { -7456, -163, 7976, 9283 },
++		.tp_info = { -7456, -163, 7976, 9283, 96, 95 },
+ 	},
+ 	{}
+ };
+@@ -1265,10 +1267,13 @@ applespi_register_touchpad_device(struct applespi_data *applespi,
+ 	touchpad_input_dev->id.product =
+ 			rcvd_tp_info->model_no << 8 | rcvd_tp_info->model_flags;
+ 
+-	/* basic properties */
+-	input_set_capability(touchpad_input_dev, EV_REL, REL_X);
+-	input_set_capability(touchpad_input_dev, EV_REL, REL_Y);
+-
++	/*
++	 * basic properties: an absolute multitouch pad with one button. No
++	 * relative axes, the driver never reports any, and user space that
++	 * sees REL_X/REL_Y also treats the pad as a mouse (Android then drives
++	 * the pointer from two mappers and the first click aborts its input
++	 * dispatcher).
++	 */
+ 	__set_bit(INPUT_PROP_POINTER, touchpad_input_dev->propbit);
+ 	__set_bit(INPUT_PROP_BUTTONPAD, touchpad_input_dev->propbit);
+ 
+@@ -1296,6 +1301,11 @@ applespi_register_touchpad_device(struct applespi_data *applespi,
+ 	input_set_abs_params(touchpad_input_dev, ABS_MT_POSITION_Y,
+ 			     applespi->tp_info.y_min, applespi->tp_info.y_max,
+ 			     0, 0);
++	/* before input_mt_init_slots(), which copies them to ABS_X/ABS_Y */
++	input_abs_set_res(touchpad_input_dev, ABS_MT_POSITION_X,
++			  applespi->tp_info.res_x);
++	input_abs_set_res(touchpad_input_dev, ABS_MT_POSITION_Y,
++			  applespi->tp_info.res_y);
+ 
+ 	/* touchpad button */
+ 	input_set_capability(touchpad_input_dev, EV_KEY, BTN_LEFT);

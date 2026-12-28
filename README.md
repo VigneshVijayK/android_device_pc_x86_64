@@ -1647,6 +1647,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   Apple trackpads (`bcm5974`, #140) reported no position resolution, so libgestures assumed 32 units/mm and
   saw the pad three times too large: two finger scroll and two finger tap never fired.
   `kernel/patches/0018` sets 94 x 92 units/mm (libinput's values for these pads).
+  The SPI touchpad of the 12" MacBooks and the MacBook Pro 13,x/14,x (`applespi`, #676) had the same missing
+  resolution, and also announced relative axes it never reports, so Android gave it a mouse mapper besides the
+  touchpad one and the first click aborted `system_server` (`Expected ACTION_HOVER_MOVE instead of MotionEvent`).
+  `kernel/patches/0114` drops the relative axes and sets each pad model's resolution (systemd's hwdb values).
   `Vendor_0a5c_Product_4502.idc` (Surface Pro 7+ Type Cover touchpad over Bluetooth, #354) and
   `Vendor_3175_Product_a001.idc` (Brydge 12.3 Pro+, #166) raise libgestures' Palm Pressure: their contacts
   read above the default of 200, so every touch was taken as a palm.
@@ -2438,6 +2442,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Acer Chromebook Spin 311 R721T (AMD Stoney Ridge, DA7219 + MAX98357A) | ✅ | · | · | · | · | 🔧 | 🔧 | · | · | · | · | · | · | · | [#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604) |
 | Apple MacBook Pro 7,1 (Core 2 Duo P8600) | ❌ | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
 | Apple MacBook 5,3 (Core 2 Duo) | ❌ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#158](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/158) |
+| Apple MacBook 10,1 (12" 2017, Cirrus CS4208, Apple NVMe 106b:2003) | ✅ | · | · | · | · | ⚠️ | · | · | · | 🔧 | · | ⚠️ | · | · | [#676](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/676), [#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677), [#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678) |
 | Apple MacBook Air 7.2 (i7-5650U, Cirrus CS4208) | ✅ | · | · | ✅ | · | ✅ | ✅ | ✅ | · | · | · | ✅ | 🔧 | · | [#161](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/161), [#184](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/184), [#185](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/185), [#186](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/186), [#219](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/219), [#275](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/275), [#325](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/325), [#326](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/326), [#327](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/327), [#344](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/344), [#408](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/408), [#491](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/491) |
 | Apple MacBook Pro 15" Late 2013 (Intel HD 4000 + NVIDIA, Broadcom BCM43602, `apple_gmux.igd=1`) | ✅ | ✅ | ✅ | ✅ | · | ✅ | · | · | · | · | · | · | · | · | [#99](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/99), [#100](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/100), [#277](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/277), [#439](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/439) |
 | Apple MacBook Pro Late 2013 (4 GB) | · | · | · | · | · | · | · | · | · | · | · | ⚠️ | · | · | [#326](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/326) |
