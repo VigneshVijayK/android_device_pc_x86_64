@@ -2693,8 +2693,10 @@ Notes:
 - **Lenovo V570c**: it shut down during boot because the battery read 0%, and installed with the battery removed.
   No low battery shutdown while charging since 20261211-1911, not confirmed ([#284](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/284)).
 - **Lenovo ThinkBook 21DM**: sleeps in S3. The freeze when the second SSD did not answer is fixed ([#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121), [#351](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/351)).
-- **Lenovo IdeaPad MIIX 510-12ISK**: the cameras are not detected yet. Auto-rotate works but stops after S3 sleep
-  until a restart. With the Touch-first tablet UI, part of the lock screen ignores touch ([#646](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/646), [#651](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/651)).
+- **Lenovo IdeaPad MIIX 510-12ISK**: the cameras are not detected yet. Auto-rotate stopped after S3 sleep until a
+  restart (the accelerometer came back with another range), and with the Touch-first tablet UI the lower part of the
+  portrait lock screen ignored touch after a landscape boot: fixes for the next update. In portrait, Home hides the
+  apps pinned past the last slot that fits ([#646](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/646), [#651](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/651)).
 - **Lenovo Legion 5 17ACH6H**: in dedicated GPU mode there is no hardware video decoding. In hybrid mode some
   H.264 clips failed (fix in 20261225-1604, not confirmed) and 4K VP9 stutters maximized ([#565](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/565), [#567](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/567)).
 - **Lenovo IdeaPad Slim 5 14AGP11**: the microphone recorded silence from the wrong card, fix for the next update.
