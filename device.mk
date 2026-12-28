@@ -123,6 +123,7 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-modprobe.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-modprobe.sh \
     device/pc/pc_x86_64/rootdir/pc-drivers.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-drivers.sh \
     device/pc/pc_x86_64/rootdir/pc-gpu-power.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-gpu-power.sh \
+    device/pc/pc_x86_64/rootdir/pc-gpu-clock.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-gpu-clock.sh \
     device/pc/pc_x86_64/rootdir/pc-opengles.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-opengles.sh \
     device/pc/pc_x86_64/rootdir/pc-slow-modules.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-slow-modules.sh \
     device/pc/pc_x86_64/rootdir/pc-tablet.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-tablet.sh \
@@ -141,6 +142,11 @@ PRODUCT_COPY_FILES += \
 # Settings > System > KernelSU: init keeps /metadata/pc-ksu.off for pc-init (a system rc file, its commands run as init).
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-ksu.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-ksu.rc
+
+# Settings > System > Graphics, NVK for NVIDIA cards older than Turing: init keeps /metadata/pc-nvk-older for
+# pc-drivers.sh, which reads it before /data may be decrypted (a system rc file, as pc-ksu.rc).
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/rootdir/pc-gpu.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-gpu.rc
 
 # /vendor/etc/fstab.zram.custom -> /data/vendor/fstab.zram.custom, the size picked in Settings (#326,
 # rootdir/Android.bp, init.pc.tuning.rc).

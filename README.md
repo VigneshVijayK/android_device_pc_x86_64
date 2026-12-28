@@ -1435,6 +1435,26 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
 - On i915, gralloc maps a linear buffer on its own pages (write-back through the LLC, write-combined when uncached)
   instead of through Mesa's staging copy, which reached the buffer only after the unlock: the hardware encoder read
   unwritten frames and video calls showed green flashes (#558). Other drivers keep Mesa's map.
+- **NVIDIA options, off by default** (Settings > System > Graphics, or the properties by hand):
+  - *Reclocking* (`persist.sys.pc.gpu.reclock true`): nouveau leaves a card at the clocks its firmware started it
+    with, often a third of its speed. `rootdir/pc-gpu-clock.sh` (from `init.pc.rc` once the boot completed, and at
+    each change) writes `auto` to `/sys/kernel/debug/dri/<PCI address>/pstate`, the card's fastest level on AC and
+    battery; nouveau's fan control follows the temperature. Only Kepler (GTX 600/700, GK104 to GK208) and the
+    GeForce GT 2xx/3xx (GT21x) take it: Maxwell, Pascal and Volta need NVIDIA's signed power firmware, which nouveau
+    does not have, and from Turing on the GSP firmware sets the clocks. Turned off, a card the script raised goes back
+    to its slowest level (a card it never touched stays as it is). Some Kepler boards are unstable at their top memory
+    clock: the option is for the person to try. Check: `logcat -s pc-gpu-clock` and
+    `cat /sys/kernel/debug/dri/0000:*/pstate` (the `AC` line). The same at boot without Settings:
+    `nouveau.config=NvClkMode=auto` on the kernel command line.
+  - *NVK for older cards* (`persist.sys.pc.gpu.nvk_older true`, or `pc.nvk=older` on the kernel command line): Mesa's
+    NVK is conformant from Kepler on, and runs Kepler to Volta without GSP firmware, at the clocks nouveau sets
+    (Maxwell, Pascal and Volta at their boot clocks). With the option on, `pc-drivers.sh` sets
+    `vendor.pc.gpu.nvk_older` before `pc-vulkan-probe` runs, and the probe and the Vulkan HAL (`vulkan/vulkan_gpu.h`,
+    `nouveau_vulkan_driver_for_older` in `driver_map.h`, chipset 0xe0 and up) give those cards `vulkan.nouveau.so`, so
+    the Vulkan features stay and apps and browsers may draw with Vulkan and ANGLE. `rootdir/pc-gpu.rc` keeps the choice
+    as `/metadata/pc-nvk-older` (read in post-fs, before `/data` may be decrypted): it takes effect at the next start.
+    OpenGL stays on nouveau's driver. Fermi and Tesla have no Vulkan driver either way. Check: `dmesg | grep
+    pc-vulkan-probe` gives exit 0 with `vulkan.nouveau.so`, and `cmd gpu vkjson` names the card with `NVK`.
 - **ANGLE without Vulkan** (#229): ANGLE, Android's OpenGL ES on Vulkan, needs a GPU with Vulkan 1.1. On a GPU
   without a Vulkan driver (GeForce before Turing, Intel HD 3000 and older) an app that asks for ANGLE (the
   `com.android.graphics.driver.prefer_angle` manifest opt-in, honoured since `ro.vendor.api_level` is 202604, the
@@ -3516,7 +3536,7 @@ Not started, in rough order:
 | `initrd/` | `pc_init.c`, the initrd's `/init` |
 | `iso/` | `build_iso.py`: live ISO (BIOS and UEFI with Secure Boot); also builds the installed system's GRUB (`grubx64.efi`, and `grub-pc/` for BIOS) |
 | `secureboot/` | `make_keys.sh` (your key pair), `fetch_shim.sh` (Fedora's shim), `secureboot.py` (key and shim lookup, SBAT, layout), `sb_boot_test.py` (QEMU check) |
-| `vulkan/` | `vulkan.pc`: picks the Mesa Vulkan driver from the GPU's DRM driver (Intel: anv Gen9+, hasvk Gen7/8, none Gen6-; NVIDIA: NVK from Turing, none before; virtio-gpu: Venus when the host has it); `pc-vulkan-probe`: the same lookup, for the Vulkan features at boot |
+| `vulkan/` | `vulkan.pc`: picks the Mesa Vulkan driver from the GPU's DRM driver (Intel: anv Gen9+, hasvk Gen7/8, none Gen6-; NVIDIA: NVK from Turing, from Kepler with the opt-in `vendor.pc.gpu.nvk_older`, none before; virtio-gpu: Venus when the host has it); `pc-vulkan-probe`: the same lookup, for the Vulkan features at boot |
 | `gles/` | `pc-gles-probe`: the highest OpenGL ES version the GPU's Mesa driver runs, for `ro.opengles.version` at boot (`rootdir/pc-opengles.sh`) |
 | `gbm_mesa_wrapper/` | builds minigbm's wrapper around Mesa's GBM |
 | `rootdir/` | `init.pc.rc`, `ueventd.rc`, fstab and the boot scripts (`pc-drivers`, `pc-gpu-power`, `pc-opengles`, `pc-modprobe`, `pc-audio`, `pc-wakeup`, `pc-bootlog`) |

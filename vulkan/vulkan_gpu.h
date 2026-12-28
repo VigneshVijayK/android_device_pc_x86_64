@@ -6,7 +6,8 @@
  * the allocator service, which starts later, and the probe waited until its timeout killed it (#378).
  *
  * On Intel (i915) the PCI device id gives the generation: anv from Gen9, hasvk for Gen7/8, nothing before. On
- * NVIDIA (nouveau) the chipset, from a render node ioctl, does: NVK from Turing, nothing before. On virtio-gpu the
+ * NVIDIA (nouveau) the chipset, from a render node ioctl, does: NVK from Turing, nothing before unless the person
+ * turned NVK on for older cards (nvk_for_older_nvidia, from Kepler on). On virtio-gpu the
  * host has to offer Venus (driver_map.h).
  */
 #pragma once
@@ -220,6 +221,27 @@ static int first_minor_to_try(void)
 	return minor ? minor : 135;
 }
 
+/*
+ * 1 when NVK may also run NVIDIA cards older than Turing: Settings > System > Graphics (persist.sys.pc.gpu.nvk_older,
+ * which pc-gpu.rc keeps as /metadata/pc-nvk-older) or pc.nvk=older on the kernel command line; pc-drivers.sh sets
+ * the property from either before pc-vulkan-probe runs, so the probe and the HAL in every app agree.
+ */
+static int nvk_for_older_nvidia(void)
+{
+	char value[PROP_VALUE_MAX] = "";
+	return __system_property_get("vendor.pc.gpu.nvk_older", value) > 0 && !strcmp(value, "true");
+}
+
+/* The Vulkan driver of the GPU behind fd, whose kernel driver is `kernel`; NULL when it has none. */
+static const char *vulkan_driver_of(int fd, const char *kernel)
+{
+	uint16_t id = read_gpu_id(fd, kernel);
+	const char *driver = vulkan_driver_for(kernel, id);
+	if (!driver && !strcmp(kernel, "nouveau") && nvk_for_older_nvidia())
+		driver = nouveau_vulkan_driver_for_older(id);
+	return driver;
+}
+
 struct vulkan_gpu {
 	char node[32];        /* /dev/dri/renderD128 */
 	char kernel[32];      /* i915 */
@@ -248,7 +270,7 @@ static int find_vulkan_gpu(struct vulkan_gpu *gpu)
 		if (fd < 0)
 			continue;
 		drmVersionPtr version = drmGetVersion(fd);
-		gpu->driver = version ? vulkan_driver_for(version->name, read_gpu_id(fd, version->name)) : NULL;
+		gpu->driver = version ? vulkan_driver_of(fd, version->name) : NULL;
 		snprintf(gpu->kernel, sizeof gpu->kernel, "%s", version ? version->name : "");
 		drmFreeVersion(version);
 		close(fd);

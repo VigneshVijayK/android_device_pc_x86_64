@@ -3,7 +3,7 @@
  * For i915 the Intel generation picks the driver: anv (Gen9+), hasvk (Gen7 to Gen8) or none (Gen6 and
  * older, no Mesa Vulkan driver exists). The id lists come from Mesa's include/pci_ids (crocus, iris,
  * i830 and i915 headers); an id in neither list is newer than Gen8 and goes to anv.
- * For nouveau the GPU's chipset picks it: NVK from Turing on, none before.
+ * For nouveau the GPU's chipset picks it: NVK from Turing on, none before (from Kepler on with the opt-in below).
  * For virtio_gpu the host picks it: Venus when the host offers it, none with virgl only.
  */
 #pragma once
@@ -67,6 +67,19 @@ static inline const char *intel_vulkan_driver_for(uint16_t device_id)
 static inline const char *nouveau_vulkan_driver_for(uint16_t chipset)
 {
 	return chipset >= NOUVEAU_CHIPSET_TURING ? "vulkan.nouveau.so" : NULL;
+}
+
+/*
+ * Mesa's NVK also runs Kepler (chipset 0xe0, GTX 600 and 700) to Volta, without GSP firmware: Kepler at the clocks
+ * nouveau sets (the boot clocks, higher with nouveau's reclocking), Maxwell, Pascal and Volta at their boot clocks
+ * only. It is an opt-in for those cards (vendor.pc.gpu.nvk_older, vulkan_gpu.h): Vulkan then goes to apps and
+ * browsers, which no NVIDIA card older than Turing has run on Android. Fermi and Tesla have no Vulkan driver.
+ */
+#define NOUVEAU_CHIPSET_KEPLER 0xe0
+
+static inline const char *nouveau_vulkan_driver_for_older(uint16_t chipset)
+{
+	return chipset >= NOUVEAU_CHIPSET_KEPLER ? "vulkan.nouveau.so" : NULL;
 }
 
 /* Venus needs the host's Vulkan: has_venus is 1 when the host offers its capset (vulkan_gpu.h). Without it

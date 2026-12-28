@@ -16,3 +16,7 @@ system_restricted_prop(pc_ksu_settings_prop)
 
 # Diagnostics > Logs > Sleep trace (persist.sys.pc.pm_trace): set by Diagnostics, read by pc-wakeup.sh (vendor init scripts).
 system_restricted_prop(pc_sleep_settings_prop)
+
+# Settings > System > Graphics (persist.sys.pc.gpu.*): set by Settings, read by init (pc-gpu.rc, init.pc.rc) and the vendor
+# scripts it starts (pc-gpu-clock.sh).
+system_restricted_prop(pc_gpu_settings_prop)

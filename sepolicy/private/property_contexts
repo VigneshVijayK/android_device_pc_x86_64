@@ -47,3 +47,8 @@ persist.sys.pc.audio.last_output u:object_r:pc_audio_settings_prop:s0 exact stri
 ro.pc.ksu u:object_r:build_prop:s0 exact bool
 # Settings > System > KernelSU (rootdir/pc-ksu.rc).
 persist.sys.pc.ksu u:object_r:pc_ksu_settings_prop:s0 exact bool
+
+# Settings > System > Graphics: NVIDIA reclocking with nouveau (read by pc-gpu-clock.sh through init.pc.rc) and NVK for
+# NVIDIA cards older than Turing (pc-gpu.rc keeps it as /metadata/pc-nvk-older for pc-drivers.sh).
+persist.sys.pc.gpu.reclock u:object_r:pc_gpu_settings_prop:s0 exact bool
+persist.sys.pc.gpu.nvk_older u:object_r:pc_gpu_settings_prop:s0 exact bool

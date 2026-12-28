@@ -109,6 +109,13 @@ done
 # A timeout (124) says nothing about the GPU, so the features stay then. GraphicsEnvironment
 # (frameworks/base) reads the same feature to keep ANGLE, which only runs on Vulkan, off for apps
 # that ask for it (#229).
+# NVK for NVIDIA cards older than Turing (Kepler to Volta) is an opt-in: Settings > System > Graphics keeps the choice
+# as /metadata/pc-nvk-older (pc-gpu.rc), read here because /data may still be encrypted, or pc.nvk=older on the kernel
+# command line. The probe and the Vulkan HAL read the property (vulkan/vulkan_gpu.h); off, those cards stay without Vulkan.
+case " $(cat /proc/cmdline) " in
+*" pc.nvk=older "*) setprop vendor.pc.gpu.nvk_older true ;;
+*) [ -e /metadata/pc-nvk-older ] && setprop vendor.pc.gpu.nvk_older true ;;
+esac
 vulkan=$(/system/bin/timeout 10 /vendor/bin/pc-vulkan-probe)
 status=$?
 echo "pc-drivers: pc-vulkan-probe exit $status: $vulkan" > /dev/kmsg
