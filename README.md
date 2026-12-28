@@ -1432,6 +1432,9 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   screen recording with the buffer's stride: diagonal streaks (#340). minigbm now hands a lock rows laid out with
   the buffer's pitch whenever Mesa's map has another (`minigbm: The map has a pitch of ... its rows are copied` in
   logcat, once per buffer), and the pixel stride gralloc gives out is that pitch too.
+- On i915, gralloc maps a linear buffer on its own pages (write-back through the LLC, write-combined when uncached)
+  instead of through Mesa's staging copy, which reached the buffer only after the unlock: the hardware encoder read
+  unwritten frames and video calls showed green flashes (#558). Other drivers keep Mesa's map.
 - **ANGLE without Vulkan** (#229): ANGLE, Android's OpenGL ES on Vulkan, needs a GPU with Vulkan 1.1. On a GPU
   without a Vulkan driver (GeForce before Turing, Intel HD 3000 and older) an app that asks for ANGLE (the
   `com.android.graphics.driver.prefer_angle` manifest opt-in, honoured since `ro.vendor.api_level` is 202604, the
