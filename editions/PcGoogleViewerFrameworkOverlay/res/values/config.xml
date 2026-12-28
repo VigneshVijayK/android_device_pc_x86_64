@@ -3,11 +3,22 @@
      share sheet's "Edit"), Digital Wellbeing holds the system wellbeing role (Settings shows its entry, #357), and
      Google's supervision app holds the system supervision role with Play services' Kids receiver as the supervision
      profile owner, so Family Link can supervise a child account (#445). The microG edition leaves the last two empty,
-     as AOSP does: it has no supervision app. -->
+     as AOSP does: it has no supervision app.
+     Play services and the Play Store are visible to every app, as in the Googlebook's GoogleConfigOverlay (#683):
+     Google's own apps (Passwords, ConfigUpdater) declare no <queries> for them and, without this, their
+     GooglePlayServicesUtil check reports "Google Play services ... missing" and they stop. The list replaces the
+     framework's, so it keeps the AOSP entries. It only applies to system packages, and microG is already
+     queryable through its own manifest (AppsFilterImpl, isMicrogSigned). -->
 <resources>
     <string name="config_preferredSystemImageEditor" translatable="false">com.google.android.desktop.backpack.client/com.google.android.desktop.backpack.client.app.gateway</string>
     <string name="config_systemImageEditor" translatable="false">com.google.android.desktop.backpack.client/com.google.android.desktop.backpack.client.app.gateway</string>
     <string name="config_systemWellbeing" translatable="false">com.google.android.apps.wellbeing</string>
     <string name="config_systemSupervision" translatable="false">com.google.android.gms.supervision</string>
     <string name="config_defaultSupervisionProfileOwnerComponent" translatable="false">com.google.android.gms/.kids.account.receiver.ProfileOwnerReceiver</string>
+    <string-array name="config_forceQueryablePackages" translatable="false">
+        <item>com.android.settings</item>
+        <item>com.android.providers.settings</item>
+        <item>com.google.android.gms</item>
+        <item>com.android.vending</item>
+    </string-array>
 </resources>

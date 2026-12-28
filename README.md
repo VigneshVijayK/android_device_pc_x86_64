@@ -4162,6 +4162,13 @@ accepts only that component or the supervision app as profile owner, and Supervi
 for either of them. With both empty, as on
 microG and AOSP, a child account stalls on "Setting up supervision". The Family Link app the Play Store installs is
 a plain user app on a Googlebook too and needs nothing more.
+The same overlay makes Play services and the Play Store visible to every app (`config_forceQueryablePackages`
+with `com.google.android.gms` and `com.android.vending` added to the AOSP entries), as the Googlebook's
+`GoogleConfigOverlay` does (#683). Google's own apps such as Passwords (`com.google.android.apps.credentialmanager`)
+and ConfigUpdater declare no `<queries>` for them: without it their `GooglePlayServicesUtil` check logs "requires
+Google Play services, but they are missing" and Passwords opens an empty window. Android reads the list once, when
+PackageManager starts; the overlay is immutable and on, so zygote has applied it by then. It only counts for system
+packages, and microG is already queryable through its own manifest.
 
 Android never asks which app to use there. Calendar, calculator, clock and gallery have one app each. For files,
 the Googlebook's `preferred-apps/google-desktop.xml` makes Viewer the default for images, video, audio and PDF and
