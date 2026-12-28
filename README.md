@@ -1054,6 +1054,11 @@ now loads the module of any unbound platform, I2C or SPI device whose name match
 swapped. The card (`acpd7219m98357`) then becomes card 0, and `pc-audio.sh` publishes its PCMs as the card's UCM
 profile has them: the speakers on `HiFi Playback` (device 2; device 1 on a Picasso `acp3xalc5682m98357`), the headset
 microphone on `Capture da7219-hifi-1` (or `rt5682-aif1`), and the built-in microphones on `DMIC1 Capture` (device 4).
+With the card found, nothing played yet (#671): the HAL opens a built-in PCM with its buffer in 4 periods, and the
+Stoney ACP's DMA takes exactly 2 periods of 1 to 4 KiB, 8 KiB in all, so `hw_params` failed, the primary output went to
+its error state and refused every write after it. The HAL (our `hardware/interfaces`) now reads the PCM's period and
+buffer limits before it opens it and keeps the period count and size within them (2 periods of 1024 frames here, the
+same 2048 frames). A PCM that takes the usual configuration keeps it.
 
 Bay Trail and Cherry Trail boards (the Atom's SST DSP, such as the Chuwi Hi12 with an ES8316, #328) have a mixer inside the DSP
 and the kernel leaves its routes off, so the HAL's PCM 0 failed with "no backend DAIs enabled" and nothing played. `pc-mixer`
@@ -2581,8 +2586,9 @@ Notes:
 - **Acer Chromebook Spin 11 R751T**: hardware video, the built-in microphone (its gain started at 0) and Elan
   tap-to-click are confirmed on 20261203. On battery the CPU no longer drops to 398 MHz (confirmed on 20261219-0922).
   The internal eMMC is no longer taken as an SD card ([#85](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/85), [#304](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/304), [#311](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/311)).
-- **Acer Chromebook Spin 311 R721T**: only HDMI audio played because the I2S driver did not load. The next update
-  loads it and routes speakers, jack and microphones, not confirmed ([#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604)).
+- **Acer Chromebook Spin 311 R721T**: only HDMI audio played because the I2S driver did not load. 20261227-2101 loads
+  it and makes the built-in card card 0, but nothing played because the HAL asked the ACP for 4 periods and it takes 2.
+  The next update opens it with 2, not confirmed ([#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671)).
 - **Apple MacBook Pro 7,1 and MacBook 5,3**: the Core 2 Duo has no SSE4.2, so `init` stops at its first such
   instruction (see Hardware support, Processor). Not supported ([#158](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/158)).
 - **Apple MacBook Air 7.2**: speakers and microphone work since the CS4208 fix (20261209-1019). The FaceTime HD
