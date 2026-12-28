@@ -2039,6 +2039,11 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `/dev/v4l-subdev` node (`kernel/patches/0105`): the IR camera's OV7251 fails to probe there, so the ISYS notifier
   never completes, and a lens that binds after the sensors got no node. The simple pipeline has no autofocus
   algorithm yet, so the lens stays at its rest position.
+  The OV5693 and OV8865 drivers cleared the sensor's mirror bits for an unflipped picture, which comes out mirrored:
+  both Surface Go 4 cameras (rotation 0 in their SSDB and _PLD) gave mirrored photos, and the rear camera's picture
+  turned upside down when the tablet was held in portrait (#558). `kernel/patches/0110` sets those bits for an
+  unflipped picture and clears them for a horizontal flip, as the ov5675 and ov8856 drivers do, which also takes
+  the mirror out of a sensor mounted upside down, which libcamera flips both ways (the Surface Pro 9's OV5693).
 - **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs; pictures reported
   on the Surface Go 1, #426, the Surface Pro 6, #466, the Huawei MateBook HZ-W19, #483, and the Dell Latitude 5290
   2-in-1, #517): the

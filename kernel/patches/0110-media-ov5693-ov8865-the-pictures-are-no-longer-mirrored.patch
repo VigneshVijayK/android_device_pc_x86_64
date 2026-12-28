@@ -1,0 +1,81 @@
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Mon, 28 Dec 2026 12:00:00 -0400
+Subject: [PATCH] media: ov5693, ov8865: the pictures are no longer mirrored
+
+Both cameras of the Surface Go 4 gave mirrored pictures: a photo of the
+same table taken on Windows and on Android has every object on the other
+side, and the colour buttons of a TV remote in reverse order. Their SSDB
+and _PLD give a rotation of 0, so libcamera leaves both flips off, and
+with V4L2_CID_HFLIP at 0 both drivers clear the sensor's mirror bits
+(0x3821 bits 1 and 2). The pictures come out mirrored with those bits
+clear: OmniVision's register table in ov5693.c sets them (0x3821 =
+0x1e), and ov5675 and ov8856 set their mirror bit for an unflipped
+picture and clear it for HFLIP.
+
+A horizontal mirror turns into a vertical flip once the picture is
+rotated by 90 degrees, so in portrait the rear camera's picture showed
+the room upside down and not mirrored.
+
+Set the mirror bits when HFLIP is 0 and clear them when it is 1. The ISP
+mirror bit moves the readout by one column along with the sensor bit, so
+the Bayer order stays BGGR either way (kernel/patches/0031 found the
+OV5693 upright and BGGR with both bits set).
+
+Reported in issue #558 of android_device_pc_x86_64.
+---
+ drivers/media/i2c/ov5693.c | 9 ++++++++-
+ drivers/media/i2c/ov8865.c | 8 +++++++-
+ 2 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/i2c/ov5693.c b/drivers/media/i2c/ov5693.c
+index 3c64449..42a4859 100644
+--- a/drivers/media/i2c/ov5693.c
++++ b/drivers/media/i2c/ov5693.c
+@@ -380,6 +380,13 @@ static int ov5693_flip_vert_configure(struct ov5693_device *ov5693,
+ 	return 0;
+ }
+ 
++/*
++ * With the mirror bits clear the sensor delivers a mirrored picture, which is
++ * why the register table above sets them (0x3821 = 0x1e). Keep them set for an
++ * unmirrored picture and clear them for a horizontal flip, as ov5675 and ov8856
++ * do with theirs. The Bayer order stays BGGR either way: the ISP bit moves the
++ * readout by one column along with the sensor bit.
++ */
+ static int ov5693_flip_horz_configure(struct ov5693_device *ov5693,
+ 				      bool enable)
+ {
+@@ -388,7 +395,7 @@ static int ov5693_flip_horz_configure(struct ov5693_device *ov5693,
+ 	int ret;
+ 
+ 	ret = cci_update_bits(ov5693->regmap, OV5693_FORMAT2_REG, bits,
+-			      enable ? bits : 0, NULL);
++			      enable ? 0 : bits, NULL);
+ 	if (ret)
+ 		return ret;
+ 
+diff --git a/drivers/media/i2c/ov8865.c b/drivers/media/i2c/ov8865.c
+index 8c9cd76..4e87730 100644
+--- a/drivers/media/i2c/ov8865.c
++++ b/drivers/media/i2c/ov8865.c
+@@ -2198,13 +2198,19 @@ static int ov8865_flip_vert_configure(struct ov8865_sensor *sensor, bool enable)
+ 				  enable ? bits : 0);
+ }
+ 
++/*
++ * With the mirror bits clear the sensor delivers a mirrored picture: keep them
++ * set for an unmirrored one and clear them for a horizontal flip, as ov5675 and
++ * ov8856 do with theirs. The ISP bit moves the readout by one column along with
++ * the sensor bit, so the Bayer order stays BGGR either way.
++ */
+ static int ov8865_flip_horz_configure(struct ov8865_sensor *sensor, bool enable)
+ {
+ 	u8 bits = OV8865_FORMAT2_FLIP_HORZ_ISP_EN |
+ 		  OV8865_FORMAT2_FLIP_HORZ_SENSOR_EN;
+ 
+ 	return ov8865_update_bits(sensor, OV8865_FORMAT2_REG, bits,
+-				  enable ? bits : 0);
++				  enable ? 0 : bits);
+ }
+ 
+ /* Test Pattern */
