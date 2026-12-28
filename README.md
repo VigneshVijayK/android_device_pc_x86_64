@@ -3441,6 +3441,13 @@ More options sit on the same page, Settings > System > Taskbar:
   switch to someone with another value still restarts it. Windows already maximized follow too: when only the bottom
   of the stable bounds moves, `DesktopDisplayEventHandler` gives the new bounds to the resizable windows maximized to
   the old ones (#387). `PcBarCrashGuard` turns both off. Same screen as the layout (Settings > System > Taskbar).
+- **Auto hide only for maximized windows** (`pc_autohide_maximized_only`, 0 when unset): changes what the two switches
+  above do, for both bars and all displays. A bar that auto hides then hides only while a window fills the screen, and
+  slides. It stays shown on an empty desktop and beside the other windows, which keep clear of it: the stable bounds
+  leave its space out, and only `DisplayLayout.getMaximizeBounds` takes it. `PcBarAttachReporter` writes
+  `Settings.System` `pc_window_fills_screen` (`_<displayId>` for other displays), 1 while any visible window of the
+  display is maximized or covers all of it, focused or not. The taskbar and the top bar both follow it. It is written
+  only while this option is on. With no bar set to auto hide the option has no effect. Same screen.
 - **Top bar opacity** (`pc_top_bar_opacity`, Settings.Secure, 0 to 100, unset keeps today's look, #577): a slider
   under Transparency and blur for the top bar of the two bars layout. 0 is a clear bar with no blur, 100 is solid,
   in between the bar takes the palette tone at that opacity and is blurred only when Transparency and blur is on.
