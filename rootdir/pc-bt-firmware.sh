@@ -11,8 +11,10 @@
 # Runs at post-fs (init.pc.rc: binds a file already downloaded, nothing else) and with "download" once the system is up
 # (service pc-bt-firmware, boot_completed). Does nothing on a PC without a controller of the table.
 # The download waits for an unmetered network, retries with a growing delay (30 s up to 10 min, about 40 min in all) and
-# gives up until the next boot. persist.vendor.pc.btfw.download=0 turns it off. The file is checked against its pinned
-# SHA-256 before it is installed and again at every start. Every step goes to logcat (logcat -s pc-bt-firmware).
+# gives up until the next boot. A file on raw.githubusercontent.com, which some countries block (China: curl exit 35,
+# #579), is fetched from jsDelivr's mirror of the same commit when GitHub fails. persist.vendor.pc.btfw.download=0 turns
+# it off. The file is checked against its pinned SHA-256 before it is installed and again at every start. Every step
+# goes to logcat (logcat -s pc-bt-firmware).
 # After a download the controller is re-enumerated once so btusb asks for the patch again. Once per controller and boot
 # (marker in /dev, a tmpfs), so a patch the controller rejects cannot loop.
 # A controller on a UART (hci_uart, a tablet's) has no id of its own: the kernel asks for the chip's plain name
@@ -87,11 +89,30 @@ rebind_uart() {
 is_valid() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]; }
 is_bound() { grep -qF " $target/$1 " /proc/mounts; }
 
-# The network is there and not metered (Wi-Fi or Ethernet the person did not mark as metered).
+# The network is there and not metered (Wi-Fi or Ethernet the person did not mark as metered). Partial connectivity
+# counts: Android's check reaches Google over HTTPS, which China blocks, so a working network there never gets VALIDATED
+# (#579). The file is checked against its sha256 either way.
 is_unmetered() {
     net=$(dumpsys connectivity 2> /dev/null | grep -m1 'Active default network' | sed 's/.*: *//')
     [ -n "$net" ] && [ "$net" != none ] || return 1
-    dumpsys connectivity 2> /dev/null | grep "NetworkAgentInfo.*network{$net}" | grep -m1 NOT_METERED | grep -q VALIDATED
+    dumpsys connectivity 2> /dev/null | grep "NetworkAgentInfo.*network{$net}" | grep -m1 NOT_METERED |
+        grep -qE 'VALIDATED|PARTIAL_CONNECTIVITY'
+}
+
+# mirror_of URL: the same file at the same commit on jsDelivr's GitHub mirror, for a URL on raw.githubusercontent.com
+# (https://raw.githubusercontent.com/OWNER/REPO/COMMIT/PATH). Nothing for any other URL.
+mirror_of() {
+    case "$1" in
+        https://raw.githubusercontent.com/*/*/*/?*) ;;
+        *) return 0 ;;
+    esac
+    rest=${1#https://raw.githubusercontent.com/}
+    owner=${rest%%/*}
+    rest=${rest#*/}
+    repo=${rest%%/*}
+    rest=${rest#*/}
+    commit=${rest%%/*}
+    echo "https://cdn.jsdelivr.net/gh/$owner/$repo@$commit/${rest#*/}"
 }
 
 # unpack FROM ARCHIVE OUT: the file a "zip:MEMBER:OFFSET:LENGTH" line takes out of the downloaded ARCHIVE, written to OUT.
@@ -112,17 +133,23 @@ fetch() {
     if [ -n "$4" ]; then
         download_to=$(mktemp /data/local/tmp/pc-bt-firmware.XXXXXX) || { note "cannot write /data/local/tmp"; rm -f "$tmp"; return 1; }
     fi
-    curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 600 -f -o "$download_to" "$2" 2> "$tmp.err"
-    code=$?
-    [ "$code" -eq 0 ] || { note "$1: curl exit $code: $(cat "$tmp.err") (date: $(date))"; rm -f "$tmp" "$tmp.err" "$download_to"; return 1; }
+    mirror=$(mirror_of "$2")
+    got=
+    for url in "$2" ${mirror:+"$mirror"}; do
+        curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 600 -f -o "$download_to" "$url" 2> "$tmp.err" &&
+            { got=$url; break; }
+        code=$?
+        note "$1: curl exit $code from $url: $(cat "$tmp.err") (date: $(date))"
+    done
     rm -f "$tmp.err"
+    [ -n "$got" ] || { rm -f "$tmp" "$download_to"; return 1; }
     if [ -n "$4" ]; then
         unpack "$4" "$download_to" "$tmp" || note "$1: cannot unpack it"
         rm -f "$download_to"
     fi
     is_valid "$tmp" "$3" || { note "$1: checksum does not match, not installed"; rm -f "$tmp"; return 1; }
     chmod 0644 "$tmp" && mv "$tmp" "$store/$1" || { note "$1: cannot store it"; rm -f "$tmp"; return 1; }
-    note "$1: downloaded and checked"
+    note "$1: downloaded from $got and checked"
 }
 
 # Waits for the network and downloads $1 (name), $2 (URL), $3 (sha256), $4 (from). 0 when it is stored.

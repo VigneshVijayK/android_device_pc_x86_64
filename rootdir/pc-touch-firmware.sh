@@ -12,8 +12,10 @@
 # Runs at post-fs (init.pc.rc: binds a file already stored, nothing else) and with "download" once the system is up
 # (service pc-touch-firmware, boot_completed). Does nothing on a PC that is not in the table (DMI vendor / product).
 # The download waits for an unmetered network, retries with a growing delay (30 s up to 10 min) and gives up until the
-# next boot. persist.vendor.pc.touchfw.download=0 turns it off. The zip, the file inside it and the converted file are
-# checked against pinned SHA-256 sums. Every step goes to logcat (logcat -s pc-touch-firmware).
+# next boot. A file on raw.githubusercontent.com, which some countries block (China, #579), is fetched from jsDelivr's
+# mirror of the same commit when GitHub fails. persist.vendor.pc.touchfw.download=0 turns it off. The zip, the file
+# inside it and the converted file are checked against pinned SHA-256 sums. Every step goes to logcat (logcat -s
+# pc-touch-firmware).
 # After the file is bound, silead_ts is bound to its device again, once per boot (marker in /dev, a tmpfs).
 #
 # The Flex10A's conversion (what onitake/gsl-firmware tools/unscramble does): every byte of SileadTouch.fw XOR 0x88 is
@@ -57,11 +59,30 @@ note() { log -t "$TAG" "$*" 2> /dev/null; echo "$TAG: $*" > /dev/kmsg 2> /dev/nu
 is_valid() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]; }
 is_bound() { grep -qF " $target/$NAME " /proc/mounts; }
 
-# The network is there and not metered (Wi-Fi or Ethernet the person did not mark as metered).
+# The network is there and not metered (Wi-Fi or Ethernet the person did not mark as metered). Partial connectivity
+# counts: Android's check reaches Google over HTTPS, which China blocks, so a working network there never gets VALIDATED
+# (#579). The file is checked against its sha256 either way.
 is_unmetered() {
     net=$(dumpsys connectivity 2> /dev/null | grep -m1 'Active default network' | sed 's/.*: *//')
     [ -n "$net" ] && [ "$net" != none ] || return 1
-    dumpsys connectivity 2> /dev/null | grep "NetworkAgentInfo.*network{$net}" | grep -m1 NOT_METERED | grep -q VALIDATED
+    dumpsys connectivity 2> /dev/null | grep "NetworkAgentInfo.*network{$net}" | grep -m1 NOT_METERED |
+        grep -qE 'VALIDATED|PARTIAL_CONNECTIVITY'
+}
+
+# mirror_of URL: the same file at the same commit on jsDelivr's GitHub mirror, for a URL on raw.githubusercontent.com
+# (https://raw.githubusercontent.com/OWNER/REPO/COMMIT/PATH). Nothing for any other URL.
+mirror_of() {
+    case "$1" in
+        https://raw.githubusercontent.com/*/*/*/?*) ;;
+        *) return 0 ;;
+    esac
+    rest=${1#https://raw.githubusercontent.com/}
+    owner=${rest%%/*}
+    rest=${rest#*/}
+    repo=${rest%%/*}
+    rest=${rest#*/}
+    commit=${rest%%/*}
+    echo "https://cdn.jsdelivr.net/gh/$owner/$repo@$commit/${rest#*/}"
 }
 
 # $1 (the decoded C source, one byte per number) -> the {address,value} pairs of GSL_TS_CFG as little-endian hex,
@@ -83,12 +104,17 @@ pairs_from_raw() {
     } }'
 }
 
-# Downloads URL to the file $1.
+# Downloads URL (or its mirror) to the file $1.
 get_url() {
-    curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 120 -f -o "$1" "$URL" 2> "$1.err"
-    code=$?
-    [ "$code" -eq 0 ] || { note "curl exit $code: $(cat "$1.err") (date: $(date))"; rm -f "$1" "$1.err"; return 1; }
-    rm -f "$1.err"
+    mirror=$(mirror_of "$URL")
+    for url in "$URL" ${mirror:+"$mirror"}; do
+        curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 120 -f -o "$1" "$url" 2> "$1.err" &&
+            { rm -f "$1.err"; note "downloaded $url"; return 0; }
+        code=$?
+        note "curl exit $code from $url: $(cat "$1.err") (date: $(date))"
+    done
+    rm -f "$1" "$1.err"
+    return 1
 }
 
 # One try each. 0 when the firmware is stored.

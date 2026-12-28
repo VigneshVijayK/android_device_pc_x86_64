@@ -1827,8 +1827,11 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `9ac1e0fac850eec21cda47977858039ffc774d0cfffc6688093a722efc5a3ec0`). On its ROM code the kernel times out on Read
   Local Supported Features (`Opcode 0x1003 failed: -110`), hci0 never leaves its setup, the HAL keeps waiting for it and
   the Bluetooth switch stays greyed out. When the controller is on the USB bus and the system
-  is up (`boot_completed`), the script waits for a network that is not metered, downloads the file (7 tries, 30 s doubling
-  up to 10 min), checks the sha256 (a mismatch installs nothing and is logged) and keeps it in
+  is up (`boot_completed`), the script waits for a network that is not metered (validated, or with partial connectivity:
+  Android's check reaches Google over HTTPS, which China blocks), downloads the file (7 tries, 30 s doubling
+  up to 10 min; a file on `raw.githubusercontent.com`, blocked in China, is fetched from jsDelivr's mirror of the same
+  commit, `cdn.jsdelivr.net/gh/OWNER/REPO@COMMIT/PATH`, when GitHub fails, #579; each failure is logged with its URL and
+  curl's error), checks the sha256 (a mismatch installs nothing and is logged) and keeps it in
   `/metadata/pc-firmware/btfw`. The kernel only looks in the read-only `/vendor/firmware`, so the image carries an empty
   placeholder `brcm/BCM4356A2-0a5c-6420.hcd` and the file is bound over it (at post-fs on later boots). After the first
   download the controller is re-enumerated once (`authorized` 0 then 1) so btusb loads the patch without a reboot; a
@@ -1876,7 +1879,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   mirrored x (DMI `GPU Company` / `GWTC116-2`). The file was cut out of the laptop's Windows driver `SileadTouch.sys` and
   is in [andymenard/gwtc116-linux](https://github.com/andymenard/gwtc116-linux) in the format `silead_ts` loads (38280
   bytes, sha256 `fb36a08e3c52db26eb7fa952bf52400dacb599973e7394f3ac8baaffac40213e`); the script downloads it from a fixed
-  commit. The range comes from that repository's 9-point calibration.
+  commit, from jsDelivr's mirror of it when `raw.githubusercontent.com` fails, as `pc-bt-firmware.sh` does. The range comes from that repository's 9-point calibration.
 
   **Dell Latitude 7410 Chromebook Enterprise (drallion, #448).** Its sensors and keyboard backlight come through three
   parts, two of them in the kernel (`kernel/pc.config`, patch `0079`):
@@ -2024,7 +2027,12 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
 - **Slow drivers**: `kernel/modules.blocklist` keeps modules whose probe takes seconds out of ueventd, which loads
   one module at a time and makes no device node meanwhile; `rootdir/pc-slow-modules.sh` loads them in the
   background. hp-wmi took 2 s on an HP Pavilion x360, long enough for apexd to give up and Android to reboot in a
-  loop (#80).
+  loop (#80). The same script gives the PC's DMI alias (`/sys/class/dmi/id/modalias`) to modprobe once more after the
+  coldboot, blocklist included: a module that matches the PC by its DMI table and probes from its `module_init` cannot
+  wait for a missing part and fails the load when ueventd brings it in before the drivers it uses. On the Xiaomi Mi Pad 2,
+  x86-android-tablets asked for the LPSS PWM before pwm-lpss-platform had bound it (`probe deferral not supported`), and
+  the BQ27520 fuel gauge it creates never came, so there was no battery level (#579). Each module still decides by its
+  own table, and the loaded ones only answer that they are.
 - **Drivers load on "add" only**: ueventd loaded a device's modules on every uevent with a `MODALIAS`, also
   `bind`, `unbind`, `change` and `remove`. A module whose init binds a device and then fails looped forever, since
   each try sends a new bind and unbind: dell-wmi-sysman on a Dell Latitude E5570 (BIOS interfaces present, no
