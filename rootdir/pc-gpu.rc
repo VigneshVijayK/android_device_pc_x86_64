@@ -7,3 +7,13 @@ on property:persist.sys.pc.gpu.nvk_older=true
 
 on property:persist.sys.pc.gpu.nvk_older=false
     rm /metadata/pc-nvk-older
+
+# Settings > System > Graphics > OpenGL through Zink (persist.sys.pc.gpu.zink, off unless set to true): pc-drivers.sh
+# turns vendor.mesa.nouveau.use.zink to true, from the next start on, when /metadata/pc-zink is there and the GPU's
+# Vulkan driver is NVK. Read in post-fs like the NVK choice: Mesa's choice must be made before pc-gles-probe, the
+# gralloc allocator, SurfaceFlinger and the apps load it, and persistent properties are only loaded in post-fs-data.
+on property:persist.sys.pc.gpu.zink=true
+    write /metadata/pc-zink 1
+
+on property:persist.sys.pc.gpu.zink=false
+    rm /metadata/pc-zink

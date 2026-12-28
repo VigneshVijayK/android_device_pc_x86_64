@@ -128,6 +128,15 @@ case $status in
     ;;
 esac
 
+# OpenGL through Zink (Mesa's OpenGL on Vulkan) instead of nouveau's own OpenGL, an opt-in: Settings > System >
+# Graphics keeps the choice as /metadata/pc-zink (pc-gpu.rc). Zink needs NVK, so the choice applies only when the probe
+# found NVK on the GPU apps draw with (Turing to Ada, or older cards with NVK turned on for them): forced onto a card
+# without NVK, Mesa would load Zink, find no Vulkan device, and nothing could draw. Mesa reads vendor.mesa.* after
+# debug.mesa.* (device.mk has the false default). Blackwell gets Zink either way.
+case $status:$vulkan in
+0:*" vulkan.nouveau.so") [ -e /metadata/pc-zink ] && setprop vendor.mesa.nouveau.use.zink true ;;
+esac
+
 # Devices only a module creates, which no uevent asks for: /dev/uinput (Bluetooth remote controls and
 # media keys) and /dev/vhost-net (networking of the Linux terminal's VMs).
 /system/bin/modprobe -a -d $modules uinput vhost_net

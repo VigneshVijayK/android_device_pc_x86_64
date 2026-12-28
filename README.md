@@ -1386,9 +1386,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   ../ga102/gsp`), and `kernel/stage_firmware.sh` now puts linux-firmware's symlinks in the image as symlinks
   (`pc_firmware_links`). Copied as files, a link to a folder had come out as an empty file, and each link to a file
   was a second copy of it (437 MB). OpenGL stays on nouveau's own driver up to Ada
-  (`debug.mesa.nouveau.use.zink=false` in `device.mk`; Mesa's loader would pick Zink on NVK there). Blackwell, which
-  nouveau's OpenGL does not run, gets Zink. To try Zink on Turing to Ada: `setprop debug.mesa.nouveau.use.zink
-  true`, then `stop; start` (until the next boot). Check: `dmesg | grep -i gsp` shows `RM version: 570.144`, and
+  (`vendor.mesa.nouveau.use.zink=false` in `device.mk`; Mesa's loader would pick Zink on NVK there), unless the
+  person turns Zink on (*OpenGL through Zink* under "NVIDIA options, off by default" below). Blackwell, which
+  nouveau's OpenGL does not run, gets Zink. To try Zink on Turing to Ada until the next boot: `setprop
+  debug.mesa.nouveau.use.zink true` (Mesa reads `debug.mesa.*` before `vendor.mesa.*`), then `stop; start`. Check: `dmesg | grep -i gsp` shows `RM version: 570.144`, and
   `cmd gpu vkjson` names the card with `NVK` in its `deviceName`. Before Volta the display reads the pitch of a
   linear buffer in units of 256 bytes, and Mesa gave linear scanout buffers the 128 byte alignment of any texture
   (it looked for the bind flags in the wrong field): on a screen whose width is not a multiple of 64 pixels (1680,
@@ -1460,6 +1461,19 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
     as `/metadata/pc-nvk-older` (read in post-fs, before `/data` may be decrypted): it takes effect at the next start.
     OpenGL stays on nouveau's driver. Fermi and Tesla have no Vulkan driver either way. Check: `dmesg | grep
     pc-vulkan-probe` gives exit 0 with `vulkan.nouveau.so`, and `cmd gpu vkjson` names the card with `NVK`.
+  - *OpenGL through Zink* (`persist.sys.pc.gpu.zink true`): OpenGL and OpenGL ES through Mesa's Zink on NVK instead of
+    nouveau's own OpenGL, on Turing to Ada (RTX 20 to 40, GTX 16), the way Mesa's loader picks it upstream.
+    `rootdir/pc-gpu.rc` keeps the choice as `/metadata/pc-zink`; at the next start `pc-drivers.sh` (post-fs) sets
+    `vendor.mesa.nouveau.use.zink true` when that file is there and `pc-vulkan-probe` found NVK
+    (`vulkan.nouveau.so`) on the GPU apps draw with. Mesa reads the option from `debug.mesa.*`, then `vendor.mesa.*`
+    (`external/mesa3d` `src/util/os_misc.c`), and the property is readable by every process (`vendor_mesa_prop`).
+    Post-fs, not a property trigger or a persistent property: Mesa's choice has to be made before `pc-gles-probe`
+    (post-fs), the gralloc allocator, SurfaceFlinger and the apps load it, so that all of them use the same driver,
+    and persistent properties are only loaded in post-fs-data. Without NVK on that GPU (Fermi, Tesla, Kepler to Volta
+    without *NVK for older cards*, firmware that did not load) the choice does nothing: forced there, Mesa would load
+    Zink, find no Vulkan device, and nothing could draw. With *NVK for older cards* on, Kepler to Volta take Zink
+    too. Blackwell has Zink either way. Check: `getprop vendor.mesa.nouveau.use.zink` gives `true`, and `dumpsys
+    SurfaceFlinger | grep GLES` names `zink`.
 - **ANGLE without Vulkan** (#229): ANGLE, Android's OpenGL ES on Vulkan, needs a GPU with Vulkan 1.1. On a GPU
   without a Vulkan driver (GeForce before Turing, Intel HD 3000 and older) an app that asks for ANGLE (the
   `com.android.graphics.driver.prefer_angle` manifest opt-in, honoured since `ro.vendor.api_level` is 202604, the

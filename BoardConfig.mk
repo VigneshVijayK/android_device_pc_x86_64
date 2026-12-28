@@ -37,7 +37,8 @@ BOARD_BUILD_AOSPEXT_MESA3D := true
 BOARD_MESA3D_SRC_DIR := external/mesa3d
 # svga: VMware's and VirtualBox's SVGA (vmwgfx), with the VM's 3D acceleration on.
 # zink: OpenGL on Vulkan. Mesa's loader picks it on NVIDIA from Turing on; device.mk keeps nouveau's OpenGL
-# up to Ada (Lovelace), and Blackwell, which nouveau's OpenGL does not run, gets it on NVK.
+# up to Ada (Lovelace) unless the person turns Zink on (Settings > System > Graphics, rootdir/pc-gpu.rc), and
+# Blackwell, which nouveau's OpenGL does not run, gets it on NVK.
 # llvmpipe: the software renderer of a PC or VM without a 3D GPU (README, "Software graphics"). It compiles
 # shaders to native code with LLVM and draws on every CPU core; Mesa takes it before softpipe, which stays as
 # the fallback (setprop debug.mesa.gallium.driver softpipe, then restart the framework, picks it by name).

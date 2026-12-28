@@ -13,5 +13,5 @@ set_prop(system_app, pc_audio_settings_prop)
 set_prop(system_app, pc_ksu_settings_prop)
 # Diagnostics > Logs > Sleep trace: the kernel's pm_trace for pc-wakeup.sh (#326).
 set_prop(system_app, pc_sleep_settings_prop)
-# Settings > System > Graphics: NVIDIA reclocking and NVK for older NVIDIA cards.
+# Settings > System > Graphics: NVIDIA reclocking, NVK for older NVIDIA cards and OpenGL through Zink.
 set_prop(system_app, pc_gpu_settings_prop)

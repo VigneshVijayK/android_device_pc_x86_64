@@ -45,6 +45,12 @@ vendor_internal_prop(vendor_pc_dgpu_prop)
 vendor_public_prop(vendor_pc_gpu_prop)
 get_prop(domain, vendor_pc_gpu_prop)
 
+# Mesa's options as vendor.mesa.* (external/mesa3d src/util/os_misc.c reads them after debug.mesa.*): the build's defaults
+# (device.mk) and what pc-drivers.sh sets at boot. Read by every process that loads Mesa: apps, SurfaceFlinger, the gralloc
+# allocator and pc-gles-probe.
+vendor_public_prop(vendor_mesa_prop)
+get_prop(domain, vendor_mesa_prop)
+
 # Set by the display HAL: 1 when the primary display (the one with the taskbar) is a monitor, 0 when it is the PC's own panel.
 # Settings and the window manager cannot tell it from the display type, which is internal for the primary either way.
 vendor_restricted_prop(vendor_pc_display_prop)

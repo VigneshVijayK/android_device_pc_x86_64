@@ -52,3 +52,6 @@ persist.sys.pc.ksu u:object_r:pc_ksu_settings_prop:s0 exact bool
 # NVIDIA cards older than Turing (pc-gpu.rc keeps it as /metadata/pc-nvk-older for pc-drivers.sh).
 persist.sys.pc.gpu.reclock u:object_r:pc_gpu_settings_prop:s0 exact bool
 persist.sys.pc.gpu.nvk_older u:object_r:pc_gpu_settings_prop:s0 exact bool
+# Settings > System > Graphics: OpenGL through Zink on NVIDIA cards that run NVK (pc-gpu.rc keeps it as /metadata/pc-zink
+# for pc-drivers.sh).
+persist.sys.pc.gpu.zink u:object_r:pc_gpu_settings_prop:s0 exact bool

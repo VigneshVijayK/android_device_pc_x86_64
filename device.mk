@@ -55,11 +55,13 @@ PRODUCT_VENDOR_PROPERTIES += \
 # sepolicy/private/surfaceflinger.te and bootanim.te let SurfaceFlinger and the boot animation (#358).
 PRODUCT_REQUIRES_INSECURE_EXECMEM_FOR_SWIFTSHADER := true
 
-# OpenGL on NVIDIA from Turing to Ada stays on nouveau's own driver: Mesa's loader would pick Zink on NVK
-# there, which no NVIDIA card has run on Android yet. Blackwell gets Zink anyway (nouveau's OpenGL stops at
-# Ada). Mesa reads NOUVEAU_USE_ZINK from debug.mesa.nouveau.use.zink, which apps can read; to try Zink:
-# setprop debug.mesa.nouveau.use.zink true, then restart the framework (until the next boot).
-PRODUCT_VENDOR_PROPERTIES += debug.mesa.nouveau.use.zink=false
+# OpenGL on NVIDIA from Turing to Ada stays on nouveau's own driver unless the person turns Zink on: Mesa's
+# loader would pick Zink on NVK there. Blackwell gets Zink anyway (nouveau's OpenGL stops at Ada). Mesa reads
+# NOUVEAU_USE_ZINK from debug.mesa.nouveau.use.zink first and vendor.mesa.nouveau.use.zink after it
+# (external/mesa3d src/util/os_misc.c). This default is the vendor. one, so pc-drivers.sh can turn it to true for
+# Settings > System > Graphics > OpenGL through Zink (rootdir/pc-gpu.rc); debug. still wins until the next boot:
+# setprop debug.mesa.nouveau.use.zink true, then restart the framework.
+PRODUCT_VENDOR_PROPERTIES += vendor.mesa.nouveau.use.zink=false
 
 # apexd waits 1 s for each APEX's device-mapper node, which ueventd creates. On a laptop with many devices
 # (Dell Latitude 7420: Wi-Fi, LTE modem, Thunderbolt, webcam, sensors) ueventd is still loading modules one
