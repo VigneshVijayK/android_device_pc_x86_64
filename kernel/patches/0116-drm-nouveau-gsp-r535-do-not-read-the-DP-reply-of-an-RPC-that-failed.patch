@@ -1,0 +1,60 @@
+From: LineageOS for PCs (issue #560)
+Subject: [PATCH] drm/nouveau/gsp: r535: do not read the DP reply of an RPC that failed
+
+When the GSP-RM RPC itself fails (GSP does not answer, the message queue
+wait times out), r535_gsp_rpc_rm_ctrl_push() releases the request, sets
+*params to NULL and returns the error. r535_dp_aux_xfer() and
+r535_dp_train_target() go on to read retryTimeMs, data, size, replyType
+or err from that NULL pointer.
+
+Seen on an HP Z2 G9 Mini with an RTX A2000 12GB (GA106, r570.144): GSP-RM
+failed to come back from S3 (gsp: init failed, -110), then the hotplug
+work's EDID read timed out on the dead GSP and oopsed:
+
+  WARNING: drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/rpc.c:164 at r535_gsp_msg_recv+0x92/0x640 [nouveau]
+  ...
+   r535_gsp_rpc_rm_ctrl_push+0x4a/0x120 [nouveau]
+   r535_dp_aux_xfer+0x16c/0x2b0 [nouveau]
+  ...
+  BUG: kernel NULL pointer dereference, address: 0000000000000024
+  RIP: 0010:r535_dp_aux_xfer+0x247/0x2b0 [nouveau]
+   nvkm_uoutp_mthd+0x47d/0xd20 [nouveau]
+   nouveau_connector_aux_xfer+0x11b/0x160 [nouveau]
+   drm_dp_i2c_xfer+0x118/0x2f0 [drm_display_helper]
+   drm_get_edid+0xbb/0x190
+   nouveau_connector_detect+0x477/0x810 [nouveau]
+   nouveau_display_hpd_work+0xc9/0x330 [nouveau]
+
+0x24 is NV0073_CTRL_DP_AUXCH_CTRL_PARAMS.size. With panic_on_oops set
+the machine hung for good.
+
+Return the error when the RPC left no reply. The other callers of
+nvkm_gsp_rm_ctrl_push() already return on ret != 0 before touching the
+reply.
+---
+diff --git a/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c b/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
+index f5f2217..e8a3a86 100644
+--- a/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
++++ b/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
+@@ -994,6 +994,10 @@ r535_dp_train_target(struct nvkm_outp *outp, u8 target, bool mst, u8 link_nr, u8
+ 		ctrl->data = data;
+ 
+ 		ret = nvkm_gsp_rm_ctrl_push(&disp->rm.objcom, &ctrl, sizeof(*ctrl));
++		/* The RPC itself failed (GSP did not answer): there is no reply to read. */
++		if (!ctrl)
++			return ret ?: -EIO;
++
+ 		if ((ret == -EAGAIN || ret == -EBUSY) && ctrl->retryTimeMs) {
+ 			/*
+ 			 * Device (likely an eDP panel) isn't ready yet, wait for the time specified
+@@ -1090,6 +1094,10 @@ r535_dp_aux_xfer(struct nvkm_outp *outp, u8 type, u32 addr, u8 *data, u8 *psize)
+ 		memcpy(ctrl->data, data, size);
+ 
+ 		ret = nvkm_gsp_rm_ctrl_push(&disp->rm.objcom, &ctrl, sizeof(*ctrl));
++		/* The RPC itself failed (GSP did not answer): there is no reply to read. */
++		if (!ctrl)
++			return ret ?: -EIO;
++
+ 		if ((ret == -EAGAIN || ret == -EBUSY) && ctrl->retryTimeMs) {
+ 			/*
+ 			 * Device (likely an eDP panel) isn't ready yet, wait for the time specified

@@ -1417,6 +1417,13 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `kernel/patches/0097` refuses such a plane in the atomic check, so the commit fails instead. GT21x, MCP89 and Fermi
   logged `drm: failed to create ce channel, -22` on every boot, since nouveau asked their FIFO for a privileged copy
   channel only Kepler and later have (#588); `kernel/patches/0098`, pending upstream, asks for it only there.
+  With GSP firmware, a DP AUX transfer or link training whose RPC got no answer read the reply through the NULL pointer
+  the failed RPC leaves: when GSP-RM did not come back from S3, the hotplug work's EDID read oopsed in
+  `r535_dp_aux_xfer` and the PC hung on the panic (#560). `kernel/patches/0116` returns the error instead. On
+  Ampere and later, nouveau gave a falcon 20 ms to scrub its memories after a reset; coming out of S3 that is not
+  always enough, the booter was loaded anyway and GSP-RM failed to resume (`gsp: init failed,
+  -110`). `kernel/patches/0117` waits up to 4 s like NVIDIA's driver, and on a timeout prints `memory scrubbing not
+  done, HWCFG2 ...`.
   Mesa did not offer `EGL_ANDROID_native_fence_sync` on nouveau, which Chrome and WebView create without checking:
   every `eglCreateSync` failed with `0x3004`, the GPU process restarted in a loop and quit, and pages flickered
   (#588, GT218). Our Mesa now exports a nouveau fence as a sync file (`DMA_BUF_IOCTL_EXPORT_SYNC_FILE` on the
@@ -2517,7 +2524,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | HP EliteBook x360 1030 G3 (UHD 620) | ✅ | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | [#281](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/281) |
 | HP ProBook 650 G1 | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#315](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/315) |
 | HP Pavilion x360 14-dy0xxx | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#465](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/465) |
-| HP Z2 Mini (i9-14900K, NVIDIA RTX 2000 Ada) | ✅ | ✅ | · | · | · | ✅ | · | · | n/a | · | n/a | ⚠️ | n/a | · | [#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560) |
+| HP Z2 Mini G9 (i9-14900K, NVIDIA RTX A2000 12GB, GA106) | ✅ | ✅ | · | · | · | ✅ | · | · | n/a | · | n/a | ⚠️ | n/a | · | [#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560) |
 | HP ZBook 15 (i7-4700MQ, HD 4600 + Quadro K610M) | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | · | [#638](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/638) |
 | HP EliteBook 830 G6 | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#619](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/619) |
 | HP 15-fc0xxx (Ryzen 5 7520U, Radeon 610M) | ⚠️ | · | ⚠️ | · | · | · | · | · | · | · | · | · | · | · | [#620](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/620) |
@@ -2751,7 +2758,7 @@ Notes:
 - **HP ProBook 11 G2**: the close button of a notification banner opened the app. Fixed in 20261218-1727, not
   confirmed ([#419](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/419)).
 - **HP ProDesk 400 G9**: after sleeping from inactivity the screen misbehaved after the next wake. No logs ([#235](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/235)).
-- **HP Z2 Mini**: deep sleep freezes it. Sleep works after `setprop persist.vendor.pc.mem_sleep s2idle` ([#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560)).
+- **HP Z2 Mini G9**: S3 sleep resumed about thirty times, then once the NVIDIA card's GSP firmware did not come back and the kernel crashed a few seconds later, which froze the PC. The crash is fixed (`kernel/patches/0116`), and the firmware's restart now gets the wait NVIDIA's driver gives it (`0117`). `setprop persist.vendor.pc.mem_sleep s2idle` remains a way around it ([#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560)).
 - **HP ZBook 15**: after setup every boot looped (the slow `hp_accel` input device). `module_blacklist=hp_accel`
   works around it, and the fix comes in the next update ([#638](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/638)).
 - **HP 15-fc0xxx**: the normal entry stopped and the adb debugging entry started. YouTube glitched. No answer after

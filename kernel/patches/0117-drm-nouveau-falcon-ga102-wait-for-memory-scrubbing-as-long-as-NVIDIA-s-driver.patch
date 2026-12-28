@@ -1,0 +1,59 @@
+From: LineageOS for PCs (issue #560)
+Subject: [PATCH] drm/nouveau/falcon: ga102: wait for memory scrubbing as long as NVIDIA's driver
+
+ga102_flcn_reset_wait_mem_scrubbing() gives the falcon 20ms to finish
+scrubbing its IMEM/DMEM after a reset. After S3 the GPU has been powered
+off and the scrub runs from a cold start. On an HP Z2 G9 Mini with an
+RTX A2000 12GB (GA106, r570.144) one resume in about thirty hit the
+limit while booting the booter:
+
+  nouveau 0000:02:00.0: timeout
+  WARNING: drivers/gpu/drm/nouveau/nvkm/falcon/ga102.c:77 at ga102_flcn_reset_wait_mem_scrubbing+0xd8/0x140 [nouveau]
+   gm200_flcn_enable+0x2c/0xb0 [nouveau]
+   nvkm_falcon_fw_boot+0x101/0x580 [nouveau]
+   tu102_gsp_init+0x84/0xc0 [nouveau]
+   ...
+   nouveau_pmops_resume+0x62/0x80 [nouveau]
+
+nvkm_falcon_fw_boot() does not check the reset's result, so it loaded the
+image anyway; the falcon DMA never completed and GSP-RM stayed down:
+
+  WARNING: drivers/gpu/drm/nouveau/nvkm/falcon/base.c:107 at nvkm_falcon_dma_wr+0x3b7/0x4d0 [nouveau]
+  nouveau 0000:02:00.0: gsp: init failed, -110
+  nouveau 0000:02:00.0: PM: failed to resume async: error -110
+
+OpenRM's kflcnWaitForResetToFinish_GA102() polls HWCFG2.MEM_SCRUBBING with
+its default GPU timeout, 4 seconds (NV_GPU_DEFAULT_TIMEOUT_US_GRAPHICS_MODE).
+Use the same limit; the loop still ends as soon as the scrub is done, so a
+normal reset takes no longer. On a real timeout, print HWCFG2, which tells
+a scrub still running from a GPU that no longer answers (all ones).
+---
+diff --git a/drivers/gpu/drm/nouveau/nvkm/falcon/ga102.c b/drivers/gpu/drm/nouveau/nvkm/falcon/ga102.c
+index 834afa4..eb774c2 100644
+--- a/drivers/gpu/drm/nouveau/nvkm/falcon/ga102.c
++++ b/drivers/gpu/drm/nouveau/nvkm/falcon/ga102.c
+@@ -71,11 +71,22 @@ ga102_flcn_reset_wait_mem_scrubbing(struct nvkm_falcon *falcon)
+ {
+ 	nvkm_falcon_mask(falcon, 0x040, 0x00000000, 0x00000000);
+ 
+-	if (nvkm_msec(falcon->owner->device, 20,
++	/*
++	 * After S3 the GPU has been powered off, and the falcon scrubs its
++	 * memories from a cold start; that can take longer than the 20ms
++	 * allowed here before.  Booting on before the scrub is done can leave
++	 * the falcon unable to load its firmware (DMA timeouts) and GSP-RM
++	 * fails to resume.  NVIDIA's driver waits up to its default GPU
++	 * timeout of 4s for HWCFG2.MEM_SCRUBBING (kflcnWaitForResetToFinish).
++	 */
++	if (nvkm_msec(falcon->owner->device, 4000,
+ 		if (!(nvkm_falcon_rd32(falcon, 0x0f4) & 0x00001000))
+ 			break;
+-	) < 0)
++	) < 0) {
++		FLCN_ERR(falcon, "memory scrubbing not done, HWCFG2 %08x",
++			 nvkm_falcon_rd32(falcon, 0x0f4));
+ 		return -ETIMEDOUT;
++	}
+ 
+ 	return 0;
+ }
