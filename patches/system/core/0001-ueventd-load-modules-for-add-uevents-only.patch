@@ -1,0 +1,60 @@
+From 5f5ea52f769490b9964fdbe1bad3574e7c79864c Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Mon, 28 Dec 2026 08:57:38 -0400
+Subject: [PATCH] ueventd: load modules for add uevents only
+
+The bind, unbind and change uevents of a device carry its MODALIAS too,
+and ueventd loaded the matching modules again on each of them. A module
+whose init binds a device and then fails turns that into an endless
+loop: every insmod sends a new bind and unbind, and each one loads the
+module again.
+
+dell-wmi-sysman on a Dell Latitude E5570 does exactly that. Its BIOS
+has the attribute and password interfaces but no attribute instances,
+so the init binds both interfaces and returns -ENODEV. ueventd then
+tried it about 37 times a second for as long as the system ran:
+8097 tries in the first 217 s of a boot, 186 s of them inside
+finit_module, and three log lines per try filled three quarters of the
+kernel log and half of logcat.
+
+udev loads modules on add only (80-drivers.rules), and coldboot
+regenerates add uevents, so no device loses its driver.
+
+Change-Id: Iaa2ea35c777091cc7647b3ec54d7303e0d22df04
+---
+ init/modalias_handler.cpp | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/init/modalias_handler.cpp b/init/modalias_handler.cpp
+index 6fea819..2487bc5 100644
+--- a/init/modalias_handler.cpp
++++ b/init/modalias_handler.cpp
+@@ -34,13 +34,23 @@ ModaliasHandler::ModaliasHandler(ModuleConfig config)
+       dependency_graph_(config),
+       modprobe_(std::move(config)) {}
+ 
++// Only a device the kernel adds needs its driver loaded. The "bind", "unbind" and "change"
++// uevents of a device carry its MODALIAS too, and loading again on them turns a module whose
++// init binds a device and then fails into an endless loop: each try sends a new bind and unbind,
++// and each of those loads the module again (dell-wmi-sysman on a Dell whose BIOS has no
++// attributes returns -ENODEV, about 37 times a second). udev also loads modules on "add" only
++// (80-drivers.rules: ACTION!="add", GOTO="drivers_end").
++static bool NeedsDriver(const Uevent& uevent) {
++    return uevent.action == "add" && !uevent.modalias.empty();
++}
++
+ void ModaliasHandler::HandleUevent(const Uevent& uevent) {
+-    if (uevent.modalias.empty()) return;
++    if (!NeedsDriver(uevent)) return;
+     modprobe_.LoadWithAliases(uevent.modalias, true);
+ }
+ 
+ void ModaliasHandler::EnqueueUevent(const Uevent& uevent, ThreadPool& thread_pool) {
+-    if (uevent.modalias.empty()) return;
++    if (!NeedsDriver(uevent)) return;
+     dependency_graph_.AddModule(uevent.modalias);
+     const auto& ready_modules = dependency_graph_.PopReadyModules();
+     for (const std::string& module : ready_modules) {
+-- 
+2.56.1
+

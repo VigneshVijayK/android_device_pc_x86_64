@@ -2006,6 +2006,12 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   one module at a time and makes no device node meanwhile; `rootdir/pc-slow-modules.sh` loads them in the
   background. hp-wmi took 2 s on an HP Pavilion x360, long enough for apexd to give up and Android to reboot in a
   loop (#80).
+- **Drivers load on "add" only**: ueventd loaded a device's modules on every uevent with a `MODALIAS`, also
+  `bind`, `unbind`, `change` and `remove`. A module whose init binds a device and then fails looped forever, since
+  each try sends a new bind and unbind: dell-wmi-sysman on a Dell Latitude E5570 (BIOS interfaces present, no
+  attribute instances, `-ENODEV`) was tried about 37 times a second, 186 s of ueventd time in the first 217 s of a
+  boot, and its three lines per try filled three quarters of the kernel log (#606). `patches/system/core` makes
+  ueventd load modules for `add` uevents only, as udev does (`80-drivers.rules`); coldboot regenerates `add`.
 - **Camera**: USB webcams through the external camera HAL; minigbm aligns NV12 and YV12 strides, and the
   camera HAL's SELinux policy finds the gralloc allocator and mapper. `camera/media_profiles_V1_0.xml` gives
   webcams 100 to 107 a 640x480 recording profile at 30 fps (H.264 and AAC), which a camera app's video mode
