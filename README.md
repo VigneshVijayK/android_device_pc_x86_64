@@ -2653,7 +2653,8 @@ Notes:
   makes one from the accelerometers in the lid and the base, for **Tablet mode on fold**.
 - **Chuwi Hi12**: VP9 played in software. Hardware video through i965 is in since 20261224-0800, not confirmed.
   Auto-rotate works only after setting the accelerometer mount matrix by hand ([#614](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/614)).
-- **Dell Inspiron N5110**: needs `nouveau.modeset=0` (the NVIDIA entry adds it). Wi-Fi, Bluetooth, sleep, speakers
+- **Dell Inspiron N5110**: needs `nouveau.modeset=0` (live: `e` on the boot entry; installed: System updates >
+  Startup menu > Kernel options). Wi-Fi, Bluetooth, sleep, speakers
   and USB tethering work. Video plays in software only and the CPU runs hot. The ALPS touchpad is shaky. Chromium
   needs Vulkan and closes on the HD 3000, Firefox works ([#1](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/1)).
 - **Dell Latitude 7490**: sleeps with the SD card reader disabled in the firmware setup. With it on, the reader
@@ -2864,10 +2865,11 @@ Notes:
 - **Desktop with a GTX 660**: the pointer, the 1680x1050 hang and screen recording are fixed. The session still
   restarts now and then because the Kepler GPU never goes idle on a context switch, fix in progress ([#340](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/340)).
 - **Desktop with the ASRock A620M**: the desktop comes up since 20261219-0922. Chrome's GPU process kept crashing,
-  fix in 20261220-1618, not confirmed. Use the normal boot entry, not the NVIDIA one ([#424](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/424)).
+  fix in 20261220-1618, not confirmed. Use the normal boot entry ([#424](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/424)).
 - **Desktop with the i5-10400 and RTX 3050**: Wi-Fi works installed and live. Drawing on the RTX 3050 while the
   monitor is on the Intel output froze the screen, fixed in 20261220-1157 ([#290](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/290)).
-- **Desktop with the B460M DS3H**: with both HDMI cables the normal entry loses the signal, the NVIDIA entry starts.
+- **Desktop with the B460M DS3H**: with both HDMI cables the normal entry loses the signal, and it starts with
+  `nouveau.modeset=0` (System updates > Startup menu > Kernel options).
   HDMI audio works only on the Intel output. No logs ([#437](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/437)).
 - **Desktop with the i5-14600KF**: with Intel Speed Shift off in the BIOS it restarted in a loop, fixed in
   20261223-0927. Picking 1080p lost the signal at every start, fix in 20261224-2034, not confirmed ([#533](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/533)).

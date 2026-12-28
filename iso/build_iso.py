@@ -97,9 +97,8 @@ BOOT_ENTRIES = (
     # Apps, settings and files kept on the stick in LineageOS/userdata.img; the first boot asks its size.
     ('LineageOS (persistent: keep data on the USB stick)', f'pc.live=1 pc.id={LIVE_ID} pc.persist=1 quiet'),
     ('LineageOS (safe graphics)', f'pc.live=1 pc.id={LIVE_ID} nomodeset'),
-    # Laptops with an NVIDIA card next to the integrated GPU: NVIDIA is not supported yet, and with
-    # nouveau on it the system could start on that card and keep restarting its graphics.
-    ('LineageOS (NVIDIA)', f'pc.live=1 pc.id={LIVE_ID} nouveau.modeset=0 quiet'),
+    # No NVIDIA entry: nouveau.modeset=0 left a desktop whose only GPU is NVIDIA without a screen, and nouveau
+    # runs NVIDIA cards now. Whoever needs it adds it by hand (e on the entry, or Startup menu > Kernel options).
     # Experimental, MacBooks with a Radeon: the panel goes to the integrated GPU and the Radeon is switched off.
     # Off by default: on a MacBookPro11,5 it left the screen black (#189).
     ('LineageOS (MacBook: Intel GPU, experimental)', f'pc.live=1 pc.id={LIVE_ID} apple_gmux.igd=1 quiet'),
