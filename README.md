@@ -3030,6 +3030,125 @@ Notes:
 To add or correct a device, open an issue with the model, the ISO and the logs (see
 [Logs and panics](#logs-and-panics)).
 
+### Tested hardware for desktops
+
+A desktop is built from parts, so these lists show the motherboards, processors and graphics cards seen in the logs
+and reports, with what came out of them. The names come from the kernel log (the DMI line for the board, `smpboot`
+for the processor, the PCI ids and the bound driver for the GPU), or from the report when there is no log. Laptop
+processors and GPUs are in the last two lists too. 🔧 marks a fix that is made but not confirmed on that PC yet. The
+whole PC is in [Tested devices](#tested-devices).
+
+Motherboards:
+
+| Motherboard | Chipset | Processor | Result | Issues |
+|---|---|---|---|---|
+| ASRock A620M-HDV/M.2 | AMD A620 | Ryzen | Desktop since 20261219-0922 with a GeForce RTX 4060 | [#424](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/424) |
+| ASUS P8H61-M LX3 | Intel H61 | i5-3450 | Boots with legacy BIOS. HDMI on a Radeon HD 5670 works, a GeForce GT 640 shows a pixelated picture | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519) |
+| ASUS ROG Crosshair X870E Glacial | AMD X870E | Ryzen 9 9950X3D | Boots with Secure Boot, Ethernet works. MT7927 Bluetooth 🔧 | [#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665) |
+| Gigabyte A520M K V2 | AMD A520 | Ryzen 5 5600G | Our test PC. Video, sound (ALC897) and Ethernet work, deep sleep wakes by itself | · |
+| Gigabyte B460M DS3H | Intel B460 | i5-10400 | With two HDMI cables the normal entry loses the signal, `nouveau.modeset=0` starts | [#437](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/437) |
+| Gigabyte B550M AORUS ELITE | AMD B550 | Ryzen 7 5800X | Our PC. Video, sound, Ethernet, sleep and Secure Boot work | · |
+| Gigabyte H510M S2H V2 | Intel H510 | i5-10400 | Boots, the UHD 630 and a GeForce RTX 3050 draw | [#561](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/561) |
+| Gigabyte H610M K DDR4 | Intel H610 | i5-12400F | Boots. With a GeForce GT 730 only one of two monitors lights up | [#669](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/669) |
+| H81M-DGS (the DMI names no maker) | Intel H81 | i5-4440 | Boots. The GeForce GTX 660 session restarts now and then | [#340](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/340) |
+| HP Z2 Mini G9 (board 895E) | · | i9-14900K | Boots, sound and Ethernet work. Froze after an S3 resume (RTX A2000) 🔧 | [#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560) |
+| MSI H81M-P33 | Intel H81 | Celeron G1840 | Boots, see the clicks inside app windows in the notes | [#452](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/452) |
+
+Processors:
+
+| Processor | Generation | PC | Result | Issues |
+|---|---|---|---|---|
+| Core 2 Duo P8600 | Core 2 (Penryn) | Apple MacBook Pro 7,1 | Does not boot, no SSE4.2 | · |
+| Core i5 M 520 | 1st gen (Arrandale) | Dell Latitude E6410 | Boots | [#588](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/588) |
+| Core i3-3217U, i5-3340M | 3rd gen (Ivy Bridge) | ASUS X550CC, Dell Latitude E6430 | Boots | [#454](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/454), [#593](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/593) |
+| Core i5-3330, i5-3450 | 3rd gen (Ivy Bridge) | Desktops | Boot | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519), [#631](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/631) |
+| Core i5-4440, Celeron G1840 | 4th gen (Haswell) | Desktops | Boot | [#340](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/340), [#452](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/452) |
+| Core i7-4720HQ | 4th gen (Haswell) | ASUS X550JF | Boots | [#664](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/664) |
+| Core i7-6600U | 6th gen (Skylake) | Dell Latitude E5570 | Boots | [#606](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/606) |
+| Pentium Gold 4415Y | 7th gen (Kaby Lake) | Surface Go, Surface Go 1 LTE | Boots | [#556](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/556), [#623](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/623) |
+| Core i7-7700K | 7th gen (Kaby Lake) | Desktop | Boots | [#11](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/11), [#282](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/282) |
+| Core i5-8250U | 8th gen (Kaby Lake R) | Surface Pro 6 | Boots | [#466](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/466) |
+| Core i5-10400 | 10th gen (Comet Lake) | Desktops | Boots | [#437](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/437), [#561](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/561) |
+| Core i5-1135G7, i9-11900H | 11th gen (Tiger Lake) | Lenovo IdeaPad Flex 5 14ITL05, ASUS Vivobook Pro 15 K6502HC | Boot | [#648](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/648), [#552](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/552) |
+| Core i5-1235U | 12th gen (Alder Lake) | Lenovo ThinkBook 21DM | Boots | [#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121) |
+| Core i5-12400F | 12th gen (Alder Lake) | Desktop, H610M K DDR4 | Boots | [#669](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/669) |
+| Core i3-1315U | 13th gen (Raptor Lake) | MSI Modern 15 F13MG | Boots | [#505](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/505) |
+| Core i5-14600KF | 14th gen (Raptor Lake) | Desktop | Restarted in a loop with Intel Speed Shift off in the BIOS, fixed in 20261223-0927 | [#533](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/533) |
+| Core i9-14900K | 14th gen (Raptor Lake) | HP Z2 Mini G9 | Boots | [#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560) |
+| Core Ultra 5 236V | Lunar Lake | Surface Laptop 7 for Business | Boots | [#562](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/562), [#576](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/576) |
+| Core Ultra 7 265H | Arrow Lake-H | Lenovo ThinkPad P14s Gen 6 | Boots | [#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661) |
+| Celeron N3060 | Braswell | Samsung Chromebook 3 | Boots | [#563](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/563) |
+| Atom x5-Z8500 | Cherry Trail | Xiaomi Mi Pad 2 | Boots since 20261225-1604 | [#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579) |
+| Celeron N4120 | Gemini Lake | Lenovo Chromebook 500e Gen 2 | Boots | [#514](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/514) |
+| Celeron N5100 | Jasper Lake | Bmax Y11 Plus | Boots | [#531](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/531) |
+| Intel N200 | Alder Lake-N | Surface Go 4 | Boots | [#558](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/558) |
+| A10-7800B | Kaveri | Desktop | Boots | [#444](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/444) |
+| PRO A4-4350B, A6-9220C | Stoney Ridge | Lenovo E41-25, Acer Chromebook Spin 311 | Boot | [#435](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/435), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671) |
+| Ryzen 5 3500U | Zen+ (Picasso) | Asus A412DA | Boots | [#420](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/420) |
+| Ryzen 5 3500X | Zen 2 | Desktop | Boots | [#627](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/627) |
+| Ryzen 7 4800H | Zen 2 (Renoir) | Huawei MateBook 14 KLVL-WXX9 | Boots | [#632](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/632) |
+| AMD Custom APU 0405 | Zen 2 (Van Gogh) | Valve Steam Deck | Boots | [#580](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/580) |
+| Ryzen 5 5600G, Ryzen 7 5800X | Zen 3 | Our desktops | Boot | · |
+| Ryzen 5 5625U | Zen 3 (Barcelo) | Tecno MEGABOOK K16 | Boots | [#585](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/585) |
+| Ryzen Z1 Extreme | Zen 4 (Phoenix) | ASUS ROG Ally X | Boots | [#644](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/644) |
+| Ryzen 9 8940HX | Zen 4 | MECHREVO Jiaolong X6xR55xK-B2 | Boots | [#682](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/682) |
+| Ryzen 9 9950X3D | Zen 5 | Desktop, ROG Crosshair X870E Glacial | Boots | [#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665) |
+| Ryzen Z2 Extreme | Zen 5 (Strix Point) | Lenovo Legion Go 2 | Boots | [#550](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/550), [#643](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/643) |
+| Ryzen AI 7 445 | Zen 5 | Lenovo IdeaPad Slim 5 14AGP11 | Boots | [#650](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/650) |
+| Ryzen AI Max+ 395 | Zen 5 (Strix Halo) | ASUS ROG Flow Z13 2025 | Boots | [#486](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/486) |
+
+Graphics:
+
+| GPU | Driver | PC | Result | Issues |
+|---|---|---|---|---|
+| Intel HD 4000 (`8086:0166`) | i915 | ASUS X550CC, Dell Latitude E6430 | Draws (OpenGL ES 3.0) | [#454](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/454), [#593](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/593) |
+| Intel HD 4400 (`8086:0a16`) | i915 | Surface Pro 3 | Draws, hardware video works | [#559](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/559) |
+| Intel HD 4600 (`8086:0416`) | i915 | ASUS X550JF | Draws. Unity games ran out of Vulkan memory, games draw with OpenGL ES 🔧 | [#664](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/664) |
+| Intel HD 400 (`8086:22b1`) | i915 | Samsung Chromebook 3 | Draws | [#563](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/563) |
+| Intel HD (Cherry Trail, `8086:22b0`) | i915 | Xiaomi Mi Pad 2 | Draws since 20261225-1604, it froze while i915 loaded | [#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579) |
+| Intel HD 520 (`8086:1916`) | i915 | Dell Latitude E5570 | Draws, games run | [#606](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/606) |
+| Intel HD 615 (`8086:591e`) | i915 | Surface Go, Surface Go 1 LTE | Draws | [#556](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/556), [#623](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/623) |
+| Intel UHD 600 (`8086:3185`) | i915 | Lenovo Chromebook 500e Gen 2 | Draws | [#514](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/514) |
+| Intel UHD 620 (`8086:5917`) | i915 | Surface Pro 6 | Draws | [#466](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/466) |
+| Intel UHD (Jasper Lake, `8086:4e61`) | i915 | Bmax Y11 Plus | Draws | [#531](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/531) |
+| Intel UHD 630 (`8086:9bc8`) | i915 | Desktop, H510M S2H V2 | Draws | [#561](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/561) |
+| Intel Iris Xe (Tiger Lake, `8086:9a49`) | i915 | Lenovo IdeaPad Flex 5 14ITL05 | Draws, the video glitches are gone | [#648](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/648) |
+| Intel UHD (Tiger Lake GT1, `8086:9a60`) | i915 | ASUS Vivobook Pro 15 K6502HC | Draws | [#552](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/552) |
+| Intel Iris Xe (Alder Lake, `8086:46a8`) | i915 | Lenovo ThinkBook 21DM | Draws | [#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121) |
+| Intel Graphics (Raptor Lake-U, `8086:a7a9`) | i915 | MSI Modern 15 F13MG | Draws. YouTube AV1 breaks into blocks for a moment with hardware decoding, open | [#472](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/472), [#505](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/505) |
+| Intel Graphics (Alder Lake-N, `8086:46d0`) | i915 | Surface Go 4 | Draws | [#558](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/558) |
+| Intel Arc (Arrow Lake-H, `8086:7d51`) | i915 | Lenovo ThinkPad P14s Gen 6 | Draws. Went black for a moment between 60 and 120 Hz 🔧 | [#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661) |
+| Intel Graphics (Lunar Lake, `8086:64a0`) | xe | Surface Laptop 7 for Business | Draws, hardware video works | [#562](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/562), [#576](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/576) |
+| AMD Radeon HD 5670 | radeon | Desktop, P8H61-M LX3 | HDMI works since 20261223-0927 | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519) |
+| AMD Radeon HD 7000 series | · | Desktop, i5-3330 | Runs, nothing else reported | [#631](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/631) |
+| AMD Radeon R4 and R5 (Stoney Ridge, `1002:98e4`) | amdgpu | Lenovo E41-25, Acer Chromebook Spin 311 | Draws | [#435](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/435), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671) |
+| AMD Radeon R7 (Kaveri) | amdgpu | Desktop, A10-7800B | Draws | [#444](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/444) |
+| AMD Radeon (Topaz, `1002:6900`) | amdgpu | Dell Latitude E5570 | Loads, the Intel GPU draws | [#606](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/606) |
+| AMD Radeon Vega 8 (Raven, `1002:15d8`) | amdgpu | Asus A412DA | Draws | [#420](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/420) |
+| AMD Radeon (Renoir, `1002:1636`) | amdgpu | Huawei MateBook 14 KLVL-WXX9 | Draws | [#632](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/632) |
+| AMD Radeon Vega (Ryzen 5 5600G) | amdgpu | Desktop, A520M K V2 | Draws, the HDMI monitor lagged with two monitors | · |
+| AMD Radeon (Barcelo, `1002:15e7`) | amdgpu | Tecno MEGABOOK K16 | Draws | [#585](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/585) |
+| AMD Custom GPU 0405 (Van Gogh, `1002:163f`) | amdgpu | Valve Steam Deck | Draws | [#580](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/580) |
+| AMD Radeon RX 570 | amdgpu | Desktop | The pointer split in half 🔧 | [#504](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/504) |
+| AMD Radeon RX 5500 XT | amdgpu | Desktop, i7-7700K | Draws | [#11](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/11), [#282](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/282) |
+| AMD Radeon RX 7600 | amdgpu | Desktop, B550M AORUS ELITE | Draws, video works | · |
+| AMD Radeon (Phoenix, `1002:15bf`) | amdgpu | ASUS ROG Ally X | Draws | [#644](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/644) |
+| AMD Radeon 890M (Strix Point, `1002:150e`) | amdgpu | Lenovo Legion Go 2 | Draws. YouTube AV1 goes blurry with hardware decoding | [#643](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/643) |
+| AMD Radeon 840M (`1002:1902`) | amdgpu | Lenovo IdeaPad Slim 5 14AGP11 | Draws | [#650](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/650) |
+| AMD Radeon 8060S (Strix Halo, `1002:1586`) | amdgpu | ASUS ROG Flow Z13 2025 | Draws | [#486](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/486) |
+| NVIDIA NVS 3100M (Tesla, `10de:0a6c`) | nouveau | Dell Latitude E6410 | Draws without Vulkan | [#588](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/588) |
+| NVIDIA GeForce GT 640 | nouveau | Desktop, P8H61-M LX3 | Pixelated picture, no logs | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519) |
+| NVIDIA GeForce GTX 660 (Kepler GK106, `10de:11c0`) | nouveau | Desktop, H81M-DGS | Draws. The session restarts now and then, fix in progress | [#340](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/340) |
+| NVIDIA GeForce GT 730 (Kepler GK107, `10de:0fc9`) | nouveau | Desktop, H610M K DDR4 | Draws on one of two monitors. Reclocking and NVK as options 🔧 | [#669](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/669) |
+| NVIDIA GeForce RTX 2060 | nouveau | Desktop, Ryzen 5 3500X | Draws | [#627](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/627) |
+| NVIDIA GeForce RTX 3050 (`10de:2584`) | nouveau | Desktop, H510M S2H V2 | Draws | [#561](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/561) |
+| NVIDIA GeForce RTX 3060 | nouveau | Desktop, B460M DS3H | With two HDMI cables the normal entry loses the signal | [#437](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/437) |
+| NVIDIA GeForce RTX 4060 | nouveau | Desktop, ASRock A620M-HDV/M.2 | Desktop since 20261219-0922 | [#424](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/424) |
+| NVIDIA GeForce RTX 4060 Ti | nouveau | Desktop, i5-14600KF | 1080p lost the signal at every start 🔧 | [#533](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/533) |
+| NVIDIA RTX A2000 12GB (GA106, `10de:2571`) | nouveau | HP Z2 Mini G9 | Draws. Froze after an S3 resume 🔧 | [#560](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/560) |
+| NVIDIA GeForce RTX 5060 Laptop (Blackwell GB206, `10de:2d19`) | nouveau | MECHREVO Jiaolong X6xR55xK-B2 | No screen buffer in discrete GPU only mode 🔧 | [#682](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/682) |
+| NVIDIA GeForce GT 720M, 930M and the GPUs of the Flex 5 14ITL05 and K6502HC | nouveau or none | ASUS X550CC, X550JF, Lenovo IdeaPad Flex 5 14ITL05, ASUS Vivobook Pro 15 K6502HC | Not used, the Intel GPU draws | [#454](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/454), [#664](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/664), [#648](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/648), [#552](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/552) |
+
 ### Software graphics
 
 A PC or VM without a 3D GPU draws with Mesa's llvmpipe: safe graphics (`nomodeset`, simpledrm on the
