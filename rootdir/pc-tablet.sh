@@ -39,6 +39,23 @@ for dir in /data/system/users/*/; do
     settings --user "$user" put secure lock_screen_lock_after_timeout 0
     settings --user "$user" put secure pc_lock_immediately 1
 done
+# Settings > Display > Refresh rate up to 20261228 wrote the chosen rate as the minimum too, which held the screen at
+# it during a video (#681). Once per user, a minimum equal to the peak goes back to the default; a rate picked
+# since then sets only the peak.
+for dir in /data/system/users/*/; do
+    user=$(basename "$dir")
+    case "$user" in
+        ''|*[!0-9]*) continue ;;
+    esac
+    [ "$(settings --user "$user" get secure pc_min_rate_reset)" = null ] || continue
+    min=$(settings --user "$user" get system min_refresh_rate)
+    case "$min" in
+        null|0|0.0) ;;
+        *) [ "$min" = "$(settings --user "$user" get system peak_refresh_rate)" ] &&
+            settings --user "$user" put system min_refresh_rate 0 && log "user $user: minimum refresh rate $min back to 0" ;;
+    esac
+    settings --user "$user" put secure pc_min_rate_reset 1
+done
 CHASSIS=$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)
 case "$CHASSIS" in
     # SMBIOS: 30 tablet, 32 detachable
