@@ -1368,7 +1368,8 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
 - **Vulkan** (`vulkan/`): `vulkan.pc` loads the Mesa driver of the GPU it finds on the render nodes
   (`vulkan_gpu.h`: the GPU on the laptop's panel first, then `vendor.pc.gpu.render_node`, then the last GPU with a
   connected screen, then the last node; Intel by generation, NVIDIA by chipset,
-  virtio-gpu only when the host offers Venus, `driver_map.h`). At boot `pc-drivers.sh` runs `pc-vulkan-probe`, which
+  virtio-gpu only when the host offers Venus, `driver_map.h`; Intel Gen7 and NVIDIA before Turing only with their
+  opt-ins below). At boot `pc-drivers.sh` runs `pc-vulkan-probe`, which
   makes the same lookup without loading a Vulkan driver, and keeps the Vulkan features when it finds a GPU. With
   none, `pc-no-vulkan.xml` is laid over them and apps draw with OpenGL ES. The version feature says 1.3: Mesa is built
   without `android-strict` (`BoardConfig.mk`), so RADV, anv and NVK report 1.4 and hasvk 1.2 or 1.3, as on Linux. The probe used to
@@ -1497,8 +1498,26 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
     Zink, find no Vulkan device, and nothing could draw. With *NVK for older cards* on, Kepler to Volta take Zink
     too. Blackwell has Zink either way. Check: `getprop vendor.mesa.nouveau.use.zink` gives `true`, and `dumpsys
     SurfaceFlinger | grep GLES` names `zink`.
+- **Intel Gen7 Vulkan, off by default** (#664, Settings > System > Graphics, or the property by hand): Ivy Bridge,
+  Haswell and Bay Trail (Intel HD 2500 to 5000, Iris 5100 and Iris Pro 5200) run Vulkan on Mesa's hasvk, whose memory
+  heap is 3/4 of the GPU address space (`anv_compute_sys_heap_size` in `src/intel/vulkan_hasvk/anv_device.c`). i915
+  gives Gen7 a 2 GiB space (31-bit aliasing PPGTT), so the heap is about 1.5 GiB whatever the RAM, and Unity games
+  ran out of it (Oxide Survival Island on an HD 4600: `Vulkan - Out of memory!`, then a SIGSEGV in libunity). Without
+  Vulkan the same games draw with OpenGL ES on crocus. So those GPUs have no Vulkan unless the person turns on
+  *Vulkan on Intel HD 2500 to 5000* (`persist.sys.pc.gpu.hasvk_gen7 true`, or `pc.hasvk=gen7` on the kernel command
+  line): `rootdir/pc-gpu.rc` keeps the choice as `/metadata/pc-hasvk-gen7`, `pc-drivers.sh` sets
+  `vendor.pc.gpu.hasvk_gen7` before `pc-vulkan-probe` runs, and the probe and the Vulkan HAL give those GPUs
+  `vulkan.intel_hasvk.so` (`intel_vulkan_driver_for_gen7` in `driver_map.h`), from the next start on. Off, the
+  Vulkan features are taken away at boot as on a Sandy Bridge: apps, Chromium and WebView draw with OpenGL ES, ANGLE
+  is not given to apps that ask for it (*ANGLE without Vulkan* below), and SurfaceFlinger's RenderEngine stays on
+  OpenGL ES (it only takes Vulkan when a Vulkan device can be created). Broadwell (48-bit address space, the heap is
+  the RAM) and Cherry Trail/Braswell (4 GiB, a 2 GiB heap) keep hasvk. Both opt-ins are the `VULKAN_OPT_INS` table in
+  `vulkan/vulkan_gpu.h`; `pc-vulkan-probe opt-in` prints the one the GPU depends on, on or off, and `pc-drivers.sh`
+  keeps it in `vendor.pc.gpu.vulkan_opt_in` (`hasvk_gen7`, `nvk_older`) for Settings. Check: `getprop
+  vendor.pc.gpu.vulkan_opt_in` gives `hasvk_gen7`; off, `dmesg | grep pc-vulkan-probe` gives `exit 1: no GPU with a
+  Vulkan driver`; on, `exit 0: /dev/dri/renderD128 i915 vulkan.intel_hasvk.so`.
 - **ANGLE without Vulkan** (#229): ANGLE, Android's OpenGL ES on Vulkan, needs a GPU with Vulkan 1.1. On a GPU
-  without a Vulkan driver (GeForce before Turing, Intel HD 3000 and older) an app that asks for ANGLE (the
+  without a Vulkan driver (GeForce before Turing, Intel HD 3000 and older, Intel Gen7 without its opt-in) an app that asks for ANGLE (the
   `com.android.graphics.driver.prefer_angle` manifest opt-in, honoured since `ro.vendor.api_level` is 202604, the
   per-app ANGLE setting in Developer options, or `persist.graphics.egl=angle`) got `EGL_NOT_INITIALIZED` and closed
   (Strike Ops on a GeForce GTS 450). `GraphicsEnvironment` in frameworks/base now gives such an app the native Mesa
@@ -3615,7 +3634,7 @@ Not started, in rough order:
 | `initrd/` | `pc_init.c`, the initrd's `/init` |
 | `iso/` | `build_iso.py`: live ISO (BIOS and UEFI with Secure Boot); also builds the installed system's GRUB (`grubx64.efi`, and `grub-pc/` for BIOS) |
 | `secureboot/` | `make_keys.sh` (your key pair), `fetch_shim.sh` (Fedora's shim), `secureboot.py` (key and shim lookup, SBAT, layout), `sb_boot_test.py` (QEMU check) |
-| `vulkan/` | `vulkan.pc`: picks the Mesa Vulkan driver from the GPU's DRM driver (Intel: anv Gen9+, hasvk Gen7/8, none Gen6-; NVIDIA: NVK from Turing, from Kepler with the opt-in `vendor.pc.gpu.nvk_older`, none before; virtio-gpu: Venus when the host has it); `pc-vulkan-probe`: the same lookup, for the Vulkan features at boot |
+| `vulkan/` | `vulkan.pc`: picks the Mesa Vulkan driver from the GPU's DRM driver (Intel: anv Gen9+, hasvk Gen8, Gen7 with the opt-in `vendor.pc.gpu.hasvk_gen7`, none Gen6-; NVIDIA: NVK from Turing, from Kepler with the opt-in `vendor.pc.gpu.nvk_older`, none before; virtio-gpu: Venus when the host has it); `pc-vulkan-probe`: the same lookup, for the Vulkan features at boot |
 | `gles/` | `pc-gles-probe`: the highest OpenGL ES version the GPU's Mesa driver runs, for `ro.opengles.version` at boot (`rootdir/pc-opengles.sh`) |
 | `gbm_mesa_wrapper/` | builds minigbm's wrapper around Mesa's GBM |
 | `rootdir/` | `init.pc.rc`, `ueventd.rc`, fstab and the boot scripts (`pc-drivers`, `pc-gpu-power`, `pc-opengles`, `pc-modprobe`, `pc-audio`, `pc-wakeup`, `pc-bootlog`) |

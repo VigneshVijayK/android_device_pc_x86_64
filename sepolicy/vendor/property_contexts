@@ -82,6 +82,12 @@ vendor.pc.gpu.render_node u:object_r:vendor_pc_gpu_prop:s0 exact string
 # Set by pc-drivers.sh (rootdir/): true when NVK also runs NVIDIA cards older than Turing (the Settings choice or pc.nvk=older),
 # read by pc-vulkan-probe and the Vulkan HAL in every app (vulkan/vulkan_gpu.h).
 vendor.pc.gpu.nvk_older u:object_r:vendor_pc_gpu_prop:s0 exact bool
+# Set by pc-drivers.sh (rootdir/): true when hasvk runs Intel Gen7 GPUs (the Settings choice or pc.hasvk=gen7), read by
+# pc-vulkan-probe and the Vulkan HAL in every app (vulkan/vulkan_gpu.h).
+vendor.pc.gpu.hasvk_gen7 u:object_r:vendor_pc_gpu_prop:s0 exact bool
+# Set by pc-drivers.sh (rootdir/): the Vulkan opt-in the GPU depends on, on or off (nvk_older, hasvk_gen7), from
+# "pc-vulkan-probe opt-in"; Settings shows the matching switch on the Graphics page.
+vendor.pc.gpu.vulkan_opt_in u:object_r:vendor_pc_gpu_prop:s0 exact string
 
 # Mesa's NOUVEAU_USE_ZINK: false in device.mk, true when pc-drivers.sh applies Settings > System > Graphics > OpenGL through
 # Zink (/metadata/pc-zink) on a GPU that runs NVK.

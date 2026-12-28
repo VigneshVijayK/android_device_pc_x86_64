@@ -109,16 +109,23 @@ done
 # A timeout (124) says nothing about the GPU, so the features stay then. GraphicsEnvironment
 # (frameworks/base) reads the same feature to keep ANGLE, which only runs on Vulkan, off for apps
 # that ask for it (#229).
-# NVK for NVIDIA cards older than Turing (Kepler to Volta) is an opt-in: Settings > System > Graphics keeps the choice
-# as /metadata/pc-nvk-older (pc-gpu.rc), read here because /data may still be encrypted, or pc.nvk=older on the kernel
-# command line. The probe and the Vulkan HAL read the property (vulkan/vulkan_gpu.h); off, those cards stay without Vulkan.
-case " $(cat /proc/cmdline) " in
-*" pc.nvk=older "*) setprop vendor.pc.gpu.nvk_older true ;;
-*) [ -e /metadata/pc-nvk-older ] && setprop vendor.pc.gpu.nvk_older true ;;
-esac
+# Vulkan opt-ins (VULKAN_OPT_INS in vulkan/vulkan_gpu.h), off unless turned on: NVK for NVIDIA cards older than Turing
+# (Kepler to Volta) and hasvk for Intel Gen7 (Ivy Bridge, Haswell, Bay Trail), whose 1.5 GiB Vulkan heap Unity games
+# ran out of before they crashed, where crocus' OpenGL ES runs them (#664). Settings > System > Graphics keeps each
+# choice in /metadata (pc-gpu.rc), read here because /data may still be encrypted, or the kernel command line turns it
+# on. The probe and the Vulkan HAL read vendor.pc.gpu.<name>; off, those GPUs stay without Vulkan.
+cmdline=" $(cat /proc/cmdline) "
+turn_on_vulkan_opt_in() {
+    case "$cmdline" in *" $2 "*) setprop "vendor.pc.gpu.$1" true && return ;; esac
+    [ -e "$3" ] && setprop "vendor.pc.gpu.$1" true
+}
+turn_on_vulkan_opt_in nvk_older pc.nvk=older /metadata/pc-nvk-older
+turn_on_vulkan_opt_in hasvk_gen7 pc.hasvk=gen7 /metadata/pc-hasvk-gen7
 vulkan=$(/system/bin/timeout 10 /vendor/bin/pc-vulkan-probe)
 status=$?
 echo "pc-drivers: pc-vulkan-probe exit $status: $vulkan" > /dev/kmsg
+# The opt-in the GPU's Vulkan depends on, on or off: Settings shows its switch (hasvk_gen7 on an Intel HD 4600).
+opt_in=$(/system/bin/timeout 10 /vendor/bin/pc-vulkan-probe opt-in) && setprop vendor.pc.gpu.vulkan_opt_in "$opt_in"
 case $status in
 0 | 124) ;;
 *)

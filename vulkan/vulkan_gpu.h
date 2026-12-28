@@ -5,10 +5,10 @@
  * /dev/dri/renderD*) and sysfs; it never loads a Vulkan driver. Loading one at post-fs hung: anv asks gralloc for
  * the allocator service, which starts later, and the probe waited until its timeout killed it (#378).
  *
- * On Intel (i915) the PCI device id gives the generation: anv from Gen9, hasvk for Gen7/8, nothing before. On
- * NVIDIA (nouveau) the chipset, from a render node ioctl, does: NVK from Turing, nothing before unless the person
- * turned NVK on for older cards (nvk_for_older_nvidia, from Kepler on). On virtio-gpu the
- * host has to offer Venus (driver_map.h).
+ * On Intel (i915) the PCI device id gives the generation: anv from Gen9, hasvk for Gen8, and for Gen7 only when
+ * the person turned it on, nothing before. On NVIDIA (nouveau) the chipset, from a render node ioctl, does: NVK
+ * from Turing, nothing before unless the person turned NVK on for older cards (from Kepler on). Both choices are
+ * VULKAN_OPT_INS below. On virtio-gpu the host has to offer Venus (driver_map.h).
  */
 #pragma once
 #include <fcntl.h>
@@ -222,14 +222,39 @@ static int first_minor_to_try(void)
 }
 
 /*
- * 1 when NVK may also run NVIDIA cards older than Turing: Settings > System > Graphics (persist.sys.pc.gpu.nvk_older,
- * which pc-gpu.rc keeps as /metadata/pc-nvk-older) or pc.nvk=older on the kernel command line; pc-drivers.sh sets
- * the property from either before pc-vulkan-probe runs, so the probe and the HAL in every app agree.
+ * Vulkan drivers a GPU only gets when the person turned them on, in Settings > System > Graphics (a persist.sys.pc.gpu.*
+ * property that pc-gpu.rc keeps in /metadata) or on the kernel command line. pc-drivers.sh sets the vendor property
+ * from either before pc-vulkan-probe runs, so the probe and the HAL in every app agree.
+ * - nvk_older: NVK on NVIDIA cards older than Turing, from Kepler on (pc.nvk=older).
+ * - hasvk_gen7: hasvk on Intel Gen7, Ivy Bridge, Haswell and Bay Trail (pc.hasvk=gen7), whose 1.5 GiB heap Unity
+ *   games outgrow (#664).
+ * `name` is what `pc-vulkan-probe opt-in` prints, the property is vendor.pc.gpu.<name>.
  */
-static int nvk_for_older_nvidia(void)
+static const struct {
+	const char *name;
+	const char *kernel;
+	const char *(*vulkan_for)(uint16_t gpu_id);
+} VULKAN_OPT_INS[] = {
+	{ "nvk_older", "nouveau", nouveau_vulkan_driver_for_older },
+	{ "hasvk_gen7", "i915", intel_vulkan_driver_for_gen7 },
+};
+
+#define VULKAN_OPT_IN_COUNT (sizeof VULKAN_OPT_INS / sizeof *VULKAN_OPT_INS)
+
+static int is_opted_in(const char *name)
 {
-	char value[PROP_VALUE_MAX] = "";
-	return __system_property_get("vendor.pc.gpu.nvk_older", value) > 0 && !strcmp(value, "true");
+	char property[64], value[PROP_VALUE_MAX] = "";
+	snprintf(property, sizeof property, "vendor.pc.gpu.%s", name);
+	return __system_property_get(property, value) > 0 && !strcmp(value, "true");
+}
+
+/* The opt-in that would give the GPU behind fd (id `id`, kernel driver `kernel`) a Vulkan driver; -1 when none. */
+static int opt_in_of(const char *kernel, uint16_t id)
+{
+	for (size_t i = 0; i < VULKAN_OPT_IN_COUNT; i++)
+		if (!strcmp(kernel, VULKAN_OPT_INS[i].kernel) && VULKAN_OPT_INS[i].vulkan_for(id))
+			return (int)i;
+	return -1;
 }
 
 /* The Vulkan driver of the GPU behind fd, whose kernel driver is `kernel`; NULL when it has none. */
@@ -237,9 +262,10 @@ static const char *vulkan_driver_of(int fd, const char *kernel)
 {
 	uint16_t id = read_gpu_id(fd, kernel);
 	const char *driver = vulkan_driver_for(kernel, id);
-	if (!driver && !strcmp(kernel, "nouveau") && nvk_for_older_nvidia())
-		driver = nouveau_vulkan_driver_for_older(id);
-	return driver;
+	if (driver)
+		return driver;
+	int opt_in = opt_in_of(kernel, id);
+	return opt_in >= 0 && is_opted_in(VULKAN_OPT_INS[opt_in].name) ? VULKAN_OPT_INS[opt_in].vulkan_for(id) : NULL;
 }
 
 struct vulkan_gpu {
@@ -279,4 +305,33 @@ static int find_vulkan_gpu(struct vulkan_gpu *gpu)
 		}
 	}
 	return 0;
+}
+
+/*
+ * The opt-in the GPU Vulkan runs on depends on, whether it is turned on or not: the name of its VULKAN_OPT_INS entry
+ * ("hasvk_gen7" on an Intel HD 4600), NULL when that GPU needs none. Walks the render nodes as find_vulkan_gpu does
+ * and stops at the first GPU that has a Vulkan driver of its own or through an opt-in. pc-drivers.sh keeps the answer
+ * in vendor.pc.gpu.vulkan_opt_in, and Settings shows the matching switch from it.
+ */
+static inline const char *find_vulkan_opt_in(void)
+{
+	for (int minor = first_minor_to_try(); minor >= 128; minor--) {
+		char node[32];
+		snprintf(node, sizeof node, "/dev/dri/renderD%d", minor);
+		int fd = open(node, O_RDWR | O_CLOEXEC);
+		if (fd < 0)
+			continue;
+		drmVersionPtr version = drmGetVersion(fd);
+		const char *kernel = version ? version->name : "";
+		uint16_t id = read_gpu_id(fd, kernel);
+		int own = vulkan_driver_for(kernel, id) != NULL;
+		int opt_in = own ? -1 : opt_in_of(kernel, id);
+		drmFreeVersion(version);
+		close(fd);
+		if (own)
+			return NULL;
+		if (opt_in >= 0)
+			return VULKAN_OPT_INS[opt_in].name;
+	}
+	return NULL;
 }

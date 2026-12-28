@@ -1,8 +1,8 @@
 /*
  * DRM kernel driver of the render node -> Mesa Vulkan driver (in /vendor/lib64/hw).
- * For i915 the Intel generation picks the driver: anv (Gen9+), hasvk (Gen7 to Gen8) or none (Gen6 and
- * older, no Mesa Vulkan driver exists). The id lists come from Mesa's include/pci_ids (crocus, iris,
- * i830 and i915 headers); an id in neither list is newer than Gen8 and goes to anv.
+ * For i915 the Intel generation picks the driver: anv (Gen9+), hasvk (Gen8; Gen7 only with the opt-in below) or
+ * none (Gen6 and older, no Mesa Vulkan driver exists). The id lists come from Mesa's include/pci_ids (crocus,
+ * iris, i830 and i915 headers); an id in none of the lists is newer than Gen8 and goes to anv.
  * For nouveau the GPU's chipset picks it: NVK from Turing on, none before (from Kepler on with the opt-in below).
  * For virtio_gpu the host picks it: Venus when the host offers it, none with virgl only.
  */
@@ -11,8 +11,14 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Ivy Bridge, Haswell, Bay Trail, Broadwell and Cherry Trail: hasvk. */
-static const uint16_t INTEL_GEN7_GEN8_IDS[] = {
+/*
+ * Ivy Bridge, Haswell and Bay Trail (Gen7): hasvk, only with the opt-in (vendor.pc.gpu.hasvk_gen7, vulkan_gpu.h).
+ * i915 gives Gen7 a 2 GiB GPU address space (31-bit aliasing PPGTT), and hasvk caps its memory heap at 3/4 of it,
+ * about 1.5 GiB, whatever the RAM: Unity games ran out of it ("Vulkan - Out of memory!") and crashed, where
+ * without Vulkan they draw with crocus' OpenGL ES (#664). Gen8 has a 48-bit space on Broadwell (the heap is the
+ * RAM) and 4 GiB on Cherry Trail (a 2 GiB heap), and keeps hasvk.
+ */
+static const uint16_t INTEL_GEN7_IDS[] = {
 	0x0152, 0x0155, 0x0156, 0x0157, 0x015a, 0x0162, 0x0166, 0x016a,
 	0x0402, 0x0406, 0x040a, 0x040b, 0x040e, 0x0412, 0x0416, 0x041a,
 	0x041b, 0x041e, 0x0422, 0x0426, 0x042a, 0x042b, 0x042e, 0x0a02,
@@ -21,10 +27,14 @@ static const uint16_t INTEL_GEN7_GEN8_IDS[] = {
 	0x0c0a, 0x0c0b, 0x0c0e, 0x0c12, 0x0c16, 0x0c1a, 0x0c1b, 0x0c1e,
 	0x0c22, 0x0c26, 0x0c2a, 0x0c2b, 0x0c2e, 0x0d02, 0x0d06, 0x0d0a,
 	0x0d0b, 0x0d0e, 0x0d12, 0x0d16, 0x0d1a, 0x0d1b, 0x0d1e, 0x0d22,
-	0x0d26, 0x0d2a, 0x0d2b, 0x0d2e, 0x0f31, 0x0f32, 0x0f33, 0x1602,
-	0x1606, 0x160a, 0x160b, 0x160d, 0x160e, 0x1612, 0x1616, 0x161a,
-	0x161b, 0x161d, 0x161e, 0x1622, 0x1626, 0x162a, 0x162b, 0x162d,
-	0x162e, 0x22b0, 0x22b1, 0x22b2, 0x22b3,
+	0x0d26, 0x0d2a, 0x0d2b, 0x0d2e, 0x0f31, 0x0f32, 0x0f33,
+};
+
+/* Broadwell and Cherry Trail (Gen8): hasvk. */
+static const uint16_t INTEL_GEN8_IDS[] = {
+	0x1602, 0x1606, 0x160a, 0x160b, 0x160d, 0x160e, 0x1612, 0x1616,
+	0x161a, 0x161b, 0x161d, 0x161e, 0x1622, 0x1626, 0x162a, 0x162b,
+	0x162d, 0x162e, 0x22b0, 0x22b1, 0x22b2, 0x22b3,
 };
 
 /* Sandy Bridge and older (Gen2 to Gen6): no Vulkan driver. */
@@ -49,11 +59,17 @@ static inline int pci_id_listed(const uint16_t *ids, size_t count, uint16_t devi
 /* device_id 0 means unknown: treated as a recent GPU. */
 static inline const char *intel_vulkan_driver_for(uint16_t device_id)
 {
-	if (PCI_ID_LISTED(INTEL_GEN6_AND_OLDER_IDS, device_id))
+	if (PCI_ID_LISTED(INTEL_GEN6_AND_OLDER_IDS, device_id) || PCI_ID_LISTED(INTEL_GEN7_IDS, device_id))
 		return NULL;
-	if (PCI_ID_LISTED(INTEL_GEN7_GEN8_IDS, device_id))
+	if (PCI_ID_LISTED(INTEL_GEN8_IDS, device_id))
 		return "vulkan.intel_hasvk.so";
 	return "vulkan.intel.so";
+}
+
+/* hasvk on Gen7, for those who turned it on (Settings > System > Graphics, or pc.hasvk=gen7). */
+static inline const char *intel_vulkan_driver_for_gen7(uint16_t device_id)
+{
+	return PCI_ID_LISTED(INTEL_GEN7_IDS, device_id) ? "vulkan.intel_hasvk.so" : NULL;
 }
 
 /*
