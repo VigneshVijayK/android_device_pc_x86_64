@@ -1,0 +1,55 @@
+From: LineageOS for PCs
+Subject: [PATCH] platform/x86: touchscreen_dmi: add the Gateway GWTC116-2
+
+The Gateway GWTC116-2 (11.6" 2-in-1) has a Silead touchscreen at ACPI
+MSSL1680:00 with no entry in touchscreen_dmi, so silead_ts asked for the
+generic silead/mssl1680.fw, which is not there, and the screen did nothing.
+Name its own firmware, silead/mssl1680-gateway-gwtc116-2.fw, and give the
+range of the panel, whose x is mirrored.
+
+The firmware comes from the laptop's Windows driver and the range from the
+9-point calibration in the repository below. The entry matches the DMI strings
+read on the machine; its board name is only the vendor's again.
+
+Source: https://github.com/andymenard/gwtc116-linux
+
+---
+diff --git a/drivers/platform/x86/touchscreen_dmi.c b/drivers/platform/x86/touchscreen_dmi.c
+--- a/drivers/platform/x86/touchscreen_dmi.c
++++ b/drivers/platform/x86/touchscreen_dmi.c
+@@ -394,6 +394,20 @@ static const struct ts_dmi_data estar_beauty_hd_data = {
+ };
+ 
+ /* Generic props + data for upside-down mounted GDIX1001 touchscreens */
++static const struct property_entry gateway_gwtc116_2_props[] = {
++	PROPERTY_ENTRY_U32("touchscreen-min-y", 11),
++	PROPERTY_ENTRY_U32("touchscreen-size-x", 2043),
++	PROPERTY_ENTRY_U32("touchscreen-size-y", 1265),
++	PROPERTY_ENTRY_BOOL("touchscreen-inverted-x"),
++	PROPERTY_ENTRY_STRING("firmware-name", "mssl1680-gateway-gwtc116-2.fw"),
++	{ }
++};
++
++static const struct ts_dmi_data gateway_gwtc116_2_data = {
++	.acpi_name	= "MSSL1680:00",
++	.properties	= gateway_gwtc116_2_props,
++};
++
+ static const struct property_entry gdix1001_upside_down_props[] = {
+ 	PROPERTY_ENTRY_BOOL("touchscreen-inverted-x"),
+ 	PROPERTY_ENTRY_BOOL("touchscreen-inverted-y"),
+@@ -1339,6 +1353,14 @@ const struct dmi_system_id touchscreen_dmi_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "eSTAR BEAUTY HD Intel Quad core"),
+ 		},
+ 	},
++	{
++		/* Gateway GWTC116-2 */
++		.driver_data = (void *)&gateway_gwtc116_2_data,
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "GPU Company"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "GWTC116-2"),
++		},
++	},
+ 	{
+ 		/* GP-electronic T701 */
+ 		.driver_data = (void *)&gp_electronic_t701_data,

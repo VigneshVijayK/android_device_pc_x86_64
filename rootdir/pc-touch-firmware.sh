@@ -1,20 +1,23 @@
 #!/system/bin/sh
-# Touchscreen firmware that is not ours to ship. The Mobile Demand Flex10A (Silead GSL3680, ACPI MSSL1680:00, #294) has
-# no firmware in linux-firmware, and the one that fits its panel is in the maker's Windows driver package, which the
-# reporter published. The PC downloads that package itself, as pc-bt-firmware.sh and the FaceTime HD camera do, takes
-# SileadTouch.fw out of it and converts it to the format silead_ts loads. The result stays in /metadata/pc-firmware/silead
-# (the install folder, kept by updates). The kernel only looks in /vendor/firmware, which is read-only, so the name has an
-# empty placeholder there (device.mk, PRODUCT_COPY_FILES) and the stored file is bound over it.
+# Touchscreen firmware that is not ours to ship, for the PCs of the table below.
+# The Mobile Demand Flex10A (Silead GSL3680, ACPI MSSL1680:00, #294) has no firmware in linux-firmware, and the one that
+# fits its panel is in the maker's Windows driver package, which the reporter published. The PC downloads that package
+# itself, as pc-bt-firmware.sh and the FaceTime HD camera do, takes SileadTouch.fw out of it and converts it to the
+# format silead_ts loads. The Gateway GWTC116-2 (ACPI MSSL1680:00) has none either: its file, cut out of the Windows
+# driver SileadTouch.sys, is already in that format in the repository of the owner who made it
+# (andymenard/gwtc116-linux), pinned to a commit. The result stays in /metadata/pc-firmware/silead (the install folder,
+# kept by updates). The kernel only looks in /vendor/firmware, which is read-only, so the name has an empty placeholder
+# there (device.mk, PRODUCT_COPY_FILES) and the stored file is bound over it.
 #
 # Runs at post-fs (init.pc.rc: binds a file already stored, nothing else) and with "download" once the system is up
-# (service pc-touch-firmware, boot_completed). Does nothing on any PC but the Flex10A (DMI MobileDemand / Flex10A).
+# (service pc-touch-firmware, boot_completed). Does nothing on a PC that is not in the table (DMI vendor / product).
 # The download waits for an unmetered network, retries with a growing delay (30 s up to 10 min) and gives up until the
 # next boot. persist.vendor.pc.touchfw.download=0 turns it off. The zip, the file inside it and the converted file are
 # checked against pinned SHA-256 sums. Every step goes to logcat (logcat -s pc-touch-firmware).
 # After the file is bound, silead_ts is bound to its device again, once per boot (marker in /dev, a tmpfs).
 #
-# The conversion (what onitake/gsl-firmware tools/unscramble does): every byte of SileadTouch.fw XOR 0x88 is C source,
-# and the {address,value} pairs of GSL_TS_CFG in it are written as packed little-endian 32-bit pairs, the format of
+# The Flex10A's conversion (what onitake/gsl-firmware tools/unscramble does): every byte of SileadTouch.fw XOR 0x88 is
+# C source, and the {address,value} pairs of GSL_TS_CFG in it are written as packed little-endian 32-bit pairs, the format of
 # mainline silead.c (5280 pairs, 42240 bytes). Done with od, awk and xxd, which the image has.
 CACERTS=/system/etc/security/cacerts
 store=/metadata/pc-firmware/silead
@@ -22,23 +25,34 @@ target=/vendor/firmware/silead
 TAG=pc-touch-firmware
 mode=${1:-apply}
 
-NAME=gsl3680-mobiledemand-flex10a.fw
-# The reporter's package on issue #294 and the sums of the file inside it and of the converted file.
-URL=https://github.com/user-attachments/files/36326510/Silead_touchpad.drivers.zip
-ZIP_SHA=8db5939f663a16d1b7734f82f2ef7c298faed88b86b2ebcf43bfaead9ea8fc9f
-RAW_SHA=cb0512080633805056f0aeef398935f2ba8b5ada5f28eb499ff9d8865d1adef3
-FW_SHA=61562824a9533343000d7ff5b389bec9494bc64db3328e04382888267b9419af
+# NAME: the firmware-name of touchscreen_dmi (kernel/patches), FW_SHA: the sum of the file silead_ts loads, fetch: how
+# to get it.
+case "$(cat /sys/class/dmi/id/sys_vendor 2> /dev/null)/$(cat /sys/class/dmi/id/product_name 2> /dev/null)" in
+    MobileDemand/Flex10A)
+        # The reporter's package on issue #294 and the sums of the file inside it and of the converted file.
+        NAME=gsl3680-mobiledemand-flex10a.fw
+        URL=https://github.com/user-attachments/files/36326510/Silead_touchpad.drivers.zip
+        ZIP_SHA=8db5939f663a16d1b7734f82f2ef7c298faed88b86b2ebcf43bfaead9ea8fc9f
+        RAW_SHA=cb0512080633805056f0aeef398935f2ba8b5ada5f28eb499ff9d8865d1adef3
+        FW_SHA=61562824a9533343000d7ff5b389bec9494bc64db3328e04382888267b9419af
+        fetch=fetch_package
+        TOOLS="unzip od awk xxd"
+        ;;
+    "GPU Company/GWTC116-2")
+        NAME=mssl1680-gateway-gwtc116-2.fw
+        URL=https://raw.githubusercontent.com/andymenard/gwtc116-linux/093df591c179baef4976307837d12b2a966ca5e9/firmware/silead/mssl1680.fw
+        FW_SHA=fb36a08e3c52db26eb7fa952bf52400dacb599973e7394f3ac8baaffac40213e
+        fetch=fetch_file
+        TOOLS=
+        ;;
+    *) exit 0 ;;
+esac
 # unzip takes a glob, which also covers the Chinese folder name of the package.
 RAW_GLOB='*/SileadTouch.fw'
 DEVICE=i2c-MSSL1680:00
 DRIVER=/sys/bus/i2c/drivers/silead_ts
 
 note() { log -t "$TAG" "$*" 2> /dev/null; echo "$TAG: $*" > /dev/kmsg 2> /dev/null; }
-
-is_flex10a() {
-    [ "$(cat /sys/class/dmi/id/sys_vendor 2> /dev/null)" = MobileDemand ] &&
-        [ "$(cat /sys/class/dmi/id/product_name 2> /dev/null)" = Flex10A ]
-}
 
 is_valid() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]; }
 is_bound() { grep -qF " $target/$NAME " /proc/mounts; }
@@ -69,13 +83,28 @@ pairs_from_raw() {
     } }'
 }
 
-# One try. 0 when the converted file is stored.
-fetch() {
-    zip=$(mktemp "$store/zip.XXXXXX") || { note "cannot write $store"; return 1; }
-    curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 120 -f -o "$zip" "$URL" 2> "$zip.err"
+# Downloads URL to the file $1.
+get_url() {
+    curl -sSL --capath "$CACERTS" --connect-timeout 20 --max-time 120 -f -o "$1" "$URL" 2> "$1.err"
     code=$?
-    [ "$code" -eq 0 ] || { note "curl exit $code: $(cat "$zip.err") (date: $(date))"; rm -f "$zip" "$zip.err"; return 1; }
-    rm -f "$zip.err"
+    [ "$code" -eq 0 ] || { note "curl exit $code: $(cat "$1.err") (date: $(date))"; rm -f "$1" "$1.err"; return 1; }
+    rm -f "$1.err"
+}
+
+# One try each. 0 when the firmware is stored.
+# URL is the firmware itself.
+fetch_file() {
+    file=$(mktemp "$store/fw.XXXXXX") || { note "cannot write $store"; return 1; }
+    get_url "$file" || return 1
+    is_valid "$file" "$FW_SHA" || { note "the firmware's checksum does not match, not used"; rm -f "$file"; return 1; }
+    chmod 0644 "$file" && mv "$file" "$store/$NAME" || { note "cannot store it"; rm -f "$file"; return 1; }
+    note "$NAME: downloaded and checked"
+}
+
+# URL is a zip with the maker's SileadTouch.fw in it.
+fetch_package() {
+    zip=$(mktemp "$store/zip.XXXXXX") || { note "cannot write $store"; return 1; }
+    get_url "$zip" || return 1
     is_valid "$zip" "$ZIP_SHA" || { note "the package's checksum does not match, not used"; rm -f "$zip"; return 1; }
     raw=$zip.raw
     unzip -p "$zip" "$RAW_GLOB" > "$raw" 2> /dev/null
@@ -88,13 +117,13 @@ fetch() {
     note "$NAME: downloaded, converted and checked"
 }
 
-# Waits for the network and fetches the package. 0 when the file is stored.
+# Waits for the network and fetches the firmware. 0 when the file is stored.
 download() {
     [ "$(getprop persist.vendor.pc.touchfw.download 1)" = 0 ] && { note "download turned off"; return 1; }
     mkdir -p "$store" || { note "cannot make $store"; return 1; }
     delay=30
     for attempt in 1 2 3 4 5 6 7; do
-        is_unmetered && fetch && return 0
+        is_unmetered && $fetch && return 0
         note "try $attempt of 7 failed or no unmetered network, again in $delay s"
         sleep "$delay"
         delay=$((delay * 2 > 600 ? 600 : delay * 2))
@@ -115,11 +144,10 @@ install() {
     echo "$DEVICE" > "$DRIVER/bind" || note "cannot bind silead_ts (is the module loaded?)"
 }
 
-is_flex10a || exit 0
 is_valid "$store/$NAME" "$FW_SHA" || rm -f "$store/$NAME"
 if [ ! -f "$store/$NAME" ]; then
     [ "$mode" = download ] || exit 0
-    for tool in curl sha256sum mktemp cut unzip od awk xxd; do
+    for tool in curl sha256sum mktemp cut $TOOLS; do
         command -v "$tool" > /dev/null 2>&1 || { note "$tool is missing from this system"; exit 1; }
     done
     download || exit 1

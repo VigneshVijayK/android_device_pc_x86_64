@@ -171,7 +171,7 @@ struct BoardMount {
 };
 
 // From systemd's hwdb.d/60-sensor.hwdb, which Linux desktops follow, written the same way.
-constexpr std::array<BoardMount, 3> kBoardMounts = {{
+constexpr std::array<BoardMount, 4> kBoardMounts = {{
         // Lenovo Legion Go (83E1): a portrait panel shown landscape. amd_sfh gives no mount matrix;
         // two poses of #477 (landscape, and standing on its left side) agree with the hwdb's.
         {"LENOVO", "83E1", {0, 1, 0, -1, 0, 0, 0, 0, 1}},
@@ -180,6 +180,9 @@ constexpr std::array<BoardMount, 3> kBoardMounts = {{
         // every pose came out right.
         {"LENOVO", "80U1", {0, -1, 0, -1, 0, 0, 0, 0, 1}},
         {"LENOVO", "80XE", {0, -1, 0, -1, 0, 0, 0, 0, 1}},
+        // Gateway GWTC116-2: the display's KXCJ91008 (KIOX010A) reports x mirrored and ACPI gives no
+        // mount matrix, so the screen turned left for right.
+        {"GPU Company", "GWTC116-2", {-1, 0, 0, 0, 1, 0, 0, 0, 1}},
 }};
 
 std::optional<Matrix> readBoardMountMatrix(const std::string& dir) {

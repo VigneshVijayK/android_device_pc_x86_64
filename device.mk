@@ -192,11 +192,12 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM43142A0-0a5c-216d.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM43142A0-0a5c-216d.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2.hcd
 
-# The Mobile Demand Flex10A's touchscreen firmware (#294) is made from the maker's own driver package, so it is not shipped:
-# pc-touch-firmware.sh downloads and converts it on that PC and binds it over this empty placeholder.
+# The touchscreen firmware of the Mobile Demand Flex10A (#294) and of the Gateway GWTC116-2 comes from the makers' own
+# drivers, so it is not shipped: pc-touch-firmware.sh downloads it on that PC and binds it over its empty placeholder here.
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-touch-firmware.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-touch-firmware.sh \
-    device/pc/pc_x86_64/touch/firmware/placeholder/gsl3680-mobiledemand-flex10a.fw:$(TARGET_COPY_OUT_VENDOR)/firmware/silead/gsl3680-mobiledemand-flex10a.fw
+    device/pc/pc_x86_64/touch/firmware/placeholder/gsl3680-mobiledemand-flex10a.fw:$(TARGET_COPY_OUT_VENDOR)/firmware/silead/gsl3680-mobiledemand-flex10a.fw \
+    device/pc/pc_x86_64/touch/firmware/placeholder/mssl1680-gateway-gwtc116-2.fw:$(TARGET_COPY_OUT_VENDOR)/firmware/silead/mssl1680-gateway-gwtc116-2.fw
 
 # The firmware of a ChromeOS laptop's Integrated Sensor Hub (#448) comes with ChromeOS: pc-ish-firmware.sh downloads the file
 # the ISH asks for (intel/<board>_ish.bin) and binds it over an empty placeholder here, one per line of the script's table.
