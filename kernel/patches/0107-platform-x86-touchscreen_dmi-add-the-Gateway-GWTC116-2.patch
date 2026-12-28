@@ -20,7 +20,6 @@ diff --git a/drivers/platform/x86/touchscreen_dmi.c b/drivers/platform/x86/touch
 @@ -394,6 +394,20 @@ static const struct ts_dmi_data estar_beauty_hd_data = {
  };
  
- /* Generic props + data for upside-down mounted GDIX1001 touchscreens */
 +static const struct property_entry gateway_gwtc116_2_props[] = {
 +	PROPERTY_ENTRY_U32("touchscreen-min-y", 11),
 +	PROPERTY_ENTRY_U32("touchscreen-size-x", 2043),
@@ -35,6 +34,7 @@ diff --git a/drivers/platform/x86/touchscreen_dmi.c b/drivers/platform/x86/touch
 +	.properties	= gateway_gwtc116_2_props,
 +};
 +
+ /* Generic props + data for upside-down mounted GDIX1001 touchscreens */
  static const struct property_entry gdix1001_upside_down_props[] = {
  	PROPERTY_ENTRY_BOOL("touchscreen-inverted-x"),
  	PROPERTY_ENTRY_BOOL("touchscreen-inverted-y"),

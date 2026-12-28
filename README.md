@@ -1817,7 +1817,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `persist.vendor.pc.touchfw.download=0` turns the download off; log: `logcat -s pc-touch-firmware`.
 
   **Touchscreen firmware of the Gateway GWTC116-2.** Same script, same folder: its Silead chip (ACPI `MSSL1680:00`) asks
-  for `silead/mssl1680-gateway-gwtc116-2.fw`, the name kernel patch `0106` gives it with the panel's range and the
+  for `silead/mssl1680-gateway-gwtc116-2.fw`, the name kernel patch `0107` gives it with the panel's range and the
   mirrored x (DMI `GPU Company` / `GWTC116-2`). The file was cut out of the laptop's Windows driver `SileadTouch.sys` and
   is in [andymenard/gwtc116-linux](https://github.com/andymenard/gwtc116-linux) in the format `silead_ts` loads (38280
   bytes, sha256 `fb36a08e3c52db26eb7fa952bf52400dacb599973e7394f3ac8baaffac40213e`); the script downloads it from a fixed
@@ -2582,7 +2582,7 @@ Notes:
 - **Chuwi MiniBook X**: the touchpad (a firmware key turns it off and on), the volume and brightness keys, the camera
   rotation and the arrow keys work. Folding it switches to tablet mode ([#142](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/142), [#150](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/150)).
 - **Gateway GWTC116-2** (11.6" 2-in-1): the touch screen works once its firmware is downloaded (the first start with an
-  unmetered network), and the screen turns the right way. Its firmware has no tablet mode switch: kernel patch `0107`
+  unmetered network), and the screen turns the right way. Its firmware has no tablet mode switch: kernel patch `0108`
   makes one from the accelerometers in the lid and the base, for **Tablet mode on fold**.
 - **Chuwi Hi12**: VP9 played in software. Hardware video through i965 is in since 20261224-0800, not confirmed.
   Auto-rotate works only after setting the accelerometer mount matrix by hand ([#614](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/614)).
