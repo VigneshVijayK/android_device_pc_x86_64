@@ -94,9 +94,10 @@ wait_for_cards() {
 # never right under the controller, and ls fails when any of its paths is missing: asked for both at once, it
 # failed with the card there, and every SOF PC waited the whole 40 s, with a GPU's HDMI audio holding card 0
 # meanwhile (#552: no sound for the first 45 s on an ASUS Vivobook with an NVIDIA GPU). A path that ls prints
-# is a card.
+# is a card. A Bay Trail or Cherry Trail SST DSP (ACPI 808622A8/80860F28) puts its card under the machine driver's
+# device too, and a Xiaomi Mi Pad 2's (#579) comes once its two speaker amplifiers are bound.
 has_dsp_without_card() {
-    for device in /sys/bus/pci/drivers/sof-audio-pci-*/0000:*; do
+    for device in /sys/bus/pci/drivers/sof-audio-pci-*/0000:* /sys/bus/platform/drivers/intel_sst_acpi/*:[0-9]*; do
         [ -e "$device" ] || continue
         ls -d "$device"/sound/card* "$device"/*/sound/card* 2>/dev/null | grep -q . || return 0
     done

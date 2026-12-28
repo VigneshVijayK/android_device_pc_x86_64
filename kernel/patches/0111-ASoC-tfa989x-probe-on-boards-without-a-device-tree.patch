@@ -1,0 +1,68 @@
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Mon, 28 Dec 2026 10:58:16 -0400
+Subject: [PATCH] ASoC: tfa989x: probe on boards without a device tree
+
+The driver only matched a device tree node, and its probe took the chip
+revision from the match data. An x86 tablet has no device tree: the
+Xiaomi Mi Pad 2 has two TFA9890 speaker amplifiers that its ACPI tables
+describe either as NXP9890 nodes or as extra I2C resources of the codec's
+node, which the board's machine driver turns into clients named
+"tfa9890". Neither got the driver.
+
+Match the NXP9890 ACPI ID and the I2C device names too, and read the
+revision with i2c_get_match_data(), which falls back to the I2C ID's
+driver data.
+
+The xiaomi-latte-dev Linux port for the Mi Pad 2 (Qs315490,
+https://github.com/xiaomi-latte-dev/linux_latte) added the same tables;
+this is a smaller version of that change.
+---
+ sound/soc/codecs/tfa989x.c | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/sound/soc/codecs/tfa989x.c b/sound/soc/codecs/tfa989x.c
+index 7204be1..2ec675f 100644
+--- a/sound/soc/codecs/tfa989x.c
++++ b/sound/soc/codecs/tfa989x.c
+@@ -323,7 +323,7 @@ static int tfa989x_i2c_probe(struct i2c_client *i2c)
+ 	unsigned int val;
+ 	int ret;
+ 
+-	rev = device_get_match_data(dev);
++	rev = i2c_get_match_data(i2c);
+ 	if (!rev) {
+ 		dev_err(dev, "unknown device revision\n");
+ 		return -ENODEV;
+@@ -411,12 +411,32 @@ static const struct of_device_id tfa989x_of_match[] = {
+ };
+ MODULE_DEVICE_TABLE(of, tfa989x_of_match);
+ 
++/*
++ * Boards without a device tree: an x86 tablet's ACPI node for an amplifier
++ * (NXP9890) or a client a board driver creates by name.
++ */
++static const struct acpi_device_id tfa989x_acpi_match[] = {
++	{ "NXP9890", (kernel_ulong_t)&tfa9890_rev },
++	{ }
++};
++MODULE_DEVICE_TABLE(acpi, tfa989x_acpi_match);
++
++static const struct i2c_device_id tfa989x_i2c_id[] = {
++	{ "tfa9890", (kernel_ulong_t)&tfa9890_rev },
++	{ "tfa9895", (kernel_ulong_t)&tfa9895_rev },
++	{ "tfa9897", (kernel_ulong_t)&tfa9897_rev },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, tfa989x_i2c_id);
++
+ static struct i2c_driver tfa989x_i2c_driver = {
+ 	.driver = {
+ 		.name = "tfa989x",
+ 		.of_match_table = tfa989x_of_match,
++		.acpi_match_table = tfa989x_acpi_match,
+ 	},
+ 	.probe = tfa989x_i2c_probe,
++	.id_table = tfa989x_i2c_id,
+ };
+ module_i2c_driver(tfa989x_i2c_driver);
+ 

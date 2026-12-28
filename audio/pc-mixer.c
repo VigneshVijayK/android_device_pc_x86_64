@@ -27,11 +27,13 @@
  * converter whose digital output stays disabled until the PCM's "IEC958 Playback Switch" is on: the HAL
  * opens the PCM and the frames advance, but the converter sends no audio to the display (on Linux alsactl
  * or the sound server turns the switch on). There is one switch for each display PCM, and every one goes on.
- * A Bay Trail or Cherry Trail SST card (#328) also gets the DSP's route switches and the levels of its ES8316, NAU88L24, RT5640, RT5645 or RT5650.
+ * A Bay Trail or Cherry Trail SST card (#328) also gets the DSP's route switches and the levels of its ES8316, NAU88L24, RT5640, RT5645 or RT5650,
+ * or the paths of a Xiaomi Mi Pad 2's RT5659 and its two TFA9890 speaker amplifiers (#579).
  * "pc-mixer CARD digital" sets only those switches, for the cards that have no analog output.
  * "pc-mixer CARD jacks" follows the microphone jacks of a codec whose capture has one source at a time (#342, #387),
  * the headphone jack of an RT5645 or RT5650, whose speaker goes off while headphones are in (#431), and the headset
- * jack of a Steam Deck or of an RT5645 or RT5650, whose internal microphone goes off while a headset is in (#548).
+ * jack of a Steam Deck, of an RT5645 or RT5650 or of a Mi Pad 2's RT5659, whose internal microphone goes off while a
+ * headset is in (#548, #579).
  * An HD Audio card whose internal microphone is a DMIC records at +12 dB instead of the top level (#517), and so does
  * the DMIC of a Chromebook's SOF card recorded through pipeline 4 (#514).
  * A Chromebook's DA7219 headset codec gets the paths of its UCM profile, which its reset leaves muted (#555), and a
@@ -613,6 +615,42 @@ static const struct { const char *name; int value; } RT5645_LEVELS[] = {
 	{ "Sto1 ADC MIXL ADC2 Switch", 1 }, { "Sto1 ADC MIXR ADC2 Switch", 1 },
 };
 
+/*
+ * The RT5659 of a Xiaomi Mi Pad 2 (cht-bsw-rt5659, #579) plays its speakers through two TFA9890 amplifiers on the codec's
+ * AIF2: the codec sends its DAC's mix out of AIF2 ("IF2 ADC Mux" = DAC_REF) and each amplifier takes one channel ("Left
+ * Amp Input" and "Right Amp Input", the machine driver's prefixes). The codec starts with its headphone outputs muted
+ * (HP_VOL's mute bits), and its record path off. The rest is the board's UCM profile (xiaomi-latte-dev/docs,
+ * fix_file/audio/codecs/rt5659 EnableSeq and IntMic): the internal microphones on IN3 and IN4 through BST3 and BST4 to
+ * ADC1, and the DSP's codec_out0 at -14.4 dB (72 % in the profile), since the amplifiers run with their DSP bypassed. The
+ * headset microphone follows its jack (RT5659_MIC_JACK); the speakers go off with headphones in by the machine driver.
+ */
+static const struct ctl_setting RT5659_SEQUENCE[] = {
+	{ "codec_out0 Gain 0 Volume", -144, NULL },
+	{ "IF2 ADC Mux", 0, "DAC_REF" }, { "IF3 ADC Mux", 0, "IF_ADC1" },
+	{ "DAC1 Playback Switch", 1, NULL },
+	{ "Left Amp Input", 0, "Left" }, { "Right Amp Input", 0, "Right" },
+	{ "HPO L Playback Switch", 1, NULL }, { "HPO R Playback Switch", 1, NULL },
+	{ "STO1 ADC Capture Switch", 1, NULL },
+	{ "IN3 Boost Volume", 45, NULL }, { "IN4 Boost Volume", 45, NULL }, { "IN1 Boost Volume", 64, NULL },
+	{ "Stereo1 ADC Source", 0, "ADC1" }, { "Stereo1 ADC1 Source", 0, "ADC" },
+	{ "Stereo1 ADC MIXL ADC1 Switch", 1, NULL }, { "Stereo1 ADC MIXR ADC1 Switch", 1, NULL },
+	{ "DAC1 MIXL Stereo ADC Switch", 0, NULL }, { "DAC1 MIXR Stereo ADC Switch", 0, NULL },
+	{ "IN Capture Volume", 23, NULL }, { "STO1 ADC Capture Volume", 70, NULL },
+};
+
+/*
+ * The internal microphones and the headset's record one at a time, as the profile's IntMic and HeadsetMic devices do
+ * (ConflictingDevice, JackControl "Headset Mic Jack"): the headset microphone is IN1 through BST1.
+ */
+static const struct jack_output RT5659_MIC_OUTPUTS[] = {
+	{ "Int Mic Switch", 0 }, { "RECMIX1L BST3 Switch", 0 }, { "RECMIX1R BST4 Switch", 0 },
+	{ "Headset Mic Switch", 1 }, { "RECMIX1L BST1 Switch", 1 }, { "RECMIX1R BST1 Switch", 1 },
+};
+
+static const struct jack_outputs RT5659_MIC_JACK = {
+	"Headset Mic Jack", RT5659_MIC_OUTPUTS, sizeof RT5659_MIC_OUTPUTS / sizeof *RT5659_MIC_OUTPUTS,
+};
+
 static int has_sst(struct mixer *mixer)
 {
 	for (unsigned i = 0; i < mixer_get_num_ctls(mixer); i++) {
@@ -658,9 +696,14 @@ static const struct jack_outputs RT5645_MIC_JACK = {
 	"Headset Mic Jack", RT5645_MIC_OUTPUTS, sizeof RT5645_MIC_OUTPUTS / sizeof *RT5645_MIC_OUTPUTS,
 };
 
+static int is_rt5659(struct mixer *mixer)
+{
+	return has_sst(mixer) && is_card(mixer, "cht-bsw-rt5659");
+}
+
 static int is_rt5645(struct mixer *mixer)
 {
-	return has_sst(mixer) && has_ctl(mixer, "DAC1 MIXL DAC1 Switch");
+	return has_sst(mixer) && has_ctl(mixer, "DAC1 MIXL DAC1 Switch") && !is_rt5659(mixer);
 }
 
 /*
@@ -796,6 +839,7 @@ static void set_sst(struct mixer *mixer)
 	if (!has_sst(mixer))
 		return;
 	int rt5645 = is_rt5645(mixer);
+	int rt5659 = is_rt5659(mixer);
 	for (unsigned i = 0; i < mixer_get_num_ctls(mixer); i++) {
 		struct mixer_ctl *ctl = mixer_get_ctl(mixer, i);
 		const char *name = mixer_ctl_get_name(ctl);
@@ -807,7 +851,7 @@ static void set_sst(struct mixer *mixer)
 		for (size_t j = 0; j < sizeof NAU8824_LEVELS / sizeof *NAU8824_LEVELS; j++)
 			if (!strcmp(name, NAU8824_LEVELS[j].name))
 				set_value(ctl, name, NAU8824_LEVELS[j].value);
-		for (size_t j = 0; !rt5645 && j < sizeof RT5640_LEVELS / sizeof *RT5640_LEVELS; j++)
+		for (size_t j = 0; !rt5645 && !rt5659 && j < sizeof RT5640_LEVELS / sizeof *RT5640_LEVELS; j++)
 			if (!strcmp(name, RT5640_LEVELS[j].name))
 				set_value(ctl, name, RT5640_LEVELS[j].value);
 		for (size_t j = 0; rt5645 && j < sizeof RT5645_LEVELS / sizeof *RT5645_LEVELS; j++)
@@ -819,6 +863,11 @@ static void set_sst(struct mixer *mixer)
 	if (rt5645) {
 		set_jack_outputs(mixer, &RT5645_JACK);
 		set_jack_outputs(mixer, &RT5645_MIC_JACK);
+	}
+	if (rt5659) {
+		for (size_t i = 0; i < sizeof RT5659_SEQUENCE / sizeof *RT5659_SEQUENCE; i++)
+			set_setting(mixer, &RT5659_SEQUENCE[i]);
+		set_jack_outputs(mixer, &RT5659_MIC_JACK);
 	}
 }
 
@@ -1109,11 +1158,14 @@ struct output_jacks {
 
 static const struct jack_outputs *const RT5645_JACKS[] = { &RT5645_JACK, &RT5645_MIC_JACK, NULL };
 static const struct jack_outputs *const ACP5X_JACKS[] = { &ACP5X_JACK, NULL };
+static const struct jack_outputs *const RT5659_JACKS[] = { &RT5659_MIC_JACK, NULL };
 
 static const struct jack_outputs *const *jack_outputs_of(struct mixer *mixer)
 {
 	if (is_rt5645(mixer))
 		return RT5645_JACKS;
+	if (is_rt5659(mixer))
+		return RT5659_JACKS;
 	return is_card(mixer, "acp5x") ? ACP5X_JACKS : NULL;
 }
 

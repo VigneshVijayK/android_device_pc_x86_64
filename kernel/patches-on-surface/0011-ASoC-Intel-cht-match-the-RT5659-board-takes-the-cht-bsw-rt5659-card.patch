@@ -1,0 +1,34 @@
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Mon, 28 Dec 2026 11:03:17 -0400
+Subject: [PATCH] ASoC: Intel: cht-match: the RT5659 board takes the
+ cht-bsw-rt5659 card
+
+The Xiaomi Mi Pad 2's ACPI tables present its RT5659 codec (10EC5659),
+and no machine entry matched it: the SST DSP fell back to the nocodec
+card. Match it to the cht-bsw-rt5659 machine driver (kernel/patches 0113),
+ahead of the nocodec fallback.
+
+This goes on after linux-surface's surface3 set, which changes the same
+file.
+---
+ sound/soc/intel/common/soc-acpi-intel-cht-match.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/sound/soc/intel/common/soc-acpi-intel-cht-match.c b/sound/soc/intel/common/soc-acpi-intel-cht-match.c
+index 0b930c9..db03bd6 100644
+--- a/sound/soc/intel/common/soc-acpi-intel-cht-match.c
++++ b/sound/soc/intel/common/soc-acpi-intel-cht-match.c
+@@ -166,6 +166,13 @@ struct snd_soc_acpi_mach  snd_soc_acpi_intel_cherrytrail_machines[] = {
+ 		.board = "cht-bsw",
+ 		.sof_tplg_filename = "sof-cht-nau8824.tplg",
+ 	},
++	/* Xiaomi Mi Pad 2: RT5659 codec, two TFA9890 speaker amplifiers */
++	{
++		.id = "10EC5659",
++		.drv_name = "cht-bsw-rt5659",
++		.fw_filename = "intel/fw_sst_22a8.bin",
++		.board = "cht-bsw",
++	},
+ 	{
+ 		.comp_ids = &da7213_comp_ids,
+ 		.drv_name = "bytcht_da7213",

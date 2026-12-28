@@ -1066,6 +1066,22 @@ now turns on the DSP's media, `pcm0` and `codec_out0` routes and sets the levels
 an ASUS T100TA, #350: DAC, speaker and headphone mixers, IN1 microphone), as the bytcr, bytcht-es8316, chtnau8824 and rt5640 UCM
 profiles do. It runs only on a card that has the DSP's `media0_in Gain 0 Switch`.
 
+The Xiaomi Mi Pad 2 (Cherry Trail, #579) has a Realtek RT5659 codec and two NXP TFA9890 speaker amplifiers, and no
+machine driver for them existed: the DSP fell back to the nocodec card and nothing played. The codec did not even
+answer on I2C ("Device with ID register 0 is not rt5659"): an LDO behind a GPIO powers it, and the ACPI tables name
+neither that GPIO nor its reset line. `kernel/patches/0113` adds the `cht-bsw-rt5659` machine driver, from the board's
+xiaomi-latte-dev Linux port (Qs315490, GPL-2.0, itself from Intel's `cht_bsw_rt5672.c`): SSP2 to the codec's AIF1, the
+codec's AIF2 to the two amplifiers (Left and Right), the headset jack on JD3, the internal microphones on IN3 and IN4.
+Before the card binds it maps the codec's `ldo1-en` and `reset` GPIOs (on DMI match), gives it its jack detection
+source, probes it again, and creates the amplifiers' I2C clients from the codec's ACPI node (or their own NXP9890 nodes
+in the firmware's Android mode). `patches-on-surface/0011` matches the codec to that card ahead of nocodec, `0111`
+lets `tfa989x` bind on a board without a device tree (it runs the amplifiers with their DSP bypassed, so no firmware is
+needed), and `0112` keeps the RT5659 from queuing its jack work when it has no jack detection source. `pc-mixer` sets
+the board's UCM profile: the codec's DAC mix out of AIF2 to the amplifiers, one channel each, the headphone outputs
+unmuted, the DSP's `codec_out0` at -14.4 dB, the internal microphones to ADC1, and the headset microphone while the
+headset jack is in. The speakers go off while headphones are in (the machine driver). `pc-audio.sh` also waits for the
+card of an SST DSP that has none yet, as for SOF.
+
 The Lenovo Chromebook 500e Gen 3 (Google Boten, Jasper Lake, SOF with RT5682 and RT1015, #197) has no NHLT table either,
 and its capture PCMs are `DMIC (*)` (device 5, 48 kHz) and `DMIC16kHz (*)` (device 6, 16 kHz only). With
 `vendor.audio.mic.alsa` set by hand the HAL still failed with `cannot set hw params: Invalid argument`: the topology's
@@ -2562,7 +2578,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Tecno MEGABOOK K16 (Ryzen 5 5625U, Realtek RTL8822CE) | ✅ | · | · | · | · | 🔧 | · | · | · | · | · | ❌ | · | · | [#585](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/585), [#603](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/603) |
 | Toshiba Portégé Z20t-C (detachable dock, two batteries) | ✅ | · | · | · | · | · | · | · | · | ✅ | · | · | 🔧 | · | [#557](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/557), [#581](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/581), [#582](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/582) |
 | Valve Steam Deck (Jupiter) | ✅ | ⚠️ | · | · | 🔧 | ✅ | ✅ | · | ✅ | · | 🔧 | · | · | · | [#283](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/283), [#300](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/300), [#434](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/434), [#580](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/580) |
-| Xiaomi Mi Pad 2 (Atom x5-Z8500, Broadcom BCM4356) | ✅ | ✅ | · | ✅ | 🔧 | ❌ | · | · | · | · | · | · | · | · | [#73](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/73), [#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579) |
+| Xiaomi Mi Pad 2 (Atom x5-Z8500, Broadcom BCM4356) | ✅ | ✅ | · | ✅ | 🔧 | 🔧 | · | · | · | · | · | · | · | · | [#73](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/73), [#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579) |
 | Desktop, i7-7700K + Radeon RX 5500 XT | ✅ | ✅ | · | · | · | · | · | · | n/a | · | n/a | · | n/a | · | [#11](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/11), [#282](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/282) |
 | Desktop, Gigabyte A520M K V2 (Ryzen 5 5600G, Radeon Vega, ALC897, RTL8111), two monitors | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ⚠️ | n/a | · | · |
 | Desktop, Gigabyte B550M AORUS ELITE (Ryzen 7 5800X, Radeon RX 7600, ALC897, RTL8111) | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ✅ | n/a | ✅ | · |
@@ -2863,7 +2879,8 @@ Notes:
   only safe graphics booted. i915 powered every PHY during init, and powering PHY0, which has no port on this board,
   hangs the P-Unit. On Cherry Trail and Braswell, `kernel/patches/0099` leaves out of the init a PHY that the
   firmware left off and that no port of the VBT uses. Fixed in 20261225-1604, confirmed. Wi-Fi works with a test
-  patch on 20261226-1213. The Bluetooth firmware download is not confirmed. There is no sound yet ([#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579)).
+  patch on 20261226-1213. The Bluetooth firmware download is not confirmed. Sound (speakers through the two TFA9890
+  amplifiers, headphones, microphones) comes with a machine driver in the next update, not confirmed ([#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579)).
 - **Desktop with the RX 5500 XT**: typing in windows left them blank until an update fixed it ([#282](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/282)).
 - **Desktop with the A520M K V2**: our own test PC. The picture lagged on the HDMI monitor with two monitors
   connected. It sleeps (deep) and wakes up again by itself. YouTube, Steam (Flatpak) and the remote desktop server
