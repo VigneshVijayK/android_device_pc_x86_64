@@ -3515,7 +3515,10 @@ choice until another one is picked).
 step adds 25% (200, 240, 280 and 320 dpi). Automatic takes the step closest to the monitor's physical dpi (a 14"
 1080p laptop gets 100%, a 14" 4K gets 200%). It sets the forced density of the internal display
 (`DisplayDensityConfiguration`, `Settings.Secure` `pc_display_scale` remembers Automatic); "Display size & text"
-still fine-tunes from there. Settings > Display > **Resolution** lists every resolution the monitor offers
+still fine-tunes from there. 80% (128 dpi) and 90% (144 dpi) make a compact screen; Automatic never picks them. A density
+that no choice gives (set with Display size or `wm density`) shows as a checked "Custom (N dpi)" row. Below 100%
+PcWayland keeps Linux apps at one logical unit per pixel (`ClientDensity`), so they stay sharp at their 100% size (#670).
+Settings > Display > **Resolution** lists every resolution the monitor offers
 (the modes `drm_hwcomposer` reads from the DRM connector, one per resolution, keeping the current refresh rate) and
 applies the pick with `DisplayManager.setUserPreferredDisplayMode`, kept across restarts. The row is hidden when the
 screen offers one resolution. Both act on the internal (default) display. Settings holds
