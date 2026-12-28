@@ -698,7 +698,7 @@ Styles & wallpapers lists an **Unsplash** category with 24 built-in wallpapers (
 Each one shows its title and "Photo by <name> on Unsplash", and the preview links to the photo's Unsplash page. The
 photographers are Luca Micheli, Martin Martz and Plufow Le Studio; the photos are free to use under the
 [Unsplash License](https://unsplash.com/license). Thanks to davewuk, who selected them in issue #264. The credits of
-every image are in `vendor/pc/ui/wallpapers/CREDITS`. The default wallpaper is unchanged.
+every image are in `vendor/pc/ui/wallpapers/CREDITS`. The default wallpaper is a capybara photo by haki ost from Unsplash (`vendor/pc/ui/default-wallpaper`, set through `ro.config.wallpaper`).
 
 ## Editing an app's icon and name
 
