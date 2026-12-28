@@ -3281,6 +3281,12 @@ window back. A window capturing the keyboard keeps F11. In full screen the mouse
 second reveals the bars and the window header (maximize button to leave, close), also with the Single bar, whose
 status bar is at the bottom. The layout menu no longer shows the row of windowing mode icons under Immersive,
 Maximize and Resize (`config_layoutMenuShowsWindowingPill`): they read as the icons of those options.
+With System > Window buttons in full screen (`Settings.Secure` `pc_immersive_corner_buttons`, 0 when unset,
+[#531](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/531)) the mouse pointer in the top right corner
+of the screen shows the header of the window in full screen, minimize, restore and close included, without leaving full
+screen; the header hides again when the pointer leaves it, and the bars stay hidden. Restore leaves full screen,
+minimize and close act as on any window (`ImmersiveCornerReveal`, a gesture monitor only while such a window is
+focused and hides the bars).
 **Always on top**, in the window menu (the app name on the header) or with Win+Shift+T (the Keyboard shortcuts page
 can move it, #376): the window stays above the other windows of its desk, still under the bars, the shade and popups, and
 keeps it when moved, resized, minimized and restored or sent to another desk; the menu item shows a check while it is
