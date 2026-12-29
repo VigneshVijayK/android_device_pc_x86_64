@@ -156,6 +156,7 @@ public:
             put("design_voltage", number(pack.designVoltage));
             put("power", number(pack.power));
             put("current", number(pack.current));
+            put("cycle_count", number(pack.cycleCount));
         }
 
         // Remove stale readings when a battery disappears.
@@ -167,7 +168,8 @@ public:
                     "name", "status", "capacity",
                     "energy_now", "energy_full", "energy_design",
                     "charge_now", "charge_full", "charge_design",
-                    "voltage", "design_voltage", "power", "current"}) {
+                    "voltage", "design_voltage", "power", "current",
+                    "cycle_count"}) {
                 if (!publish(base + field, "")) ok = false;
             }
         }

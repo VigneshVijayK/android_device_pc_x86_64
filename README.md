@@ -3210,6 +3210,21 @@ during sleep stays.
 A PC on the mains never shuts down for a low battery: a worn out battery that reads 0% and not charging
 only shows the level (BatteryService, #284). The HAL has its own sepolicy for `/sys/class/power_supply`.
 
+**Temperature, cycle count and state of health** (`health/battery_pack.cpp`), filled where AOSP's reader finds no file
+for them, so Settings, `dumpsys battery` and apps (`BatteryManager`) see them:
+
+- Temperature: ACPI batteries have no `temp` file. The HAL takes a sensor named for the battery: a thermal zone whose
+  `type` is `battery`, `battery_therm`, `bat`, `batt`, `BAT0`, `TBAT` or `bat_therm` (any case), else an hwmon input whose
+  `tempN_label` says so (ChromeOS EC). Only such names, and only readings from -20 to 80 degrees: Android shuts the PC
+  down when the battery reads 68 degrees (`config_shutdownBatteryTemperature`), so a CPU or skin sensor must never pass
+  for the battery. Without one the temperature stays 0, as before. Sepolicy: `sysfs_thermal` for the health HAL.
+- Cycle count: `cycle_count` of each pack, the highest one when the PC has two (AOSP reads only the first battery);
+  ACPI's `-1` (unknown) and `0` count as none.
+- State of health (`BatteryHealthData.batteryStateOfHealth`, `BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH`): what the
+  packs hold when full against their design, `energy_full` / `energy_full_design` (or the `charge_` pair), summed over the
+  packs and capped at 100%. `batteryHealth` itself is left as the firmware reports it.
+- `vendor.pc.battery.pack.N.cycle_count` joins the per pack readings for Settings.
+
 Battery usage counts CPU time per frequency step of every cpufreq policy. A PC whose firmware turns Intel
 Speed Shift (HWP) off runs on acpi-cpufreq, with one policy per CPU and 16 or more P-states each, so a 20
 thread Raptor Lake has more than 255 steps. AOSP stored those counts with a one byte length and system_server
@@ -3866,8 +3881,6 @@ the mode and kept hardware vsync on, so the vsync thread woke at every vblank. C
 
 Not started, in rough order:
 
-- **Battery temperature and cycle count** in the health HAL (`health/`), for batteries that report them in
-  other files.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Sound from Steam games** in PcWayland (see its README).
 - **More native proxies for arm64 apps** (#700): libm's math functions (the translator proxies only `expf` and
