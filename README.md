@@ -1882,7 +1882,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   Semi-MT touchpads (`INPUT_PROP_SEMI_MT`: ALPS V3 to V5, older Synaptics and Elantech) know one finger's position;
   the second contact is a corner of the box around the fingers, which stood still and then jumped 4 mm, so a two
   finger scroll became pointer motion, flings and taps (#703, Dell Inspiron N5110). `kernel/patches/0121` keeps
-  two fingers on an ALPS V3/V5 pad for up to two packets that come without the finger bitmap, instead of
+  two fingers on an ALPS V3/V5 pad for up to three packets that come without the finger bitmap, instead of
   ending the second contact, and our `frameworks/native` (`HardwareStateConverter`) moves every contact after the
   first with it, at the offset it had when it landed, as libinput does. `ALPS_semi_MT.idc` turns pinch off, which
   such a pad cannot do. Touchpads without `INPUT_PROP_SEMI_MT` are not affected.
