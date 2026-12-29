@@ -75,11 +75,9 @@ per path and second in use. Apps may stat the volume root, `/storage/emulated` (
 its attributes came from a system process's first stat, and with one second an app's stat got `ENOENT`, which made
 ExternalStorageProvider hide every file of the internal storage, so its root showed nothing in every file picker
 and in the Linux apps' open and save dialogs (#486). Listing it stays refused.
-The file picker (`patches/packages/apps/DocumentsUI`) opens as a window of its own when the app that asks for a file
-is in a desktop window, instead of filling that app's window (#546). An activity started for a result has to stay in
-the caller's task, so an invisible proxy stays there: it starts the picker in a new task centered on the caller's
-window, hands the result back, brings the picker to the front when the caller's window gets the focus and closes it
-with the caller's window. Outside a desktop window the picker opens in the caller's task, as before.
+The file picker is a dialog inside the window of the app that asks for a file, as on the Googlebook: vendor/pc/ui turns
+on DocumentsUI's `desktop_ux_phase_2_ro` (the owner's choice on 2026-12-29). The picker as a window of its own
+(`patches/packages/apps/DocumentsUI/0001`, #546) is gone, as that flag removes the proxy activity it went through.
 Apps read and write `/sdcard` files straight on `/data/media` (FUSE passthrough, `persist.sys.fuse.passthrough.enable`
 in `device.mk`), not through the daemon one request at a time. MediaProvider speaks the upstream API (backing
 ids), but turns it on only where `/sys/fs/fuse/features/fuse_passthrough` reads `supported`, a mark of Android's
