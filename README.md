@@ -3796,7 +3796,7 @@ mode or turns the screen on or off (#661); before such a commit it goes off in a
 still lit (#486). amdgpu holds Panel Replay off while VRR is on, but in a commit that also turned the screen on or set a
 mode it lost that hold: the stream was just enabled and its Replay not set up yet. The panel then ran Panel Replay
 under VRR (`replay_state` 48 in `display.txt` with VRR on), stuttered at a few frames a second after a screen on, and
-turning VRR off froze it (ROG Flow Z13, #681). `kernel/patches/0118` sets the hold again once the stream's Replay is set
+turning VRR off froze it (ROG Flow Z13, #681). `kernel/patches/0119` sets the hold again once the stream's Replay is set
 up. With VRR on, `replay_state` and `replay_residency` stay 0. The bottom of the
 range needs nothing from Android: amdgpu caps the vertical blank at the slowest rate of the range and repeats frames below it.
 While VRR is on, `drm_hwcomposer` gives SurfaceFlinger vsync events at the mode's period in phase with the last one
