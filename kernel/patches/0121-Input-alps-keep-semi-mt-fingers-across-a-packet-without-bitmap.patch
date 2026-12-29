@@ -20,13 +20,13 @@ nine of them for one or two frames. The gesture library ends the scroll,
 moves the pointer with the finger that is left, flings, and takes the
 returning contact for a tap.
 
-Keep the last multi-finger state for up to two position packets without
+Keep the last multi-finger state for up to three position packets without
 a usable bitmap as long as the pad reports pressure: slot 0 follows the
 position packet, slot 1 stays on the last corner, the finger count is
 repeated and the chosen corner is kept. A real release (pressure 0) or a
 longer run of single position packets reports fewer fingers as before.
 The hold is kept short so that a finger really lifted is not reported
-for more than two packets.
+for more than three packets (about 20 ms each).
 Only the v3/v5 path is touched, so v4 and the true multitouch protocols
 (v7, SS4) are unchanged.
 
@@ -45,7 +45,7 @@ android_device_pc_x86_64 (getevent capture of the scroll attached there).
 + * the middle of a two or three finger touch before we believe that the
 + * extra fingers are really gone.
 + */
-+#define ALPS_SEMI_MT_HOLD_PACKETS	2
++#define ALPS_SEMI_MT_HOLD_PACKETS	3
 +
 +/*
 + * During a multi-finger touch v3 and v5 touchpads send position/bitmap
