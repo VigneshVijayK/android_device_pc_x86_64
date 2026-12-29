@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The system uid and persistent: it publishes whether the lock screen is showing (sys.pc.usb_lock.locked) for the
+     USB protection while locked (pc-usb-lock.rc). No activity: Settings > Security has the switch. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.lineageos.pcusblock"
+    android:sharedUserId="android.uid.system">
+
+    <!-- KeyguardManager.addKeyguardLockedStateListener (signature, granted to the system uid). -->
+    <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
+
+    <application
+        android:name=".UsbLockApp"
+        android:label="@string/app_name"
+        android:persistent="true"
+        android:directBootAware="true"
+        android:defaultToDeviceProtectedStorage="true" />
+</manifest>

@@ -658,6 +658,43 @@ or password, as on a phone. Settings > Security shows "Encrypted".
   done: it needs a TPM client in the Rust KeyMint TA and hardware to test on. MacBooks have no TPM (T2 Macs have a
   Secure Enclave Linux cannot use).
 
+## USB protection while locked
+
+Off by default. When it is on (Settings > Security, `persist.sys.pc.usb_lock.enabled`; until that switch ships,
+`setprop persist.sys.pc.usb_lock.enabled true` as root), USB devices plugged in while the screen is locked are seen
+by the kernel but get no driver until the screen is unlocked, as USBGuard does on Linux desktops. A USB stick, a
+network adapter or a "keyboard" that types commands by itself plugged into a locked PC does nothing until the person
+unlocks it. Devices that were there when the screen locked keep working; nothing is ever unplugged or turned off.
+
+What still works while locked, so the PC can always be unlocked:
+
+- USB keyboards and mice (interfaces of the HID boot class: 3/1/1 and 3/1/2), Bluetooth adapters (224/1/1, for a
+  Bluetooth keyboard) and hubs (a keyboard behind a new hub). A composite device with one of these interfaces is let
+  in whole.
+- Everything on the PC's internal ports, the ones ACPI marks as hard wired (the built-in camera, fingerprint reader,
+  Bluetooth): a built-in device that comes back on a new address after sleep keeps working.
+
+How (`usblock/`):
+
+- `PcUsbLock`, a persistent system app (system uid), publishes the lock screen's state in `sys.pc.usb_lock.locked`
+  from `KeyguardManager.addKeyguardLockedStateListener`. The keyguard state is the window manager's, so the system
+  user's process sees the person's lock screen (user 10). It only publishes; init decides.
+- `pc-usb-lock.rc` starts `pc-usb-lock.sh lock` when the screen locks with the protection on, and stops it and runs
+  `pc-usb-lock.sh unlock` when the screen unlocks or the protection is turned off.
+- `lock` sets each root hub's `authorized_default` to 2 (internal ports only), keeping the earlier value in
+  `/dev/pc-usb-lock`, and once a second looks at the devices with `authorized` 0: their configuration descriptors
+  are read by the kernel at enumeration even unauthorized, so the script reads the interface classes from
+  `descriptors` and authorizes the keyboards, mice, Bluetooth adapters and hubs. A controller that appears while
+  locked (a dock's) is guarded too. Each device it keeps off is logged in the kernel log (`pc-usb-lock: kept off
+  until unlock: 1-2 <vendor> <product>`).
+- `unlock` gives each root hub its earlier `authorized_default` and authorizes every device left at 0, which binds
+  their drivers: a stick plugged in while locked mounts right after the unlock.
+
+Limits: Thunderbolt and USB4 devices have their own authorization (security level of the Thunderbolt domain), which
+this does not change; a USB device behind a Thunderbolt dock is covered. A keyboard is let in while locked by design,
+so a device that claims to be one still gets in; its other interfaces (storage, network) do too. SELinux: the device
+is permissive; the script runs from init like the other vendor scripts and has no domain of its own yet.
+
 ## Linux terminal
 
 **Terminal** ([PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal)) runs Linux
@@ -4008,6 +4045,7 @@ Not started, in rough order:
 | `a11y/` | `fetch_a11y.sh`, `a11y.mk` and `pc-espeak-voices.sh`: BackTalk and eSpeak NG (see Screen reader and speech engine) |
 | `editions/` | the overlays, overlay configs, preferred apps and `PcPreferredApps` that differ between the microG and the Google apps edition |
 | `ndk-translation-fixes/` | the byte patches for libndk_translation (see ARM apps) |
+| `usblock/` | USB protection while locked: `PcUsbLock` (publishes the lock screen's state) and `pc-usb-lock.sh`/`pc-usb-lock.rc` (keep new USB devices off while locked) |
 | `usbmodeswitch/` | `pc-usb-modeswitch`, which takes USB Wi-Fi dongles out of their driver CD mode |
 | `waydroid_x86_64/` | the board files of the `lineage_waydroid_x86_64` target (see Waydroid images) |
 

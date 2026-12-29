@@ -73,3 +73,7 @@ persist.sys.pc.gpu.hasvk_gen7 u:object_r:pc_gpu_settings_prop:s0 exact bool
 # The arm64 translator's optimized inter-region ABI (#700, off unless set to true): init turns it into
 # ro.berberis.flags=opt-inter-region-abi at the next start (rootdir/pc-arm-cpuinfo.rc).
 persist.sys.pc.arm.inter_region_abi u:object_r:pc_arm_settings_prop:s0 exact bool
+# USB protection while locked (usblock/pc-usb-lock.rc): the switch in Settings > Security, and the lock screen's state
+# PcUsbLock publishes.
+persist.sys.pc.usb_lock.enabled u:object_r:pc_usb_lock_prop:s0 exact bool
+sys.pc.usb_lock.locked u:object_r:pc_usb_lock_prop:s0 exact enum 0 1
