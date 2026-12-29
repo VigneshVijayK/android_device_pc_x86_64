@@ -1919,9 +1919,24 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   the chip never sits in a mode that no longer exists. With the HAL, `android.hardware.wifi.passpoint` ships too
   (masked by `pc-wifi-features.sh` when no radio has the `frame` command): only a vendor HAL reports Passpoint to
   the framework. MAC randomization of the connection stays off (`config_wifi_connected_mac_randomization_supported`
-  is false in AOSP and not overlaid). Wi-Fi Aware needs the HAL plus the mainline supplicant of the Wi-Fi APEX
-  (`config_wifiMainlineSupplicantEnabled`, `config_supplicantAwareEnabled`, `wifi.aware.interface=aware0-wlan0`) and
-  a radio with NAN (in kernel 7.2 only Intel BE200/BE201 with NAN firmware): not done yet.
+  is false in AOSP and not overlaid).
+  **Wi-Fi Aware** (`PC_WIFI_AWARE=true` at build time, only with `PC_WIFI_HAL=true`, off by default) cannot work
+  without the vendor HAL: `WifiAwareNativeManager.tryToGetAware` always gets the Aware interface from
+  `HalDeviceManager.createNanIface`, and only then hands it to the mainline supplicant of the Wi-Fi APEX
+  (`/apex/com.android.wifi/bin/wpa_supplicant_mainline`, used for Aware on a PC). The HAL's desktop path names the
+  interface from `wifi.aware.interface=aware0-wlan0`; the mainline supplicant splits the name and creates `aware0` as an
+  nl80211 NAN interface from its own `wlan0`, so the station has to run on the same daemon: in Android 17
+  `SupplicantStaIfaceHal` and `SupplicantP2pIfaceHal` both pick the mainline supplicant whenever
+  `config_wifiMainlineSupplicantEnabled` is true (`wifi/PcWifiAwareOverlay`), with no split between station and Aware.
+  That is why it is a build switch of its own: every image without it keeps the vendor `wpa_supplicant`. Its config
+  comes from `/system_ext/etc/wifi/wpa_supplicant_mainline_overlay.conf` and `p2p_supplicant_mainline_overlay.conf`
+  (the same settings as the vendor overlays) on top of per-user files under
+  `/data/misc_de|misc_ce/<user>/apexdata/com.android.wifi/mainline_supplicant/wpa/`. `config_supplicantAwareEnabled`
+  is not overlayable and unused here, and `config_wifiAwareUseSupplicant` does not exist in this Wi-Fi module. On such
+  an image `pc-wifi-features.sh` keeps `android.hardware.wifi.aware` only when it is turned on (`/metadata/pc-wifi-aware`
+  or `pc.wifi=aware`, both opt-ins together as `pc.wifi=direct,aware`, then a restart) and some radio lists `NAN` among
+  its interface modes (in kernel 7.2 only Intel BE200/BE201/BE202 with NAN firmware); otherwise it lays
+  `wifi/pc-no-wifi-aware.xml` over the file. Every image records the result in `vendor.pc.wifi.nan`.
   `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hard block (Android does
   not follow rfkill) and restarts the supplicant. `rootdir/pc-drivers.sh` unblocks radios another system left
   blocked and loads the modules drivers ask for by name (`pc-modprobe.sh`).

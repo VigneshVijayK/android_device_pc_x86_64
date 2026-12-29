@@ -167,7 +167,7 @@ fi
 for radio in /sys/class/rfkill/rfkill*; do
     echo 0 > "$radio/soft"
 done
-# The Wi-Fi features this PC's adapter can do: Wi-Fi Direct (opt-in) and Passpoint (wifi/pc-wifi-features.sh).
+# The Wi-Fi features this PC's adapter can do: Wi-Fi Direct, Wi-Fi Aware, Passpoint (wifi/pc-wifi-features.sh).
 /system/bin/sh /vendor/bin/pc-wifi-features.sh
 # VMware's VMMouse (psmouse's VirtualPS/2 protocol) reports absolute positions without BTN_TOUCH,
 # which Android has no class for: the pointer did nothing. Switched back to plain ImPS/2 the VMMouse
