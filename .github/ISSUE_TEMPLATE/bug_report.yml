@@ -1,0 +1,87 @@
+name: Bug report
+description: Something doesn't work or works wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Logs from the current version let me fix it much faster.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings > About, or System updates. Please update to the latest version first.
+      placeholder: "20261228-1403"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - microG (no Google apps)
+        - Google apps add-on installed
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it runs
+      options:
+        - Installed on the disk
+        - Live USB
+        - Virtual machine
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Computer model
+      placeholder: "ASUS VivoBook 15 X515JA"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Boot or install
+        - Graphics or display
+        - Sound or microphone
+        - Wi-Fi, Bluetooth or network
+        - Touchpad, keyboard, touch screen or pen
+        - Camera
+        - Sleep, battery or power
+        - Apps or Play Store
+        - Linux apps (Terminal)
+        - Games or Key mapper
+        - Taskbar, windows or desktop
+        - Updates
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Right after the problem happens, open Diagnostics > Logs > Save logs and drag the zip here.
+        If the system doesn't start, boot the live USB again: it saves the logs in the lineage-pc-logs folder on the stick. Zip that folder and drag it here.
+        If you can't get logs, leave this empty and describe the problem as well as you can.
+      placeholder: Drag the zip here.
+    validations:
+      required: false
+  - type: checkboxes
+    id: latest
+    attributes:
+      label: Before sending
+      options:
+        - label: I'm on the latest version, or I can't update because of this problem.
+          required: true
