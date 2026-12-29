@@ -374,6 +374,12 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/audio/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/bluetooth_with_le_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_audio_policy_configuration_7_0.xml
 
+# USB HAL (usb/hal): the USB-C ports of /sys/class/typec with their roles and partners, so Settings > Connected
+# devices > USB shows a docked or plugged USB-C device, can change its role, and holds the PCI tunnels switch of
+# Thunderbolt and USB4 docks (vendor/pc/ui turns on the framework's USB4 flags; the authorization itself is AOSP's
+# Usb4Manager and libusb4_policies).
+PRODUCT_PACKAGES += android.hardware.usb-service.pc
+
 # Wi-Fi (nl80211, no vendor HAL) and Bluetooth (HCI user channel on any controller).
 PRODUCT_PACKAGES += \
     wpa_supplicant \

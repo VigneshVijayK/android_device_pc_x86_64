@@ -3472,6 +3472,38 @@ batch, so a monitor's HDMI sound does not take its place. Picking Bluetooth clea
 device is the default route again. No setting: it follows the picks. A device that comes up later than the HDMI
 one in a separate callback still takes the output when it is added.
 
+## USB-C ports, Thunderbolt and USB4
+
+**USB HAL** (`usb/hal`, `android.hardware.usb-service.pc`, AIDL `android.hardware.usb` V4, on by default): the
+USB-C ports Linux lists in `/sys/class/typec` (UCSI through `ucsi_acpi` on most laptops: the firmware does the USB
+Power Delivery talk). Each `portN` goes to the framework with its data and power roles (`data_role`, `power_role`),
+what is plugged in (`portN-partner`: an analog audio or debug accessory, or the host or device side of the link), the
+plug orientation and whether a role can change: a role only when the node lists both choices and the partner speaks
+Power Delivery (`supports_usb_power_delivery`), the dual-role mode only when `port_type` shows `[dual]`. With that,
+Settings > Connected devices > USB shows a plugged USB-C device or dock and can swap its roles; the HAL writes the
+node, reads it back and reports the result. A PC's controllers cannot cut USB data, limit charging or reset a port,
+so those calls answer "not supported"; there is no contaminant detection. It follows the kernel's `typec` uevents
+(plug, unplug, role change). `rootdir/ueventd.rc` gives group system the three role nodes of `port0` to `port9`
+(root-only from the kernel); the binary runs in AOSP's `hal_usb_default` domain.
+
+**Thunderbolt and USB4 authorization** is AOSP's own: `Usb4Manager` in UsbService with the policy engine of
+`frameworks/base/libs/usb4` (`libusb4_policies_jni`, already in the image), turned on by the `enable_usb4` and
+`enable_usb4_tbt` flag values in vendor/pc/ui. A device behind a Thunderbolt or USB4 port gets its PCIe tunnel
+(a dock's Ethernet and USB controllers, an external GPU) only through `/sys/bus/thunderbolt/devices/*/authorized`
+on a PC whose firmware sets the security level to `user` or `secure`; with `none`, `dponly`, `usbonly` or `nopcie`
+the firmware decides and nothing is written. The **PCI tunnels** switch (Settings > Connected devices > USB, flag
+`enable_pci_tunnel_control`, admin users only) starts **off**. On: every Thunderbolt device is authorized (parents
+first) while someone is logged in and the screen is unlocked, and each new one on its uevent; a device plugged while
+locked waits for the unlock; with nobody logged in, or the switch off again, devices are de-authorized where the
+domain allows it. The same engine orders the USB-C alternate modes through `/sys/class/typec/<port>/<mode>/priority`
+(USB4, Thunderbolt 3, DisplayPort with the switch on; DisplayPort before Thunderbolt 3 with it off). The switch is
+kept in `/data/system_de/0/usb4_manager_prefs.xml`. Per-device approval with remembered devices is not in AOSP's
+engine (one switch for all); it is a proposal for SystemUI and `Usb4Manager`.
+
+**Persistent USB permissions** (flag `enable_persistent_usb_device_permissions`): the dialog an app shows to use a
+USB device offers "Always allow", kept per user by the device's fingerprint, so the app does not ask again at every
+plug.
+
 ## Bit-perfect USB audio
 
 Music to a USB DAC can go out unchanged (#317): no AudioFlinger mixing, resampling or volume, at the rate, format
@@ -3874,6 +3906,7 @@ Not started, in rough order:
 | `a11y/` | `fetch_a11y.sh`, `a11y.mk` and `pc-espeak-voices.sh`: BackTalk and eSpeak NG (see Screen reader and speech engine) |
 | `editions/` | the overlays, overlay configs, preferred apps and `PcPreferredApps` that differ between the microG and the Google apps edition |
 | `ndk-translation-fixes/` | the byte patches for libndk_translation (see ARM apps) |
+| `usb/hal/` | USB HAL over `/sys/class/typec`: USB-C ports, roles and partners |
 | `usbmodeswitch/` | `pc-usb-modeswitch`, which takes USB Wi-Fi dongles out of their driver CD mode |
 | `waydroid_x86_64/` | the board files of the `lineage_waydroid_x86_64` target (see Waydroid images) |
 
