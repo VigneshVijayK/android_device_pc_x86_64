@@ -1750,9 +1750,27 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `keyboard_layout_japanese` in `frameworks/base/packages/InputDevices`. The symbols follow the key tops (`"` on 2, `@` on the
   key left of `[`, `:` and `*`, `¥` and `|` on the yen key, `\` and `_` on the ro key). The yen, ro, Henkan, Muhenkan and Katakana/Hiragana keys come
   from `Generic.kl`; Hankaku/Zenkaku reaches Android as the grave key, so the layout gives it no character and a `ZENKAKU_HANKAKU` fallback.
-- **Bluetooth**: the stack starts the profiles a PC needs (A2DP source, AVRCP, HFP, HID host, GATT, OPP, PAN);
-  LE Audio is off. Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
+- **Bluetooth**: the stack starts the profiles a PC needs (A2DP source, AVRCP, HFP, HID host, GATT, OPP, PAN).
+  Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
   reads.
+  LE Audio and hearing aids are on, with Googlebook's profiles: BAP unicast client, CSIP, VCP, HAP, ASHA,
+  BAS (battery of LE headsets) and the MCP and CCP servers (`device.mk`). The stack keeps the LE Audio
+  profiles off by itself when the controller does not report Connected Isochronous Stream (Central)
+  support, so older controllers stay on A2DP and HFP; `dumpsys bluetooth_manager` shows
+  `isLeConnectedIsochronousStreamCentralSupported`. Expected to do LE Audio (not tested here): Intel
+  AX210, AX211, AX411 and BE200/BE201/BE202, Realtek RTL8852BE, RTL8852CE and RTL8922AE, Qualcomm
+  WCN6855/WCN785x, MediaTek MT7925 (and MT7927 once its firmware is installed); they report CIS with
+  current linux-firmware. Depends on the firmware: Intel AX200/AX201 and MediaTek MT7921/MT7922. Not expected:
+  Intel 7260/8260/9260/9560, Qualcomm QCA6174/QCA9377,
+  Atheros, Broadcom, CSR and other Bluetooth 4.x/5.0/5.1 controllers. The audio uses the software path of
+  the Bluetooth audio HAL (LC3 in the stack, no offload). Each device's details in Settings have an
+  "LE Audio" switch to go back to A2DP and HFP for that device. Broadcast (Auracast) stays off.
+  Bluetooth in suspend as on Googlebook is opt-in: `setprop persist.sys.pc.bt.suspend 1` (root), then
+  turn Bluetooth off and on. When the screen turns off or the lid closes the stack then disconnects
+  every device, stops scanning and advertising and lets only keyboards and mice wake the PC
+  (`bluetooth/pc-bt-suspend.rc` sets the `bluetooth.power.suspend.*` properties; the
+  `adapter_suspend_mgmt` flag comes from `vendor/pc/ui`). It is off by default because a Bluetooth
+  mouse or headphones disconnect at every screen off.
   On the legacy Intel ROM (Wireless 7260, USB 8087:07dc) the discovery LE scan runs at half the duty cycle:
   at 100% the controller never ran the Classic inquiry, which ended after 12.8 s with no result while LE
   devices showed ([#167](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/167), confirmed there:

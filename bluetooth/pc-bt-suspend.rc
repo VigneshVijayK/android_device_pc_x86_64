@@ -1,0 +1,18 @@
+# Bluetooth in suspend as on Googlebook (lapis, Android 17), opt-in: with persist.sys.pc.bt.suspend=1
+# the Bluetooth stack's AdapterSuspend (flag com.android.bluetooth.flags.adapter_suspend_mgmt) disconnects
+# every device, sets the scan mode to none, stops LE scans and pauses advertising when the screen turns
+# off or the lid closes, and lets keyboards and mice (HID) wake the PC. The stack reads these properties
+# when Bluetooth starts: turning it on or off takes effect at the next Bluetooth start or restart.
+# They are system properties (bluetooth_prop): only init outside the vendor partition can set them.
+
+on property:persist.sys.pc.bt.suspend=1
+    setprop bluetooth.power.suspend.disconnect_acl.enabled true
+    setprop bluetooth.power.suspend.scan_mode_none.enabled true
+    setprop bluetooth.power.suspend.stop_le_scan.enabled true
+    setprop bluetooth.power.suspend.pause_advertisement.enabled true
+
+on property:persist.sys.pc.bt.suspend=0
+    setprop bluetooth.power.suspend.disconnect_acl.enabled false
+    setprop bluetooth.power.suspend.scan_mode_none.enabled false
+    setprop bluetooth.power.suspend.stop_le_scan.enabled false
+    setprop bluetooth.power.suspend.pause_advertisement.enabled false

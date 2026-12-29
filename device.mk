@@ -396,8 +396,17 @@ PRODUCT_VENDOR_PROPERTIES += \
 # Bluetooth crashed in a loop (#146). A PC has no use for the phone-only vendor commands: the stack skips them.
 # Bluetooth starts only the profiles a device turns on: with none set it ran GATT and hearing aids
 # only, so headphones paired but never played (no A2DP or HFP) and keyboards and mice never connected
-# (no HID host). A PC's profiles; LE Audio stays off, as no controller here does it reliably. Class of
-# device: a laptop computer with networking, capturing, object transfer and audio.
+# (no HID host). A PC's profiles. Class of device: a laptop computer with networking, capturing, object
+# transfer and audio.
+# LE Audio and hearing aids as on Googlebook (lapis, Android 17): BAP unicast client (LE Audio
+# headphones), CSIP set coordinator (earbuds pairs), VCP volume, HAP (LE hearing aids), ASHA (older
+# hearing aids, set explicitly), BAS (battery of LE headsets), MCP and CCP servers (media and call
+# controls). The stack turns the LE Audio unicast profiles off by itself when the controller does not
+# report Connected Isochronous Stream (Central) support (AdapterService.updateLeAudioProfileServiceState),
+# so older controllers keep A2DP and HFP as before; the audio goes through the software path of the
+# Bluetooth audio HAL (no offload). Settings shows an "LE Audio" switch in each device's details
+# (persist.bluetooth.leaudio.toggle_visible defaults to true) to go back to A2DP for one device.
+# Broadcast (Auracast) stays off, as on Googlebook.
 PRODUCT_VENDOR_PROPERTIES += \
     bluetooth.device.class_of_device=58,1,12 \
     bluetooth.core.le.vendor_capabilities.enabled=false \
@@ -410,12 +419,22 @@ PRODUCT_VENDOR_PROPERTIES += \
     bluetooth.profile.pan.panu.enabled=true \
     bluetooth.profile.pan.nap.enabled=true \
     bluetooth.profile.bap.broadcast.assist.enabled=false \
-    bluetooth.profile.bap.unicast.client.enabled=false \
-    bluetooth.profile.bas.client.enabled=false \
-    bluetooth.profile.ccp.server.enabled=false \
-    bluetooth.profile.csip.set_coordinator.enabled=false \
-    bluetooth.profile.hap.client.enabled=false \
-    bluetooth.profile.vcp.controller.enabled=false
+    bluetooth.profile.bap.unicast.client.enabled=true \
+    bluetooth.profile.bas.client.enabled=true \
+    bluetooth.profile.ccp.server.enabled=true \
+    bluetooth.profile.csip.set_coordinator.enabled=true \
+    bluetooth.profile.hap.client.enabled=true \
+    bluetooth.profile.mcp.server.enabled=true \
+    bluetooth.profile.vcp.controller.enabled=true \
+    bluetooth.profile.asha.central.enabled=true
+# Bluetooth in suspend as on Googlebook, opt-in (persist.sys.pc.bt.suspend=1, then restart Bluetooth):
+# when the screen turns off or the lid closes, the stack disconnects every device, stops scanning and
+# advertising and lets only keyboards and mice wake the PC (AdapterSuspend, flag adapter_suspend_mgmt in
+# vendor/pc/ui). Off by default because it changes how devices behave at every screen off. The
+# bluetooth.power.suspend.* properties are system properties a vendor build.prop cannot set, so a
+# system_ext init file sets them.
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/bluetooth/pc-bt-suspend.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-bt-suspend.rc
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
     device/pc/pc_x86_64/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
