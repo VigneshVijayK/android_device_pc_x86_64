@@ -3025,7 +3025,7 @@ Notes:
   20261217-1600, outcome not stated ([#358](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/358)).
 - USB webcams: on a PC with a Radeon (model not given), the preview, photos and video work in the camera app ([#15](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/15)).
   `camera/media_profiles_V1_0.xml` gives the USB webcams (cameras 100 to 107) a 480p profile at 640x480 and a 720p one
-  at 1280x720, so webcams with only 16:9 sizes work in Google's desktop Camera too ([#502](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/502)).
+  at 1280x720, so webcams with only 16:9 sizes work in Google's desktop Camera too ([#502](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/502)). Cameras 0 to 3 get the same profiles: apps on the old camera API ask for the camera's index (0 for the first webcam), and without them `CamcorderProfile.get(0, QUALITY_LOW)` threw and Shopee's face check said the camera could not connect ([#691](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/691)).
 
 To add or correct a device, open an issue with the model, the ISO and the logs (see
 [Logs and panics](#logs-and-panics)).

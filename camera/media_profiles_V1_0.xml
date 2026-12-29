@@ -6,6 +6,10 @@
      number of its /dev/videoN node (external_camera_config.xml has no CameraIdOffset), and a UVC webcam
      usually takes two nodes (capture and metadata): 100 to 107 cover four webcams. Without this file
      a camera app finds no recording profile and its video mode fails (#15).
+     Apps on the old camera API (android.hardware.Camera) ask CamcorderProfile for the camera's index instead,
+     0 for the first camera, which CameraService maps to camera 100: 0 to 3 carry the same profiles. Without
+     them CamcorderProfile.get(0, QUALITY_LOW) threw "Error retrieving camcorder profile params" and the
+     CameraView library (Shopee's face check) reported that the camera could not be opened (#691).
      Two profiles: 480p at 640x480, which nearly every webcam offers, and 720p at 1280x720, which most laptop
      webcams do. CameraX (Aperture's, Google's desktop Camera) hands a listed profile over without checking the
      camera has that size; it makes qualities from the sizes the camera lists only when none is listed, or when the
@@ -14,6 +18,66 @@
      quality, found none and closed. A 1080p profile here would be offered on a webcam without 1080p.
      H.264 and AAC are the software encoders every PC has. -->
 <MediaSettings>
+    <CamcorderProfiles cameraId="0">
+        <EncoderProfile quality="480p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2500000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <EncoderProfile quality="720p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="5000000" width="1280" height="720" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <ImageEncoding quality="95" />
+        <ImageEncoding quality="80" />
+        <ImageEncoding quality="70" />
+        <ImageDecoding memCap="20000000" />
+    </CamcorderProfiles>
+
+    <CamcorderProfiles cameraId="1">
+        <EncoderProfile quality="480p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2500000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <EncoderProfile quality="720p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="5000000" width="1280" height="720" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <ImageEncoding quality="95" />
+        <ImageEncoding quality="80" />
+        <ImageEncoding quality="70" />
+        <ImageDecoding memCap="20000000" />
+    </CamcorderProfiles>
+
+    <CamcorderProfiles cameraId="2">
+        <EncoderProfile quality="480p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2500000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <EncoderProfile quality="720p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="5000000" width="1280" height="720" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <ImageEncoding quality="95" />
+        <ImageEncoding quality="80" />
+        <ImageEncoding quality="70" />
+        <ImageDecoding memCap="20000000" />
+    </CamcorderProfiles>
+
+    <CamcorderProfiles cameraId="3">
+        <EncoderProfile quality="480p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2500000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <EncoderProfile quality="720p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="5000000" width="1280" height="720" frameRate="30" />
+            <Audio codec="aac" bitRate="128000" sampleRate="48000" channels="2" />
+        </EncoderProfile>
+        <ImageEncoding quality="95" />
+        <ImageEncoding quality="80" />
+        <ImageEncoding quality="70" />
+        <ImageDecoding memCap="20000000" />
+    </CamcorderProfiles>
+
     <CamcorderProfiles cameraId="100">
         <EncoderProfile quality="480p" fileFormat="mp4" duration="60">
             <Video codec="h264" bitRate="2500000" width="640" height="480" frameRate="30" />
