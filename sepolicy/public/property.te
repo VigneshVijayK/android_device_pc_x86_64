@@ -20,3 +20,7 @@ system_restricted_prop(pc_sleep_settings_prop)
 # Settings > System > Graphics (persist.sys.pc.gpu.*): set by Settings, read by init (pc-gpu.rc, init.pc.rc) and the vendor
 # scripts it starts (pc-gpu-clock.sh). pc-gpu.rc keeps the NVK, hasvk and Zink choices in /metadata for pc-drivers.sh.
 system_restricted_prop(pc_gpu_settings_prop)
+
+# Settings > System > ARM apps (persist.sys.pc.arm.*): set by Settings or by root, read by init (pc-arm-cpuinfo.rc),
+# which turns the inter-region ABI choice into ro.berberis.flags before zygote starts (#700).
+system_restricted_prop(pc_arm_settings_prop)
