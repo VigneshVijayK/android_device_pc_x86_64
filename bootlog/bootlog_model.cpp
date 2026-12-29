@@ -54,7 +54,7 @@ constexpr StageNames kStageNames[] = {
 };
 static_assert(std::size(kStageNames) == kAllStages.size());
 
-constexpr StageNames kTitle = {"LineageOS for PCs :: booting", "LineageOS para PCs :: iniciando"};
+constexpr StageNames kTitle = {"LineageOS x86_64 :: booting", "LineageOS x86_64 :: iniciando"};
 
 std::string_view pickName(const StageNames& names, Language language) {
     return language == Language::kPortuguese ? names.portuguese : names.english;

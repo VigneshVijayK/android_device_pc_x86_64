@@ -133,8 +133,8 @@ TEST(OnScreenText, neverUsesTheEmDash) {
 }
 
 TEST(Title, namesTheSystemInTheLanguage) {
-    EXPECT_EQ(title(Language::kEnglish), "LineageOS for PCs :: booting");
-    EXPECT_EQ(title(Language::kPortuguese), "LineageOS para PCs :: iniciando");
+    EXPECT_EQ(title(Language::kEnglish), "LineageOS x86_64 :: booting");
+    EXPECT_EQ(title(Language::kPortuguese), "LineageOS x86_64 :: iniciando");
 }
 
 TEST(FormatClock, secondsSinceBootAndTheStage) {
