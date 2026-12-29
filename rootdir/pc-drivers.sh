@@ -14,6 +14,10 @@ grep -E '^alias (fs-|net-pf-|rtnl-link-|crypto-|nft-|nf-|ipt_|ip6t_|xt_|tcp-|bt-
 # then (a driver that loads late, a USB adapter plugged in later), Wi-Fi never turns on.
 /system/bin/modprobe -d $modules cfg80211
 
+# vold only mounts a filesystem /proc/filesystems lists: UDF (DVDs and most burned discs, #707) is a module, so load it
+# before a disc goes in. ISO 9660 is built in.
+/system/bin/modprobe -d $modules udf
+
 # A PCI device whose driver ueventd could not load while it enumerated the devices (the module failed to
 # load that early, #322: a Broadcom BCM4356 with no wlan0, "LoadWithAliases was unable to load pci:...")
 # stays without a driver for the whole boot, and the kernel never offers it again. Load the driver by the
