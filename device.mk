@@ -645,8 +645,12 @@ PRODUCT_PACKAGES += \
 
 # Sharing folders on the network (Files > Sharing): ksmbd-tools (BoardConfig.mk builds it and GLib with aospext).
 # pc-sharesd starts it as ksmbd.mountd and stops it as ksmbd.control (the binary acts by the name it gets).
+# libintl is named here: GLib needs it, but aospext's GLib modules do not list it among their libraries.
 ifneq ($(and $(wildcard external/ksmbd-tools/meson.build),$(wildcard external/glib/meson.build)),)
-PRODUCT_PACKAGES += ksmbd.tools
+PRODUCT_PACKAGES += \
+    ksmbd.tools \
+    libglib-2.0 \
+    libintl
 endif
 
 # ntfsresize (NTFS-3G; patches/external/ntfs-3g adds its cc_binary): Disks and the installer shrink Windows
