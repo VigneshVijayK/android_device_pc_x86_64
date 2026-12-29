@@ -8,6 +8,8 @@ trap 'rc=$?; echo "build_in_container.sh: line $LINENO failed (exit $rc): $BASH_
 NDK_VERSION=r27d
 NDK=/opt/android/android-ndk-$NDK_VERSION
 # The SDK's command line tools fwupd's CI uses (contrib/ci/android.py); sdkmanager fetches aidl with build-tools.
+# The host tools are what fwupd's own Android CI installs (contrib/ci/dependencies.xml, only-if android): a cross
+# build runs glib-compile-resources and friends from the build machine, so glib2-devel is needed beside the target glib.
 # sdkmanager looks for java with which(1), which the Fedora image does not have: the which package is installed below.
 CMDLINE_TOOLS=commandlinetools-linux-11076708_latest.zip
 BUILD_TOOLS=35.0.0
@@ -19,7 +21,8 @@ LOGS=$OUT/logs
 
 mkdir -p "$LOGS"
 dnf -y -q install git meson ninja-build gcc python3 python3-jinja2 python3-pefile unzip curl file binutils \
-	which diffutils gzip xz tar findutils hwdata java-21-openjdk-headless gnu-efi-devel >/dev/null
+	which diffutils gzip xz tar findutils hwdata \
+	glib2-devel gettext gnutls-utils pkgconf-pkg-config java-21-openjdk-headless gnu-efi-devel >/dev/null
 
 # A download kept in the cache: fetched once, reused by the next builds.
 fetch() {
@@ -74,7 +77,7 @@ build_fwupd() {
 	run_logged fwupd-setup.log meson setup /build /build-src --cross-file /firmware/android_x86_64-pc.ini \
 		--prefix="$PREFIX" --buildtype=release -Dman=false -Dbash_completion=false -Dfish_completion=false \
 		-Dfirmware-packager=false -Dmetainfo=false -Dplugin_uefi_capsule_splash=false -Defi_os_dir=LineageOS \
-		-Dvendor_ids_dir="$PREFIX/etc/hwdata"
+		-Dvendor_ids_dir="$PREFIX/etc/hwdata" -Dtests=false -Ddocs=disabled -Dintrospection=disabled
 	run_logged fwupd-build.log ninja -C /build
 	DESTDIR=/stage meson install -C /build --no-rebuild >"$LOGS/fwupd-install.log"
 }
