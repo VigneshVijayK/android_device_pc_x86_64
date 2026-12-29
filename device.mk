@@ -130,6 +130,7 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-slow-modules.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-slow-modules.sh \
     device/pc/pc_x86_64/rootdir/pc-tablet.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-tablet.sh \
     device/pc/pc_x86_64/rootdir/pc-camera.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-camera.sh \
+    device/pc/pc_x86_64/rootdir/pc-audio-policy.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-audio-policy.sh \
     device/pc/pc_x86_64/rootdir/pc-crypto.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-crypto.sh \
     device/pc/pc_x86_64/rootdir/pc-facetimehd.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-facetimehd.sh \
     device/pc/pc_x86_64/rootdir/pc-facetimehd-firmware.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-facetimehd-firmware.sh \
@@ -407,6 +408,7 @@ $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
     device/pc/pc_x86_64/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml \
+    device/pc/pc_x86_64/audio/primary_audio_policy_configuration_44k1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration_44k1.xml \
     device/pc/pc_x86_64/audio/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/bluetooth_with_le_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_audio_policy_configuration_7_0.xml
 

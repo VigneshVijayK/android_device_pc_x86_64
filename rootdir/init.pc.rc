@@ -34,6 +34,9 @@ on post-fs
     exec_background - root root -- /system/bin/sh /vendor/bin/pc-audio.sh
     # Webcam orientation of the laptops with a portrait-native panel (pc-camera.sh), before the camera HAL.
     exec - root root -- /system/bin/sh /vendor/bin/pc-camera.sh
+    # The 44.1 kHz audio policy of the 12-inch MacBook, whose speakers play no other rate (pc-audio-policy.sh), before
+    # audioserver and the audio HAL read it.
+    exec - root root -- /system/bin/sh /vendor/bin/pc-audio-policy.sh
     # The FaceTime HD camera of MacBooks, when Apple's firmware is already on this PC (pc-facetimehd.sh).
     exec_background - root root -- /system/bin/sh /vendor/bin/pc-facetimehd.sh
     # Bluetooth patches downloaded on an earlier boot, bound where the kernel looks (pc-bt-firmware.sh).
