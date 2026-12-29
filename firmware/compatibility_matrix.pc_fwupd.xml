@@ -1,0 +1,12 @@
+<!-- Framework compatibility matrix fragment (firmware/Android.bp): the system side uses the vendor's fwupd service
+     when the image has it (System updates > Firmware), so check_vintf accepts the device manifest entry. -->
+<compatibility-matrix version="1.0" type="framework">
+    <hal format="aidl" optional="true">
+        <name>org.freedesktop.fwupd</name>
+        <version>1</version>
+        <interface>
+            <name>IFwupd</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+</compatibility-matrix>

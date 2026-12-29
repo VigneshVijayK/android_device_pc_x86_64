@@ -226,6 +226,7 @@ device/pc/pc_x86_64/browser/fetch_chromium.sh                     # default brow
 device/pc/pc_x86_64/a11y/fetch_a11y.sh                            # BackTalk and eSpeak NG
 device/pc/pc_x86_64/secureboot/fetch_shim.sh                      # shim and MokManager
 packages/apps/PcWayland/x11/build_bundle.sh                       # out/pc-x11, built in a Fedora container (podman); run before m
+device/pc/pc_x86_64/firmware/build_fwupd.sh                      # out/pc-fwupd (fwupd and fwupdx64.efi), same container; run before m
 source build/envsetup.sh && lunch lineage_pc_x86_64-cp2a-userdebug && m systemimage
 python3 device/pc/pc_x86_64/iso/build_iso.py --system out/target/product/pc_x86_64/system.img out/lineage-pc.iso
 python3 device/pc/pc_x86_64/iso/make_update.py update out/lineage-pc-update.tar --system out/target/product/pc_x86_64/system.img \
@@ -234,7 +235,8 @@ python3 device/pc/pc_x86_64/iso/make_update.py update out/lineage-pc-update.tar 
 
 Run `build_bundle.sh` before the system build: `device.mk` reads `out/pc-x11` while Soong analyses the tree, and a
 missing bundle does not fail the build, the image just comes out without X11 apps. The same holds for the kernel
-modules, the firmware, Chromium and the a11y apps. Check each one inside the image before you use it.
+modules, the firmware, Chromium, the a11y apps and firmware updates (`out/pc-fwupd`, see "Firmware updates").
+Check each one inside the image before you use it.
 
 ### Building the kernel
 
@@ -429,6 +431,60 @@ What a developer key can and cannot do:
 
 The format, the checks pc-installd runs and the app protocol are in [docs/UPDATES.md](docs/UPDATES.md),
 "Developer mode".
+
+## Firmware updates
+
+System updates > **Firmware** updates the firmware of the computer and its devices from the
+[LVFS](https://fwupd.org), as the Googlebook and Linux distributions do with fwupd: the UEFI firmware (BIOS) through
+UEFI capsules, NVMe and SATA disks, touchpads, fingerprint readers, docks, USB hubs, Logitech receivers and the other
+devices fwupd supports. It is **off by default**: nothing runs and nothing is downloaded until the person turns the
+switch on, and every update asks for a confirmation that shows its release notes and what happens after it.
+
+How it fits together:
+
+- **The daemon** is upstream fwupd's own Android build (`-Dbuild=binder`: Binder instead of D-Bus), from our fork
+  `external/fwupd` ([mateusseiboth/fwupd](https://github.com/mateusseiboth/fwupd), branch `lineage-24.0`: upstream
+  `main` at 02dff96 until 2027.0 is tagged, plus three upstreamable commits: the Linux-kernel plugins and the UEFI
+  capsule plugin build on Android, the NDK path comes from the cross file, and the Android system uid may install).
+  `firmware/build_fwupd.sh` builds it with the NDK in a Fedora container (podman), as the X11 bundle is built, with
+  `firmware/android_x86_64-pc.ini`, into `out/pc-fwupd/vendor`; `device.mk` copies that into vendor
+  (`/vendor/bin/fwupd-binder`, `fwupdtool`, `fwupdmgr`, `/vendor/etc/fwupd`, `/vendor/usr/share/fwupd`). Without
+  `out/pc-fwupd` the image builds without it and System updates shows no Firmware card.
+- **fwupdx64.efi** (the UEFI program that hands a capsule to the firmware at the next start) comes from our fork
+  `external/fwupd-efi` ([mateusseiboth/fwupd-efi](https://github.com/mateusseiboth/fwupd-efi), tag 1.9), built in the
+  same container into `out/pc-fwupd/vendor/libexec/fwupd/efi/fwupdx64.efi`. With Secure Boot on, fwupd starts it
+  through our shim and needs `fwupdx64.efi.signed` next to it: `build_fwupd.sh` signs it on the host with `sbsign`
+  and the builder's own Secure Boot key (`$PC_SECUREBOOT_KEYS/pc-secureboot.key`, the key that signs GRUB and the
+  kernel). Each builder signs their own; the key never enters the fork. Without the key it stays unsigned, and UEFI
+  capsules then work only with Secure Boot off.
+- **Starting and stopping**: the switch sets `persist.sys.pc.firmware`. PcInstaller's `pc-installd.rc` then runs
+  `pc-installd --mount-esp /mnt/vendor/pc-esp` (the ESP the running install starts from, read-write, only while the
+  switch is on) and starts `vendor.fwupd` (`firmware/fwupd-pc.rc`); turning it off stops the daemon and unmounts
+  the ESP. fwupd finds that ESP through `EspLocation` and `FWUPD_UEFI_ESP_PATH` (Android has no udisks). State is in
+  `/data/vendor/fwupd`.
+- **Downloads**: the daemon downloads nothing. System updates fetches the LVFS metadata (`firmware.xml.zst` and its
+  `.jcat` signature, from the `lvfs` remote fwupd reports) and each update's cabinet file, and hands fwupd the files;
+  fwupd checks the LVFS signature and the checksums (`OnlyTrusted=true`).
+- **Interface**: upstream's AIDL (`contrib/android/aidl`, `org.freedesktop.fwupd.IFwupd/default`, VINTF stable). The
+  fork's `Android.bp` builds its Java client for PcInstaller; `firmware/fwupd-pc.xml` (vendor manifest) and
+  `firmware/compatibility_matrix.pc_fwupd.xml` (framework matrix) declare it. SELinux: `firmware/sepolicy`
+  (permissive domain for now, like the rest of the device).
+- **Left out on purpose** (`firmware/fwupd.conf`): Secure Boot revocation updates (`uefi_sbat`, and the db/dbx/KEK
+  updates of `uefi_boot`) stay off until they are tested with our shim; a revocation can stop the installed system
+  from starting.
+
+The page refuses an update on battery below 30%, and asks for the charger for updates that restart the computer or
+that the device marks as needing power; fwupd checks the battery again itself. A UEFI capsule is applied at the next
+start: the computer starts `fwupdx64.efi` once (BootNext), the firmware flashes, and the next start goes back to the
+usual boot order, our GRUB first.
+
+Checking it on a PC over adb (root):
+
+```sh
+adb shell setprop persist.sys.pc.firmware 1
+adb shell fwupdmgr get-devices          # through the daemon
+adb shell fwupdtool get-devices         # without the daemon, for diagnostics
+```
 
 ## Layout of an install
 
@@ -4903,6 +4959,7 @@ license (see Credits).
 - [vd55g0-linux-driver](https://github.com/STMicroelectronics/vd55g0-linux-driver) by STMicroelectronics (GPL-2.0): the VD55G0 sensor driver of the Surface Pro 9 IR camera, built by `kernel/build_vd55g0.sh` from our fork; its Surface support (ACPI, supplies, IR emitter, RAW10) is XCraftTM's patch from #228.
 - [KernelSU](https://github.com/tiann/KernelSU) by weishu and contributors (GPL-2.0 for the kernel module): the KernelSU root (on by default, turned off in Settings > System > KernelSU or with the boot entry without it), built by `kernel/build_kernelsu.sh` from our fork ([mateusseiboth/KernelSU](https://github.com/mateusseiboth/KernelSU), branch `lineage-24.0`). Its manager is upstream's APK, not shipped.
 - [BackTalk](https://github.com/trypsynth/backtalk) (Apache-2.0): the screen reader of the microG edition, and [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) for Android: its speech engine. Both APKs are upstream's, fetched by `a11y/fetch_a11y.sh`, not changed.
+- [fwupd](https://github.com/fwupd/fwupd) by Richard Hughes and contributors (LGPL-2.1-or-later): the firmware updates daemon, its plugins and its Android binder build, used from our fork [mateusseiboth/fwupd](https://github.com/mateusseiboth/fwupd) (branch `lineage-24.0`); [fwupd-efi](https://github.com/fwupd/fwupd-efi) (LGPL-2.1-or-later): the UEFI capsule loader, from our fork [mateusseiboth/fwupd-efi](https://github.com/mateusseiboth/fwupd-efi). Firmware files come from the [LVFS](https://fwupd.org), downloaded on request, never shipped.
 - [Android-x86](https://www.android-x86.org): the original Android-on-PC work, including installing into a folder and booting through GRUB.
 - [GloDroid](https://github.com/GloDroid): aospext (Mesa built inside the Android build) and minigbm's gbm_mesa backend.
 - The [Android Virtualization Framework](https://source.android.com/docs/core/virtualization) and [crosvm](https://crosvm.dev): the Linux terminal and its VM.

@@ -162,6 +162,21 @@ PC_X11_FILES := $(shell cd $(PC_X11_BUNDLE) 2>/dev/null && find . -type f -print
 PRODUCT_COPY_FILES += \
     $(foreach f,$(PC_X11_FILES),$(PC_X11_BUNDLE)/$(f):$(TARGET_COPY_OUT_SYSTEM_EXT)/pc-x11/$(f))
 
+# Firmware updates (README, "Firmware updates"): upstream fwupd's binder daemon, its tools, quirks, LVFS remote and
+# certificates, and fwupdx64.efi, built by firmware/build_fwupd.sh into out/pc-fwupd/vendor (the buildkit's fwupd step)
+# and copied into vendor with the init script and the VINTF fragment. A tree without that folder builds without them,
+# and System updates shows no Firmware card. Off by default: System updates > Firmware turns persist.sys.pc.firmware on.
+PC_FWUPD_BUNDLE ?= out/pc-fwupd
+PC_FWUPD_FILES := $(if $(wildcard $(PC_FWUPD_BUNDLE)/vendor/bin/fwupd-binder),\
+    $(shell cd $(PC_FWUPD_BUNDLE)/vendor && find . -type f -printf '%P\n' | grep -v '[: ]'))
+PRODUCT_COPY_FILES += \
+    $(foreach f,$(PC_FWUPD_FILES),$(PC_FWUPD_BUNDLE)/vendor/$(f):$(TARGET_COPY_OUT_VENDOR)/$(f)) \
+    $(if $(PC_FWUPD_FILES),\
+        device/pc/pc_x86_64/firmware/fwupd-pc.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/fwupd-pc.rc \
+        device/pc/pc_x86_64/firmware/fwupd-pc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/vintf/manifest/fwupd-pc.xml)
+# The system side's half of that VINTF entry; harmless without the daemon.
+PRODUCT_PACKAGES += framework_compatibility_matrix.pc_fwupd.xml
+
 # Firmware for GPUs, Wi-Fi, Bluetooth and the rest (the kernel loads the .xz/.zst files as they are).
 # PC_FIRMWARE_DIR: a linux-firmware tree inside the source tree (kernel/stage_firmware.sh copies the host's).
 # Its symlinks go in as symlinks, through the install_symlink modules stage_firmware.sh writes to the tree's

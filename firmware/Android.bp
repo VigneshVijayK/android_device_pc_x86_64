@@ -1,0 +1,8 @@
+// Firmware updates (fwupd, README "Firmware updates"): the framework compatibility matrix fragment for the vendor's
+// fwupd service, as LineageOS adds its own HALs (hardware/lineage/interfaces/compatibility_matrices).
+vintf_compatibility_matrix {
+    name: "framework_compatibility_matrix.pc_fwupd.xml",
+    stem: "compatibility_matrix.pc_fwupd.xml",
+    srcs: ["compatibility_matrix.pc_fwupd.xml"],
+    product_specific: true,
+}
