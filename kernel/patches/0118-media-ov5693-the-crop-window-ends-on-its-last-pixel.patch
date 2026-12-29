@@ -1,0 +1,83 @@
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Tue, 29 Dec 2026 12:00:00 -0400
+Subject: [PATCH] media: ov5693: the crop window ends on its last pixel
+
+The crop end registers (0x3804 and 0x3806) hold the address of the last
+column and row the sensor reads. OmniVision's register tables for the
+OV5693 read the whole 2624x1956 array with 0x3804 = 0x0a3f and 0x3806 =
+0x07a3, and ov8865.c gives the same rule for its sibling: crop_end_x =
+crop_start_x + offset_x + output_size_x - 1. The driver writes left +
+width and top + height, so it reads 2593x1945 pixels for a 2592x1944
+crop.
+
+Without mirror and flip that goes unnoticed: the readout starts on the
+crop's first pixel and the extra column and row fall off the end. A
+mirrored or flipped readout starts at the far end, one pixel too far, so
+the frame comes out GBRG (or GRBG, or RGGB) while the driver reports
+BGGR. Since the mirror is on for an unmirrored picture (patch 0110),
+that is the normal case: on the Surface Go 4 the front camera's
+colours went wrong in 20261228-1403, the first build with 0110. The
+Surface Pro 9 starts both flips on (patch 0031); the R and B
+swap of RGGB hides behind a grey-world white balance, which is why it
+looked right there.
+
+The binned 1296x972 mode, which libcamera picks for streams up to
+1280x720 (a video call), stopped streaming in the same build ("csi2-1
+error: Frame sync error", then "stream stop time out"), while the
+unmirrored binned readout worked in 20261227-2101. A mirrored readout of
+an odd 2593 columns does not line up with the 2x subsampling, which
+reads the columns in pairs, so this is most likely the same off-by-one.
+
+End the window on its last column and row. The readout is then exactly
+the crop rectangle, even in both directions, and the Bayer order stays
+BGGR with any combination of mirror and flip.
+
+Reported in issue #558 of android_device_pc_x86_64.
+---
+ drivers/media/i2c/ov5693.c | 18 +++++++++++++-----
+ 1 file changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/media/i2c/ov5693.c b/drivers/media/i2c/ov5693.c
+index 42a4859..b04792e 100644
+--- a/drivers/media/i2c/ov5693.c
++++ b/drivers/media/i2c/ov5693.c
+@@ -384,8 +384,8 @@ static int ov5693_flip_vert_configure(struct ov5693_device *ov5693,
+  * With the mirror bits clear the sensor delivers a mirrored picture, which is
+  * why the register table above sets them (0x3821 = 0x1e). Keep them set for an
+  * unmirrored picture and clear them for a horizontal flip, as ov5675 and ov8856
+- * do with theirs. The Bayer order stays BGGR either way: the ISP bit moves the
+- * readout by one column along with the sensor bit.
++ * do with theirs. The Bayer order stays BGGR either way, as long as the crop
++ * window ends on its last column (ov5693_mode_configure()).
+  */
+ static int ov5693_flip_horz_configure(struct ov5693_device *ov5693,
+ 				      bool enable)
+@@ -584,9 +584,17 @@ static int ov5693_mode_configure(struct ov5693_device *ov5693)
+ 	cci_write(ov5693->regmap, OV5693_OUTPUT_SIZE_X_REG, mode->format.width,
+ 		  &ret);
+ 
+-	/* Crop End X */
++	/*
++	 * Crop End X and Y hold the address of the last column and row read,
++	 * as in OmniVision's register tables (0x0a3f for the 2624 columns of
++	 * the array). One more makes the readout one pixel wider and taller
++	 * than the crop rectangle: the picture still starts on the right pixel,
++	 * but a mirrored or flipped readout starts at the far end, one pixel
++	 * off, and the Bayer order is no longer BGGR. The mirror is on for an
++	 * unmirrored picture, so that is the normal case.
++	 */
+ 	cci_write(ov5693->regmap, OV5693_CROP_END_X_REG,
+-		  mode->crop.left + mode->crop.width, &ret);
++		  mode->crop.left + mode->crop.width - 1, &ret);
+ 
+ 	/* Horizontal Total Size */
+ 	cci_write(ov5693->regmap, OV5693_TIMING_HTS_REG, OV5693_FIXED_PPL,
+@@ -605,7 +613,7 @@ static int ov5693_mode_configure(struct ov5693_device *ov5693)
+ 
+ 	/* Crop End Y */
+ 	cci_write(ov5693->regmap, OV5693_CROP_END_Y_REG,
+-		  mode->crop.top + mode->crop.height, &ret);
++		  mode->crop.top + mode->crop.height - 1, &ret);
+ 
+ 	/* Subsample X increase */
+ 	cci_write(ov5693->regmap, OV5693_SUB_INC_X_REG,

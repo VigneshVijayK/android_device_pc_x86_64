@@ -2157,6 +2157,10 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   turned upside down when the tablet was held in portrait (#558). `kernel/patches/0110` sets those bits for an
   unflipped picture and clears them for a horizontal flip, as the ov5675 and ov8856 drivers do, which also takes
   the mirror out of a sensor mounted upside down, which libcamera flips both ways (the Surface Pro 9's OV5693).
+  The OV5693 driver also ended its crop window one column and one row past the crop rectangle, so a mirrored or
+  flipped readout started one pixel off: the front camera's colours went wrong with the mirror on, and its binned
+  mode (video calls up to 1280x720) stopped streaming (#558). `kernel/patches/0118` ends the window on its last
+  column and row, as OmniVision's register tables do, and the Bayer order stays BGGR with any flip.
 - **Cameras behind an Intel IPU3** (Surface Go 1 to 3 and other Skylake to Amber Lake PCs; pictures reported
   on the Surface Go 1, #426, the Surface Pro 6, #466, the Huawei MateBook HZ-W19, #483, and the Dell Latitude 5290
   2-in-1, #517): the
