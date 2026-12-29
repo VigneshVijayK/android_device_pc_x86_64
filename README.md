@@ -208,6 +208,8 @@ two that live outside the Android tree).
 | [Recorder](https://github.com/mateusseiboth/android_packages_apps_Recorder) | Reports a microphone it cannot open instead of crashing (a desktop PC may have none). |
 | [KernelSU](https://github.com/mateusseiboth/KernelSU) | KernelSU's module for our kernel (see "Root access"). |
 | [broadcom-wl](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) | Broadcom's wl for the BCM4352, BCM4360 and the chips b43 has no firmware for. |
+| [xone](https://github.com/mateusseiboth/xone) | The Xbox Wireless Adapters and the controllers paired with them, built out of tree by `kernel/build_xone.sh` (branch `lineage-pc`, see "Hardware support"). |
+| [libmspack](https://github.com/mateusseiboth/libmspack) | Its CAB decompressor and `pc-cabextract`, which unpack the Xbox Wireless Adapters' firmware from Windows Update (branch `lineage-pc` adds an `Android.bp`). |
 | [macbook12-audio-driver](https://github.com/mateusseiboth/macbook12-audio-driver) | The speakers and headset of the 12-inch MacBook (CS4208), ported to our kernel as `kernel/patches/0120` (branch `lineage-pc`). |
 | [nearby](https://github.com/mateusseiboth/nearby) | Google's Nearby, only the Quick Share wire format protos PcQuickShare speaks (branch `pc` adds an `Android.bp`). |
 | [tesseract](https://github.com/mateusseiboth/android_external_tesseract) and [leptonica](https://github.com/mateusseiboth/android_external_leptonica) | Offline text recognition for the Viewer's Select text. |
@@ -249,7 +251,7 @@ does is these public steps, in this order, from the top of the tree:
 repo sync -c --no-tags                                            # then, if you have a kernel/pc clone of your own: mv kernel/pc kernel/pc.old first
 device/pc/pc_x86_64/patches/apply.sh                              # patches for projects we do not fork
 device/pc/pc_x86_64/kernel/stage_firmware.sh                      # firmware for vendor/pc/firmware
-device/pc/pc_x86_64/kernel/build_kernel.sh                        # kernel, signed modules, wl, facetimehd, vd55g0, kernelsu
+device/pc/pc_x86_64/kernel/build_kernel.sh                        # kernel, signed modules, wl, facetimehd, vd55g0, xone, kernelsu
 device/pc/pc_x86_64/kernel/fetch_microcode.sh                     # early CPU microcode for the initrd
 device/pc/pc_x86_64/browser/fetch_chromium.sh                     # default browser (needs your PC_CHROMIUM_CERT)
 device/pc/pc_x86_64/a11y/fetch_a11y.sh                            # BackTalk and eSpeak NG
@@ -1895,6 +1897,31 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   claimed every interface and generic hid-input folded its contacts into one `BTN_TOUCH`/`ABS_X`/`ABS_Y` set,
   so it never moved the cursor. `kernel/patches/0030` rejects that interface in `hid-lenovo-go` so
   `hid-multitouch` drives it.
+- **Xbox Wireless Adapters** (#704): the Xbox Wireless Adapter for Windows, first model (045e:02e6) and the smaller
+  second one (045e:02fe), and the built-in adapters of some ASUS and Lenovo PCs (045e:02f9) and of the Surface Book 2
+  (045e:091e), with the Xbox One and Series controllers paired to them. The driver is
+  [xone](https://github.com/dlundqvist/xone) (GPL-2.0, our fork [mateusseiboth/xone](https://github.com/mateusseiboth/xone),
+  branch `lineage-pc`), built out of tree by `kernel/build_xone.sh` (the commit is pinned in the script; it builds
+  unchanged against 7.2). Only its wireless side is built (`XONE_WIRED=0`): a controller on a cable stays with the
+  built-in `xpad`, as before. ueventd loads `xone_dongle` from the adapter's USB id and the controller drivers
+  (`xone_gip_gamepad`, headset, chatpad, guitars and drums) from their `gip:` aliases. mt76x2u listed the two retail
+  adapters as Wi-Fi cards (they are MT7612U chips) and took them first; `kernel/patches/0122` leaves them to xone.
+  Pairing: press the button on the adapter, then the pair button on the controller.
+  The adapter runs Microsoft's firmware, which is not ours to ship. `rootdir/pc-xone-firmware.sh` takes it from the
+  adapter's Windows driver on Windows Update, as xone's own `install/firmware.sh` does: when an adapter is plugged in
+  (`pc-usb-modeswitch` sets `vendor.pc.xone.plugged`, init starts `pc-xone-firmware`) and its file is not stored yet,
+  it downloads the cabinet (about 200 KB, on any working network), checks its pinned SHA-256, unpacks the firmware
+  with `pc-cabextract` (built on [libmspack](https://github.com/kyz/libmspack), LGPL-2.1, our fork
+  [mateusseiboth/libmspack](https://github.com/mateusseiboth/libmspack) at `external/libmspack`; Microsoft packs these
+  with LZX, which toybox cannot read), checks the file's own SHA-256 and keeps it in `/metadata/pc-firmware/xone`
+  (kept by updates). The kernel only looks in `/vendor/firmware`, so each `xone_dongle_<id>.bin` has an empty
+  placeholder there and the stored file is bound over it (at post-fs on later boots), then the adapter is bound to
+  `xone-dongle` again so it asks for the file once more. A failed download retries for about 40 minutes and again
+  on the next plug or boot; `setprop persist.vendor.pc.xonefw.download 0` turns the download off. Check:
+  `logcat -s pc-xone-firmware`, `getprop vendor.pc.xone.state` (`downloading`, `installed` or `failed`) and
+  `dmesg | grep xone`.
+- **Xbox 360 Wireless Receiver** (045e:0719): the built-in `xpad` drives it (`CONFIG_JOYSTICK_XPAD=y`), up to four
+  wireless Xbox 360 controllers, each its own gamepad with Android's `Generic.kl`. No firmware is needed.
 - **QEMU tablets**: `usb-tablet` and `virtio-tablet-pci` report absolute X/Y positions and mouse
   buttons. The USB one has no `BTN_TOUCH`, so Android dropped it; the virtio one also advertises
   wheel keys, so Android made it a keyboard. In both, clicks did nothing.
@@ -4554,6 +4581,7 @@ Not started, in rough order:
 | `kernel/build_wl.sh` | builds Broadcom's `wl` against the kernel and installs it, signed, with the in-tree modules |
 | `kernel/build_facetimehd.sh` | clones patjak's `facetimehd` at a pinned commit, builds it against the kernel and installs it, signed, with the in-tree modules |
 | `kernel/build_vd55g0.sh` | clones ST's `vd55g0` driver (the Surface Pro 9 IR camera) from our fork at a pinned commit, builds it against the kernel and installs it, signed, with the in-tree modules |
+| `kernel/build_xone.sh` | clones xone (the Xbox Wireless Adapters) from our fork at a pinned commit, builds its wireless side against the kernel and installs it, signed, with the in-tree modules (`KERNEL_XONE=0` leaves it out) |
 | `kernel/build_kernelsu.sh` | builds KernelSU's module from `external/kernelsu` against the kernel and installs it, signed, with the in-tree modules (`KERNEL_KSU=0` leaves it out); `kernel/patches/0069` exports what it calls |
 | `audio/`, `wifi/`, `camera/` | HAL configuration; `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hardware block (Android does not follow rfkill); `wifi/pc-radio-keys` sends the airplane mode, Wi-Fi and Bluetooth keys to Android's switches instead of rfkill-input |
 | `keyboard/` | the AT keyboard's IDC, and `pc-keymap`, which names a laptop's extra keys from systemd's keyboard hwdb (`60-keyboard.hwdb`, LGPL-2.1-or-later, `NOTICE.md`) and our own records for machines it does not list (`61-pc-keyboard.hwdb`) |
@@ -5244,6 +5272,8 @@ license (see Credits).
 - [broadcom-wl-linux-mainline](https://github.com/joanbm/broadcom-wl-linux-mainline) by joanbm: the patches that keep Broadcom's `wl` (broadcom-sta, 6.30.223.271) building on current kernels, used from our fork [mateusseiboth/broadcom-wl-linux-mainline](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) (the PCI ids and `wlan0`). The driver and its binary are Broadcom's, under Broadcom's license.
 - [SamsungGalaxyBook12](https://github.com/Teetoow/SamsungGalaxyBook12) by Teetoow (Aurelien Croc, AP2C, GPL-2.0): the OLED brightness tool and the ALC298 amplifier sequence of the Samsung Galaxy Book 12, used from our fork [mateusseiboth/SamsungGalaxyBook12](https://github.com/mateusseiboth/SamsungGalaxyBook12) (the brightness tool, built for Android) and ported to a kernel fixup (`kernel/patches/0026`); the sequence was worked out in [Launchpad bug 1851518](https://bugs.launchpad.net/ubuntu/+source/alsa-driver/+bug/1851518).
 - [macbook12-audio-driver](https://github.com/leifliddy/macbook12-audio-driver) by Leif Liddy and contributors (GPL-2.0-or-later), built on davidjo's [snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro), with the headset block after Igor Chicherin's [mbp11-3-sound](https://github.com/IgorChicherin/mbp11-3-sound): the CS4208 driver of the 12-inch MacBook's speakers and headset, ported from our fork [mateusseiboth/macbook12-audio-driver](https://github.com/mateusseiboth/macbook12-audio-driver) (branch `lineage-pc`) to a kernel patch (`kernel/patches/0120`).
+- [xone](https://github.com/dlundqvist/xone) by Daniel Lundqvist, Gabriel Aguiar, Tomasz Pakuła and contributors, the maintained fork of [medusalix/xone](https://github.com/medusalix/xone) by Severin von Wnuck-Lipinski (GPL-2.0): the driver of the Xbox Wireless Adapters and their controllers, built by `kernel/build_xone.sh` from our fork [mateusseiboth/xone](https://github.com/mateusseiboth/xone); its `install/firmware.sh` is where the firmware cabinets and their checksums come from.
+- [libmspack](https://github.com/kyz/libmspack) by Stuart Caie (LGPL-2.1): the CAB decompressor behind `pc-cabextract`, built from our fork [mateusseiboth/libmspack](https://github.com/mateusseiboth/libmspack).
 - [Arm-NativeBridge](https://github.com/SGNight/Arm-NativeBridge) by SGNight: the Intel Houdini 14 files for 32-bit ARM apps (from supremegamers' `vendor_intel_proprietary_houdini`). Houdini is Intel's proprietary binary, kept out of git.
 - [WireGuard](https://www.wireguard.com) by Jason A. Donenfeld and contributors: [wireguard-tools](https://git.zx2c4.com/wireguard-tools/) (GPL-2.0), the `wg` tool, and [wireguard-android](https://git.zx2c4.com/wireguard-android/) (Apache-2.0), its wg-quick parser and key classes, from our forks [mateusseiboth/wireguard-tools](https://github.com/mateusseiboth/wireguard-tools) and [mateusseiboth/wireguard-android](https://github.com/mateusseiboth/wireguard-android).
 - [Nearby](https://github.com/google/nearby) (Google, Apache-2.0): the Quick Share wire format protos PcQuickShare speaks, built from our fork [mateusseiboth/nearby](https://github.com/mateusseiboth/nearby) (branch `pc` adds only an `Android.bp`).

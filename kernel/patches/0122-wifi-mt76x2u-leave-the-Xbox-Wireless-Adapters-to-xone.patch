@@ -1,0 +1,27 @@
+From: LineageOS for PCs (issue #704)
+Subject: [PATCH] wifi: mt76x2u: leave the Xbox Wireless Adapters to xone
+
+The Xbox Wireless Adapters for Windows (045e:02e6 and 045e:02fe) are
+MT7612U chips. With Microsoft's firmware they talk GIP, the protocol of
+Xbox One and Series controllers, and that is what people plug them in
+for. mt76x2u bound them as plain Wi-Fi cards: on Android that is a
+second Wi-Fi interface nothing uses, and the controllers paired with the
+adapter never showed up.
+
+The out-of-tree xone driver (kernel/build_xone.sh) lists these ids, loads
+Microsoft's firmware and runs the controllers. Drop them from mt76x2u so
+the adapter goes to xone, as xone's own modprobe configuration does by
+blacklisting mt76x2u, which would also take every other MT7612U stick.
+
+---
+--- a/drivers/net/wireless/mediatek/mt76/mt76x2/usb.c
++++ b/drivers/net/wireless/mediatek/mt76/mt76x2/usb.c
+@@ -23,8 +23,6 @@
+ 	{ USB_DEVICE(0x2c4e, 0x0103) },	/* Mercury UD13 */
+ 	{ USB_DEVICE(0x0846, 0x9014) },	/* Netgear WNDA3100v3 */
+ 	{ USB_DEVICE(0x0846, 0x9053) },	/* Netgear A6210 */
+-	{ USB_DEVICE(0x045e, 0x02e6) },	/* XBox One Wireless Adapter */
+-	{ USB_DEVICE(0x045e, 0x02fe) },	/* XBox One Wireless Adapter */
+ 	{ USB_DEVICE(0x2357, 0x0137) },	/* TP-Link TL-WDN6200 */
+ 	{ },
+ };
