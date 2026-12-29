@@ -160,7 +160,7 @@ two that live outside the Android tree).
 | --- | --- |
 | [frameworks/base](https://github.com/mateusseiboth/android_frameworks_base) | The desktop: status bar with media chip (equalizer and title, a click opens the media player), clipboard button, notification cards, windows, task bar, Single bar, lid and power button behavior (SystemUI, WM Shell and the window manager). |
 | [Launcher3](https://github.com/mateusseiboth/android_packages_apps_Launcher3) | The desktop (icons, files and apps dropped on it, Linux apps), app list and task bar, icon packs and per-app icon and name editing. |
-| [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) | The desktop's overlays and feature flags. |
+| [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) | The desktop's overlays and feature flags, and `PcUiCompose`, the Compose library our apps share (mouse drag scrolling and the scrollbar). |
 | [Settings](https://github.com/mateusseiboth/android_packages_apps_Settings) | Settings for a computer: monitors, battery only when there is one, remote desktop, Power (profile, turbo, idle states, power limits, fan curve, power button), screen timeout on battery and when plugged in on a laptop, Single bar, Root access, KernelSU, ad blocking and the network manager's pages, and Adaptive brightness only on a PC with a light sensor. |
 | [SetupWizard](https://github.com/mateusseiboth/android_packages_apps_SetupWizard) | The first-boot setup (PC setup pages, see "First-run setup"); not shown on the live ISO. |
 | [frameworks/native](https://github.com/mateusseiboth/android_frameworks_native) | SurfaceFlinger with two screens: the built-in one paces the frames. |
@@ -3648,6 +3648,17 @@ For an app that asks for it right at launch (GameActivity or winit games), the r
 after the task's first window has drawn (`Task.fillTaskInfo`, `Task.onFirstWindowDrawn`), so the window is never
 resized before its surface exists. Apps that exited in that gap now start
 ([#191](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/191)).
+
+**Scrolling with the mouse in our apps.** Lists and pages of our apps (Files, Text editor, Viewer, Terminal, Disks,
+Print, Network, Task manager, Diagnostics, Games, Installer, Key mapper, Remote, Root, Clipboard, Quick Share, CapivaConnect) scroll
+when dragged with the primary mouse button or a touchpad click and drag, as framework lists do, and fling on release:
+Compose leaves mouse drags alone (`CanDragCalculation` in foundation's `Scrollable.kt` turns dragging off for
+`PointerType.Mouse`), so a mouse without a wheel could not scroll them. They also show a thin scrollbar that appears
+while the content moves or the pointer moves over it and hides after a second; under the pointer it widens, its thumb
+drags and a click in its track moves a page. Both come from `PcUiCompose` in `vendor/pc/ui/compose`. Where a drag
+already does something it keeps doing it: Files' list and grid draw a selection rectangle or drag files, the text
+editor and the text viewer select text, PDF pages select text or take the markup tools; those places get the scrollbar.
+On by default (no switch: it is how framework apps already behave).
 
 ## Single bar
 
