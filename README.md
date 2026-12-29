@@ -1905,7 +1905,11 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   MT6639) take it out of ASUS's own Windows driver: the script downloads
   `DRV_WiFi_MTK_MT7925_27_TP_W11_64_V5706054_20260706R.zip` (24 MB, into `/data/local/tmp`, removed afterwards) from
   `dlcdnets.asus.com`, takes the 571349 bytes at offset 500236 of its `mtkwlan.dat` (build 20260611041233, sha256
-  `2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8`), and binds it like the Broadcom patches. A line
+  `2135f2c4220cfa6e8eb9fdf430517098c13b862a95844bbff0153240a768efa8`), and binds it like the Broadcom patches. ASUS's
+  ZIP ends with 256 bytes after the end record of its central directory (a signature), and Android's `unzip`
+  (libziparchive) refuses such an archive ("Invalid file") and writes nothing, so 20261228-1403 only logged "checksum
+  does not match" on every try. The script now cuts an archive back to the end of that record before it unzips it, and
+  logs unzip's message when the member does not come out whole. A line
   with a fifth column `zip:MEMBER:OFFSET:LENGTH` works that way; the first two columns are the id and the path under
   `/vendor/firmware`. `device.mk` adds its placeholder only while the linux-firmware tree has no such file, and the
   script skips a line whose file in the image is not empty. Kernel patch `0109` stops btmtk from resetting the
