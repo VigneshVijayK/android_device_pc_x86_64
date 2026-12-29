@@ -143,7 +143,8 @@ two that live outside the Android tree).
 | [PcSmartPointer](https://github.com/mateusseiboth/android_packages_apps_PcSmartPointer) | **Smart pointer** for the microG edition: shake the pointer or press Meta+G and act on what is under it, see [Smart pointer](#smart-pointer). Off by default. |
 | [PcScreensaver](https://github.com/mateusseiboth/android_packages_apps_PcScreensaver) | The screensaver: a clock and the person's photos (inherited by vendor/pc/ui). |
 | [PcDisplayCapture](https://github.com/mateusseiboth/android_packages_apps_PcDisplayCapture) | The screen picture Google's Magic Pointer asks for (gemini add-on), with the Googlebook's service names. Installed only with the add-on. |
-| [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, a way to end an app, and the wakelocks that keep the PC awake. |
+| [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, a way to end an app, and the wakelocks that keep the PC awake. Also the desktop widgets for CPU, memory, disk, network, battery and temperatures, see [Desktop widgets](#desktop-widgets). |
+| [PcWidgets](https://github.com/mateusseiboth/android_packages_apps_PcWidgets) | **Weather and agenda** desktop widgets: the weather from Open-Meteo for a place the person picks (nothing goes online before that), and the week's events from the calendars on the PC. See [Desktop widgets](#desktop-widgets). |
 | [PcDiagnostics](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics) | **Diagnostics**: live CPU, memory, storage, GPU (Intel and AMD), CPU idle states, battery (power and temperature) and network readings, and testers for the keyboard, touchpad, speakers, microphone, camera and more. In the Google apps edition it also has a Google certification page with the device ID (GSF) to register for the Play Store. |
 | [PcTextEditor](https://github.com/mateusseiboth/android_packages_apps_PcTextEditor) | **Text editor** for plain text files. |
 | [PcViewer](https://github.com/mateusseiboth/android_packages_apps_PcViewer) | **Viewer**, the default app for images, SVG, PDFs, text, audio and video. **Select text** (Ctrl+T) reads the words of a picture or screenshot offline with Tesseract (external/tesseract and external/leptonica forks), so they can be selected and copied; the English and Portuguese language files (about 6 MB) are downloaded only after the person agrees. |
@@ -4058,6 +4059,24 @@ drags and a click in its track moves a page. Both come from `PcUiCompose` in `ve
 already does something it keeps doing it: Files' list and grid draw a selection rectangle or drag files, the text
 editor and the text viewer select text, PDF pages select text or take the markup tools; those places get the scrollbar.
 On by default (no switch: it is how framework apps already behave).
+
+### Desktop widgets
+
+Long press on the desktop, **Widgets**: the Task Manager has CPU, memory, disk and network widgets (the value and a
+bar graph of the last 24 readings, twelve minutes), battery (charge, charging or time left, health from our health
+HAL) and temperatures (processor, graphics, disk, system, Wi-Fi and battery from hwmon, the hottest in the header).
+**Weather and agenda** (PcWidgets) has the weather (now, today's high and low and the next three days, from
+Open-Meteo, no account or key) and the agenda (the next seven days of events from the visible calendars). The weather
+asks for the place when it is added, the PC's location or a city found by name, and makes no network request before
+that; the agenda asks for the calendar permission when tapped. All widgets are resizable (below about 100 dp of height
+they keep only the value and one line), take the wallpaper colors and follow the light or dark theme. They are
+RemoteViews: Glance is in the prebuilts (1.3.0 alpha) but no app of the image uses it, and it would add WorkManager to
+each app for no gain here.
+Updates are kept low: the system widgets are redrawn every 30 seconds while the screen is on, from one reading for all
+of them, with an inexact alarm that does not wake the PC; with the screen off nothing is read (a check every 5
+minutes, and a redraw as soon as the screen comes back). Weather and agenda share a 15 minute timer of the same kind;
+the forecast is downloaded again once it is an hour old, only with the screen on. Every timer stops when no widget of
+its app is left. Nothing changes until a widget is placed.
 
 ## Single bar
 

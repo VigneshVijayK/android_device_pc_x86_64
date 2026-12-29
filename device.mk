@@ -644,8 +644,8 @@ PRODUCT_PACKAGES += \
 # Files (the file manager; DocumentsUI stays the system file picker), the clipboard history behind
 # the status bar's clipboard button, Printers & scanners (driverless printing and eSCL scanning; its
 # print service replaces AOSP's built-in one) and Disks (partitions, mounting, formatting, health,
-# with its root service pc-disksd), and Remote desktop (an RDP server, off until switched on in Settings >
-# System).
+# with its root service pc-disksd), Remote desktop (an RDP server, off until switched on in Settings >
+# System) and the weather and agenda desktop widgets (PcWidgets; the system widgets are in PcTaskManager).
 PRODUCT_PACKAGES += \
     PcClipboard \
     PcTaskManager \
@@ -656,7 +656,8 @@ PRODUCT_PACKAGES += \
     PcFiles \
     PcPrint \
     PcDisks \
-    PcRemote
+    PcRemote \
+    PcWidgets
 
 # ntfsresize (NTFS-3G; patches/external/ntfs-3g adds its cc_binary): Disks and the installer shrink Windows
 # partitions with it, to free space for LineageOS (#574).
