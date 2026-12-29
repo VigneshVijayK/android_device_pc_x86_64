@@ -1,0 +1,2 @@
+# App Lock password service of system_server (Settings > Privacy > App lock).
+app_lock_credential                       u:object_r:app_lock_credential_service:s0

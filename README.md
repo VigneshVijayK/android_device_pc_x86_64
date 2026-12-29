@@ -3566,6 +3566,25 @@ a Spectre mitigation (branch history injection) while it is loaded.
 With KernelSU running, pc-init sets `ro.pc.ksu=1` (in the ramdisk properties) and Settings hides Root access, so
 only KernelSU asks for root; with the switch off, Root access is back after the restart.
 
+## App lock
+
+Off by default. Settings > Privacy > App lock sets an app lock password, separate from the screen lock (at least 4 characters, so a PIN works),
+and a switch per app; opening a locked app asks for that password. Nothing changes until the password is set and an
+app is picked. The rest is AOSP 17's App Lock, turned on by `patches/vendor/lineage/0002-release-App-Lock-flags-on-cp2a.patch`
+(read-only flags `android.security.app_lock_apis` and `app_lock_core`, plus the removal of a locked app's shortcuts and
+widgets from the desktop):
+
+- **The password.** system_server's `app_lock_credential` service (`AppLockCredentialService`) keeps only a scrypt
+  hash and its salt in `/data/system/users/<user>/app_lock_credential.xml`. From the fifth wrong password in a row each
+  try waits 30 seconds, doubling up to an hour, also after a restart. Removing the password unlocks every app.
+- **Locking again.** An app locks again after it leaves the screen, after the delay picked in Lock again (right away,
+  5 seconds, 30 seconds, 1, 5 or 15 minutes, or only when the screen turns off), and every app locks when the screen
+  turns off or the device locks. AOSP never relocked for a person under a headless system user (the device locked
+  listener followed user 0); `TrustManagerService` now tells system_server about every user.
+- **No content in previews.** A locked app's tasks get app-theme snapshots (as with FLAG_SECURE), so Overview, the
+  taskbar's window preview, Alt+Tab and the starting window show no content; its notifications are redacted by AOSP.
+- **Linux apps** run in one Android app (pcwayland): locking it locks every Linux app.
+
 ## Desktop
 
 On top of the base system, the desktop is made by `vendor/pc/ui` and the `pc` branches of frameworks/base

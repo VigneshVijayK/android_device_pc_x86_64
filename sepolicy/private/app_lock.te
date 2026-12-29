@@ -1,0 +1,4 @@
+# App Lock password (frameworks/base AppLockCredentialService, binder "app_lock_credential"): system_server
+# publishes it, Settings (system_app) sets, changes and removes the password and picks the relock delay.
+type app_lock_credential_service, system_api_service, system_server_service, service_manager_type;
+allow system_app app_lock_credential_service:service_manager find;
