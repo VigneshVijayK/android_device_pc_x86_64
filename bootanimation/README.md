@@ -1,8 +1,9 @@
 # Boot animation
 
 `bootanimation.zip` is the boot animation of CapivaOS, the default from the 2026-12-29 OTA. `device.mk` copies it to
-`/product/media/capivaos-bootanimation.zip` and sets `ro.product.bootanim.file`, so the stock
-`/system/bin/bootanimation` plays it (pc-bootlog runs that binary while Settings > System > Boot log is off).
+`/product/media/capivaos-bootanimation.zip` and sets `ro.product.bootanim.file`, so pc-bootlog plays it (with the
+top line and the progress bar) while Settings > System > Boot log is off; the stock `/system/bin/bootanimation`
+plays it only when pc-bootlog cannot draw. Try a new zip on the PC with `bootlog/host_preview.sh` (ZIP=file).
 
 Source: the CapivaOS branding work, `~/android/branding/bootanimation/bootanimation.zip` on the owner's machine.
 Until that file landed, this was a copy of LineageOS's generated animation (`vendor/lineage/bootanimation`,

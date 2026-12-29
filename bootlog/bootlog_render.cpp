@@ -105,18 +105,6 @@ std::pair<int, int> sourceSpan(int i, int destination, int source) {
     return {begin, std::max(begin + 1, (i + 1) * source / destination)};
 }
 
-void drawHeader(Canvas& canvas, const Layout& layout, const Font& font, const FrameText& text) {
-    const Palette& palette = defaultPalette();
-    const int pad = font.cellWidth();
-    const int top = layout.header.top + (layout.header.height() - font.cellHeight()) / 2;
-    const int cols = layout.header.width() / font.cellWidth();
-    const int clockCols = static_cast<int>(decodeUtf8(text.clock).size());
-    font.draw(canvas, layout.header.left + pad, top, text.title, palette.title, Weight::kBold, cols);
-    const int clockX = layout.header.right - pad - clockCols * font.cellWidth();
-    font.draw(canvas, clockX, top, text.clock, palette.clock, Weight::kRegular, cols);
-    canvas.fill(layout.rule, palette.rule);
-}
-
 void drawLog(Canvas& canvas, const Layout& layout, const Font& font, const std::vector<Line>& lines) {
     const size_t shown = std::min(lines.size(), static_cast<size_t>(layout.logRows));
     int top = layout.log.top;
@@ -134,6 +122,22 @@ void drawBar(Canvas& canvas, const Rect& bar, int progress) {
 
 }  // namespace
 
+Rgb mixColor(Rgb from, Rgb to, uint8_t amount) {
+    return {mix(from.r, to.r, amount), mix(from.g, to.g, amount), mix(from.b, to.b, amount)};
+}
+
+void drawHeader(Canvas& canvas, const Rect& header, const Rect& rule, const Font& font, const FrameText& text,
+                const HeaderColors& colors) {
+    const int pad = font.cellWidth();
+    const int top = header.top + (header.height() - font.cellHeight()) / 2;
+    const int cols = header.width() / font.cellWidth();
+    const int clockCols = static_cast<int>(decodeUtf8(text.clock).size());
+    font.draw(canvas, header.left + pad, top, text.title, colors.title, Weight::kBold, cols);
+    const int clockX = header.right - pad - clockCols * font.cellWidth();
+    font.draw(canvas, clockX, top, text.clock, colors.clock, Weight::kRegular, cols);
+    canvas.fill(rule, colors.rule);
+}
+
 void Canvas::fill(Rect rect, Rgb color) {
     const int x0 = std::max(rect.left, 0), y0 = std::max(rect.top, 0);
     const int x1 = std::min(rect.right, width_), y1 = std::min(rect.bottom, height_);
@@ -145,6 +149,14 @@ void Canvas::blend(int x, int y, Rgb color, uint8_t alpha) {
     if (x < 0 || y < 0 || x >= width_ || y >= height_ || alpha == 0) return;
     const Rgb dst = at(x, y);
     pixels_[y * stride_ + x] = pack({mix(dst.r, color.r, alpha), mix(dst.g, color.g, alpha), mix(dst.b, color.b, alpha)});
+}
+
+void Canvas::copy(const uint32_t* source, const Rect& at, const Rect& clip) {
+    const int x0 = std::max({at.left, clip.left, 0}), y0 = std::max({at.top, clip.top, 0});
+    const int x1 = std::min({at.right, clip.right, width_}), y1 = std::min({at.bottom, clip.bottom, height_});
+    for (int y = y0; y < y1 && x0 < x1; ++y)
+        std::copy_n(source + static_cast<size_t>(y - at.top) * at.width() + (x0 - at.left), x1 - x0,
+                    pixels_ + static_cast<size_t>(y) * stride_ + x0);
 }
 
 Rgb Canvas::at(int x, int y) const {
@@ -176,6 +188,15 @@ void drawImage(Canvas& canvas, const Image& image, int x0, int y0) {
             const uint8_t* px = &image.rgba[(static_cast<size_t>(y) * image.width + x) * 4];
             canvas.blend(x0 + x, y0 + y, {px[0], px[1], px[2]}, px[3]);
         }
+}
+
+void flattenOnto(std::vector<uint32_t>& pixels, Rgb background) {
+    for (uint32_t& pixel : pixels) {
+        const auto alpha = static_cast<uint8_t>(pixel >> 24);
+        if (alpha == 255) continue;
+        const Rgb color{static_cast<uint8_t>(pixel), static_cast<uint8_t>(pixel >> 8), static_cast<uint8_t>(pixel >> 16)};
+        pixel = pack({mix(background.r, color.r, alpha), mix(background.g, color.g, alpha), mix(background.b, color.b, alpha)});
+    }
 }
 
 size_t glyphCount() {
@@ -286,7 +307,8 @@ const Palette& defaultPalette() {
 void drawFrame(Canvas& canvas, const Layout& layout, const Font& font, const std::vector<Line>& lines,
                const FrameText& text, const Image& logo, int progress) {
     canvas.fill({0, 0, canvas.width(), canvas.height()}, defaultPalette().background);
-    drawHeader(canvas, layout, font, text);
+    const Palette& palette = defaultPalette();
+    drawHeader(canvas, layout.header, layout.rule, font, text, {palette.title, palette.clock, palette.rule});
     drawLog(canvas, layout, font, lines);
     drawImage(canvas, logo, layout.logo.right - logo.width, layout.logo.bottom - logo.height);
     drawBar(canvas, layout.bar, progress);

@@ -1,4 +1,5 @@
-# Boot log: the live log instead of the boot animation (device/pc/pc_x86_64/bootlog).
+# pc-bootlog, the boot animation program (device/pc/pc_x86_64/bootlog): the boot animation zip with a progress bar,
+# or the live log (Settings > System > Boot log).
 # SurfaceFlinger starts "bootanim" with ctl.start after setting service.bootanim.exit=0;
 # WindowManager sets it to 1 and waits for the service to stop before it turns the screen on.
 # "override" replaces frameworks/base's /system/etc/init/bootanim.rc (system_ext is parsed after
