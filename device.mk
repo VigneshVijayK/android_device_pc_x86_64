@@ -217,6 +217,16 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2-0a5c-6420.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2-0a5c-6420.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM43142A0-0a5c-216d.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM43142A0-0a5c-216d.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2.hcd
+# The firmware of the Xbox Wireless Adapters (#704) is Microsoft's: pc-xone-firmware.sh takes it from Windows Update when an
+# adapter is plugged in, unpacks it with pc-cabextract (external/libmspack) and binds it over an empty placeholder here, one
+# per line of the script's table.
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/rootdir/pc-xone-firmware.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-xone-firmware.sh \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_02e6.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_02e6.bin \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_02fe.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_02fe.bin \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_02f9.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_02f9.bin \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_091e.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_091e.bin
+PRODUCT_PACKAGES += pc-cabextract
 # The MT7927's (MT6639) Bluetooth firmware (#665): MediaTek has not released it for redistribution, so linux-firmware has
 # only the chip's Wi-Fi files and pc-bt-firmware.sh takes it from ASUS's Windows driver. The placeholder goes in only
 # while the linux-firmware tree has no such file: an empty file where the kernel looks first would hide a .xz of it.
