@@ -3746,6 +3746,26 @@ widgets from the desktop):
   taskbar's window preview, Alt+Tab and the starting window show no content; its notifications are redacted by AOSP.
 - **Linux apps** run in one Android app (pcwayland): locking it locks every Linux app.
 
+## Smart pointer
+
+Off by default (microG edition). Smart pointer in the Mouse and the Touchpad settings turns it on; then shake the
+pointer, or press Meta+G (or any key bound to "Contextual cursor" in the keyboard shortcuts), and the screen freezes
+and dims. Click what you want, or drag over an area, and pick an action: copy, search, translate, define, share and
+the text apps for text; open, copy or share a link; copy, save (Pictures/Smart pointer), share or read the text of an
+image or area; open with or share the file the app in front has open. Up to 10 things at once; Esc, the same shake
+or key, or a click on nothing closes it. An assistant is optional: a server with the OpenAI chat completions protocol
+on the computer or the network (llama.cpp, Ollama) adds suggestions and a prompt; without one the rest works. It is
+the open counterpart of the Googlebook's Magic Pointer, which needs Gemini.
+
+SystemUI's AOSP shake detector and the Meta+G gesture (`contextualcursor/`, flag
+`enable_contextual_cursor_desktop_entrypoints`, also on for PC) send a broadcast to the app in the person's user
+while `pc_smart_pointer_enabled` is 1; the app asks the contextual search service (AOSP, Circle to Search's plumbing)
+for the screenshot and the text of the windows on screen, and the service starts it with them because
+`editions/PcSmartPointerFrameworkOverlay` names it the contextual search app. The Google apps edition leaves that
+overlay off and hides the app (`addons/make_addon.py` SMART_POINTER_PATHS); its Magic Pointer is Google's, and
+SystemUI opens Google's pointer first when it is installed, so one gesture never opens two pointers. Details:
+packages/apps/PcSmartPointer/README.md.
+
 ## Desktop
 
 On top of the base system, the desktop is made by `vendor/pc/ui` and the `pc` branches of frameworks/base

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Smart pointer gets what the contextual search service collects (screenshot, text of the windows on screen).
+     The service starts it only when it is asked to (Smart pointer itself, after SystemUI's shake or Meta+G); the
+     contextual search key path of Launcher3 needs a Google feature the microG edition does not have. -->
+<resources>
+    <string name="config_defaultContextualSearchPackageName" translatable="false">org.lineageos.pcsmartpointer</string>
+</resources>
