@@ -2741,7 +2741,7 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
 
 ### Tested devices
 
-What people reported on real PCs up to 2026-12-28, with releases up to 20261227-2101. The newest report of
+What people reported on real PCs up to 2026-12-29, with releases up to 20261228-1403. The newest report of
 each device counts.
 
 ✅ works, confirmed on that device | ⚠️ works in part, see the notes | 🔧 a fix was made, not confirmed on that
@@ -2754,13 +2754,14 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Acer Chromebook Spin 11 R751T (Celeron N3350, HD 500) | ✅ | ✅ | ✅ | · | ✅ | ✅ | ✅ | · | · | ✅ | · | · | ✅ | · | [#59](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/59), [#85](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/85), [#86](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/86), [#90](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/90), [#91](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/91), [#304](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/304), [#311](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/311), [PcLogin#1](https://github.com/mateusseiboth/android_packages_apps_PcLogin/issues/1), [PcInstaller#1](https://github.com/mateusseiboth/android_packages_apps_PcInstaller/issues/1) |
 | Acer Aspire Lite AL15-41 (Ryzen 5 5625U) | · | · | ✅ | · | · | · | · | · | · | · | · | · | · | · | [#266](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/266) |
 | Acer Veriton X4110G desktop (AMD A8 PRO-7600B, Radeon R7) | ✅ | · | 🔧 | · | · | · | · | · | · | · | · | · | · | · | [#429](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/429) |
+| Acer TravelMate P414 (Flute_ADP, i5-1240P, Realtek ALC256, Intel AX211) | ✅ | · | · | ✅ | · | ✅ | · | 🔧 | · | · | · | · | · | · | [#691](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/691) |
 | Acer Aspire Vero AV16-71P (SoundWire speakers) | ✅ | · | · | · | ✅ | ✅ | · | · | · | · | · | · | · | · | [#457](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/457) |
 | Acer Aspire 3 A315-59 (Intel 12th gen) | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | · | [#498](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/498) |
 | Acer Nitro V15-41 (Ryzen 7 7735HS, GeForce RTX 4050) | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#590](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/590) |
-| Acer Chromebook Spin 311 R721T (AMD Stoney Ridge, DA7219 + MAX98357A) | ✅ | · | · | · | · | 🔧 | 🔧 | · | · | · | · | · | · | · | [#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671) |
+| Acer Chromebook Spin 311 R721T (AMD Stoney Ridge, DA7219 + MAX98357A) | ✅ | · | · | · | · | ✅ | ✅ | · | · | · | · | · | · | · | [#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671) |
 | Apple MacBook Pro 7,1 (Core 2 Duo P8600) | ❌ | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
 | Apple MacBook 5,3 (Core 2 Duo) | ❌ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#158](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/158) |
-| Apple MacBook 10,1 (12" 2017, Cirrus CS4208, Apple NVMe 106b:2003) | ✅ | · | · | ⚠️ | · | ⚠️ | · | · | · | 🔧 | · | 🔧 | · | · | [#676](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/676), [#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677), [#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678) |
+| Apple MacBook 10,1 (12" 2017, Cirrus CS4208, Apple NVMe 106b:2003) | ✅ | · | · | ⚠️ | · | ⚠️ | · | · | · | ✅ | · | ✅ | · | · | [#676](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/676), [#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677), [#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678) |
 | Apple MacBook Air 7.2 (i7-5650U, Cirrus CS4208) | ✅ | · | · | ✅ | · | ✅ | ✅ | ✅ | · | · | · | ✅ | 🔧 | · | [#161](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/161), [#184](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/184), [#185](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/185), [#186](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/186), [#219](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/219), [#275](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/275), [#325](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/325), [#326](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/326), [#327](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/327), [#344](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/344), [#408](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/408), [#491](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/491) |
 | Apple MacBook Pro 15" Late 2013 (Intel HD 4000 + NVIDIA, Broadcom BCM43602, `apple_gmux.igd=1`) | ✅ | ✅ | ✅ | ✅ | · | ✅ | · | · | · | · | · | · | · | · | [#99](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/99), [#100](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/100), [#277](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/277), [#439](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/439) |
 | Apple MacBook Pro Late 2013 (4 GB) | · | · | · | · | · | · | · | · | · | · | · | ⚠️ | · | · | [#326](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/326) |
@@ -2774,7 +2775,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | ASUS X454Y (AMD A8-7410, Radeon R5) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ | · | ✅ | ✅ | ✅ | · | · | [#279](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/279) |
 | ASUS Transformer T100TA (Bay Trail, 32-bit UEFI) | ✅ | · | · | ✅ | ✅ | ✅ | ✅ | ❌ | · | ✅ | · | · | · | · | [#288](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/288), [#350](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/350) |
 | ASUS Transformer T100HAN (Cherry Trail Atom) | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | · | [#422](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/422) |
-| ASUS ROG Flow Z13 2025 (Ryzen AI Max+ 395) | ✅ | ⚠️ | ⚠️ | · | · | · | · | ✅ | · | ✅ | · | ✅ | ✅ | · | [#230](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/230), [#351](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/351), [#486](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/486), [#616](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/616), [#624](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/624), [#681](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/681) |
+| ASUS ROG Flow Z13 2025 (GZ302EA, Ryzen AI Max+ 395) | ✅ | ⚠️ | ⚠️ | · | · | · | · | ⚠️ | · | ✅ | · | ✅ | ✅ | · | [#230](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/230), [#351](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/351), [#486](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/486), [#616](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/616), [#624](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/624), [#681](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/681), [#685](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/685) |
 | ASUS Vivobook 16 X1607CA (Core Ultra 5 225H, Arrow Lake-H) | ✅ | ✅ | 🔧 | · | · | · | · | · | · | · | · | · | · | · | [#215](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/215) |
 | ASUS E402NA (Celeron Apollo Lake, ELAN1200 touchpad) | ✅ | · | · | · | · | · | · | · | · | ✅ | · | ✅ | · | · | [#301](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/301) |
 | ASUS Vivobook Pro 15 K6502HC (i9-11900H, Iris Xe + GeForce RTX 3050) | ✅ | · | · | · | · | 🔧 | · | · | · | ❌ | · | ⚠️ | · | · | [#552](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/552) |
@@ -2792,7 +2793,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Dell Chromebook 11 3189 (Celeron, Elan touchpad, RT5650 audio) | ✅ | · | · | · | · | ✅ | ✅ | ❌ | · | 🔧 | · | · | · | · | [#394](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/394), [#395](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/395), [#396](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/396), [#397](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/397), [#431](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/431), [#433](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/433), [#547](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/547), [#548](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/548) |
 | Dell Latitude 3380 (i5-7200U, UHD 620, Qualcomm QCA9377 Wi-Fi and Bluetooth) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | n/a | ✅ | ✅ | ✅ | [#146](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/146), [#502](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/502) |
 | Dell Latitude E5250 (i7-5600U, HD 5500, Ethernet) | ✅ | ✅ | · | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ | · | · | · | · | [#332](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/332), [#338](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/338), [#392](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/392) |
-| Dell Latitude E6430 (i5 3rd gen, HD 4000, ALPS DualPoint touchpad, Broadcom BCM43228) | ✅ | · | · | ✅ | · | · | · | · | · | ✅ | · | ⚠️ | · | · | [#367](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/367), [#376](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/376), [#403](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/403), [#436](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/436), [#532](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/532), [#593](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/593) |
+| Dell Latitude E6430 (i5 3rd gen, HD 4000, ALPS DualPoint touchpad, Broadcom BCM43228) | ✅ | · | · | ✅ | · | · | · | · | · | ✅ | · | ⚠️ | · | · | [#367](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/367), [#376](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/376), [#403](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/403), [#436](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/436), [#532](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/532), [#593](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/593), [#696](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/696) |
 | Dell Vostro 3420 (i5-1235U, Iris Xe + MX550, Cirrus CS8409 audio) | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ | · | ✅ | ✅ | ✅ | [#27](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/27), [#53](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/53), [#72](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/72) |
 | Dell Latitude 7420 (i5-1145G7, Iris Xe, ALC289, DW5829e Snapdragon X20 LTE) | ✅ | ✅ | · | ✅ | · | 🔧 | ✅ | ✅ | · | · | · | · | · | · | [#94](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/94), [#97](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/97), [#118](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/118), [#141](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/141), [#161](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/161), [#172](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/172), [#313](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/313), [#331](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/331) |
 | Dell Latitude 7440 (DW5829e Snapdragon X20 LTE) | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#94](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/94) |
@@ -2814,7 +2815,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Dell Latitude E6410 (i5-520M, NVIDIA NVS 3100M on nouveau) | ✅ | ⚠️ | · | · | · | ✅ | · | · | · | · | · | · | · | · | [#588](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/588) |
 | Dell OptiPlex 7010 desktop (i5-3470, Barrot USB Bluetooth dongle) | ✅ | · | · | · | ✅ | · | · | · | n/a | · | n/a | · | n/a | · | [#459](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/459) |
 | Dell Latitude E5570 (i7-6600U, HD 520 + AMD Radeon) | ✅ | ✅ | · | · | · | · | · | · | · | ⚠️ | · | · | · | · | [#606](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/606) |
-| Dell Vostro 3501 (i3-1005G1) | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#670](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/670) |
+| Dell Vostro 3501 (i3-1005G1) | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#670](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/670), [#694](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/694) |
 | Exo Winart WP13 2-in-1 (Celeron N4020) | ✅ | · | · | ⚠️ | ❌ | ❌ | ❌ | · | ❌ | ⚠️ | ✅ | ⚠️ | · | · | [#291](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/291) |
 | Fujitsu Arrows Tap Q739 (i5-8365U, UHD 620, Intel AC9560) | ✅ | ✅ | ✅ | ⚠️ | ✅ | · | · | · | ✅ | · | ✅ | · | · | · | [#78](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/78) |
 | Fujitsu Lifebook U9311X (360-degree convertible) | ✅ | · | · | · | · | · | · | · | · | · | ❌ | · | · | · | [#414](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/414) |
@@ -2877,11 +2878,12 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Lenovo IdeaPad MIIX 510-12ISK (i3-6100U, HD 520, IPU3 cameras) | ✅ | ✅ | ✅ | · | ✅ | · | · | ❌ | ⚠️ | · | ⚠️ | ✅ | · | · | [#553](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/553), [#566](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/566), [#600](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/600), [#646](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/646), [#651](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/651) |
 | Lenovo Legion 5 17ACH6H (Ryzen, Radeon + GeForce RTX 3060) | ✅ | ✅ | ⚠️ | · | · | · | · | · | · | · | · | · | · | · | [#542](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/542), [#565](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/565), [#567](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/567), [#596](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/596) |
 | Lenovo Chromebook 500e Gen 2 (Phaser360, Celeron N4120) | ✅ | · | · | · | ✅ | ✅ | ✅ | · | · | · | · | · | · | · | [#513](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/513), [#514](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/514), [#555](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/555) |
+| Lenovo Chromebook 500e Yoga Gen 4 (Pujjo, RT5682) | ✅ | · | · | · | · | ❌ | · | · | · | · | · | · | · | · | [#686](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/686) |
 | Lenovo LOQ (i5-13420H, GeForce RTX 3050) | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | · | [#494](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/494) |
 | Lenovo ThinkPad X12 Detachable (i5-1130G7) | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#494](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/494) |
 | Lenovo IdeaPad Slim 5 14AGP11 (Ryzen AI 7 445, Conexant SN6140) | ✅ | · | · | · | · | · | 🔧 | · | · | · | · | · | · | · | [#650](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/650) |
 | Lenovo G480 | ⚠️ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#574](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/574) |
-| Lenovo ThinkPad P14s Gen 6 (21QU, Core Ultra 7 265H, Intel Arc graphics) | ✅ | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | [#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661) |
+| Lenovo ThinkPad P14s Gen 6 (21QU, Core Ultra 7 265H, Intel Arc graphics) | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661) |
 | Lenovo IdeaPad 330-14IKB (Core i3 7th gen) | ✅ | · | · | · | ⚠️ | · | ✅ | · | · | · | · | · | · | · | [#663](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/663) |
 | Lenovo ThinkPad T14 Gen 1 AMD (Ryzen 5 PRO 4650U) | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#667](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/667), [#668](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/668) |
 | MECHREVO Jiaolong X6xR55xK-B2 (Ryzen 9 8940HX, Radeon 610M + GeForce RTX 5060 Laptop) | ⚠️ | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | [#682](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/682) |
@@ -2911,7 +2913,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Tecno MEGABOOK K16 (Ryzen 5 5625U, Realtek RTL8822CE) | ✅ | · | · | · | · | 🔧 | · | · | · | · | · | ❌ | · | · | [#585](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/585), [#603](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/603) |
 | Toshiba Portégé Z20t-C (detachable dock, two batteries) | ✅ | · | · | · | · | · | · | · | · | ✅ | · | · | 🔧 | · | [#557](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/557), [#581](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/581), [#582](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/582) |
 | Valve Steam Deck (Jupiter) | ✅ | ⚠️ | · | · | 🔧 | ✅ | ✅ | · | ✅ | · | 🔧 | · | · | · | [#283](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/283), [#300](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/300), [#434](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/434), [#580](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/580) |
-| Xiaomi Mi Pad 2 (Atom x5-Z8500, Broadcom BCM4356) | ✅ | ✅ | · | ✅ | ⚠️ | 🔧 | · | · | · | · | · | · | 🔧 | · | [#73](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/73), [#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579) |
+| Xiaomi Mi Pad 2 (Atom x5-Z8500, Broadcom BCM4356) | ✅ | ✅ | · | ✅ | ⚠️ | 🔧 | 🔧 | · | · | · | · | · | 🔧 | · | [#73](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/73), [#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579) |
 | Desktop, i7-7700K + Radeon RX 5500 XT | ✅ | ✅ | · | · | · | · | · | · | n/a | · | n/a | · | n/a | · | [#11](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/11), [#282](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/282) |
 | Desktop, Gigabyte A520M K V2 (Ryzen 5 5600G, Radeon Vega, ALC897, RTL8111), two monitors | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ⚠️ | n/a | · | · |
 | Desktop, Gigabyte B550M AORUS ELITE (Ryzen 7 5800X, Radeon RX 7600, ALC897, RTL8111) | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ✅ | n/a | ✅ | · |
@@ -2926,14 +2928,14 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Desktop, Radeon RX 570 | ⚠️ | 🔧 | · | · | · | · | · | · | n/a | · | n/a | · | n/a | · | [#504](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/504) |
 | Desktop, ASUS P8H61-M LX3 (i5-3450, Radeon HD 5670 or GeForce GT 640), legacy BIOS | ✅ | ⚠️ | · | · | · | · | · | · | n/a | · | n/a | · | n/a | n/a | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519) |
 | Desktop, Gigabyte H610M K DDR4 (i5-12400F, GeForce GT 730), two monitors | ✅ | ⚠️ | · | · | · | · | · | · | n/a | · | n/a | · | n/a | · | [#669](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/669) |
-| Desktop, ASUS ROG Crosshair X870E Glacial (Ryzen 9 9950X3D, Radeon graphics over USB4, MediaTek MT7927) | ✅ | ✅ | · | · | 🔧 | · | · | · | n/a | · | n/a | · | n/a | ✅ | [#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665) |
+| Desktop, ASUS ROG Crosshair X870E Glacial (Ryzen 9 9950X3D, Radeon graphics over USB4, MediaTek MT7927) | ✅ | ✅ | · | ✅ | 🔧 | · | · | · | n/a | · | n/a | · | n/a | ✅ | [#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665) |
 | Desktop, i5-3330 + Radeon HD 7000 series (HD 2500 on the CPU) | ✅ | · | · | · | · | · | · | · | n/a | · | n/a | · | n/a | · | [#631](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/631) |
-| VMware Workstation 16, 17 and 26H1 (3D acceleration on) | ✅ | ✅ | 🔧 | · | · | ⚠️ | · | · | · | ⚠️ | · | · | · | · | [#7](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/7), [#22](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/22), [#50](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/50), [#51](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/51), [#70](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/70), [#212](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/212), [#442](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/442), [#443](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/443), [#607](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/607), [#672](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/672) |
+| VMware Workstation 16, 17 and 26H1 (3D acceleration on) | ✅ | ✅ | ⚠️ | · | · | ⚠️ | · | · | · | ⚠️ | · | · | · | · | [#7](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/7), [#22](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/22), [#50](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/50), [#51](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/51), [#70](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/70), [#212](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/212), [#442](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/442), [#443](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/443), [#607](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/607), [#672](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/672), [#690](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/690) |
 | Oracle VirtualBox 7.2 (VMSVGA, 3D acceleration on) | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#34](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/34), [#211](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/211) |
 | QEMU/KVM (`virtio-vga-gl`, OVMF) | ✅ | ✅ | ⚠️ | · | · | · | · | · | 🔧 | · | · | · | · | ✅ | [#159](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/159), [#169](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/169) |
 | Proxmox VM (Standard VGA or VirtIO-GPU) | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#358](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/358) |
 | TrueNAS VM | ✅ | · | · | n/a | n/a | · | · | n/a | n/a | · | n/a | · | n/a | · | [#358](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/358) |
-| Microsoft Hyper-V (Generation 1 and 2) | ✅ | ✅ | · | · | · | · | · | · | · | 🔧 | · | · | · | · | [#202](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/202), [#594](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/594) |
+| Microsoft Hyper-V (Generation 1 and 2) | ✅ | ✅ | · | · | · | · | · | · | · | ⚠️ | · | · | · | · | [#202](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/202), [#594](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/594) |
 
 Notes:
 
@@ -2961,18 +2963,22 @@ Notes:
   tap-to-click are confirmed on 20261203. On battery the CPU no longer drops to 398 MHz (confirmed on 20261219-0922).
   The internal eMMC is no longer taken as an SD card ([#85](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/85), [#304](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/304), [#311](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/311)).
 - **Acer Chromebook Spin 311 R721T**: only HDMI audio played because the I2S driver did not load. 20261227-2101 loads
-  it and makes the built-in card card 0, but nothing played because the HAL asked the ACP for 4 periods and it takes 2.
-  The next update opens it with 2, not confirmed ([#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671)).
+  it and makes the built-in card card 0, and 20261228-1403 opens it with the 2 periods the ACP takes: the speakers and
+  the microphone work, confirmed ([#604](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/604), [#671](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/671)).
+- **Acer TravelMate P414**: the speakers play, but quieter than on Windows, which adds its own sound enhancement; every
+  level is already at the top. Shopee's face check could not open the camera; the fix (recording profiles for the old
+  camera API) is a test patch and the next update, not confirmed. Higgs Domino closes itself at its login screen after
+  checking the device ([#691](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/691)).
 - **Apple MacBook Pro 7,1 and MacBook 5,3**: the Core 2 Duo has no SSE4.2, so `init` stops at its first such
   instruction (see Hardware support, Processor). Not supported ([#158](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/158)).
 - **Apple MacBook Air 7.2**: speakers and microphone work since the CS4208 fix (20261209-1019). The FaceTime HD
   camera works after the firmware download ([#185](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/185)). Sleep works on 20261217-1600 ([#326](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/326)). A worn battery stopped
   at 71%; from 20261218-1727 the level counts against its current size, not confirmed ([#408](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/408)).
 - **Apple MacBook 10,1**: the headphones work and the speakers are silent. Their TDM amplifier needs a driver that
-  mainline does not have, and it plays at 44.1 kHz only. A click on the trackpad restarted the system and two-finger
-  scroll did not work, the `applespi` fix comes in the next update. Every suspend hung while the Apple NVMe went into
-  D3cold. The next update keeps it out of D3cold with deep sleep as the default. In deep sleep the BCM4350 Wi-Fi was
-  lost once in 26 suspends until a restart ([#676](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/676), [#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677), [#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678)).
+  mainline does not have, and it plays at 44.1 kHz only. Since 20261228-1403 a click on the trackpad no longer restarts
+  the system, and two-finger scroll and three- and four-finger gestures work (`applespi`). Deep sleep works without
+  extra settings, with the lid and from the menu: the Apple NVMe stays out of D3cold. In deep sleep the BCM4350 Wi-Fi
+  was lost once in 26 suspends until a restart, still open ([#676](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/676), [#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677), [#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678)).
 - **Apple MacBook Pro 15" Late 2013** (HD 4000 + NVIDIA): boots from the installed disk with `apple_gmux.igd=1`,
   built in since 20261212-1256. Sound, restart and shutdown work on the Intel GPU ([#277](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/277)). The BCM43602 Wi-Fi works
   ([#100](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/100)). Protected video in Chrome works since 20261224-0800 ([#439](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/439)).
@@ -3000,7 +3006,11 @@ Notes:
 - **ASUS ROG Flow Z13 2025**: sleep reaches S0i3 and the battery lasts well. A second monitor works. Three- and
   four-finger swipes switch desks on 20261227-2101 (four fingers with Settings > System > Touchpad > Four-finger swipe
   switches desks). YouTube in Chrome goes blurry when the quality changes. Video drew a lot of power because the
-  display woke on every refresh and the chosen rate was also the minimum (180 Hz), fix in the next update ([#681](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/681)).
+  display woke on every refresh and the chosen rate was also the minimum (180 Hz). 20261228-1403 draws less power
+  for video. After a long idle the screen stuttered at a very low refresh rate, and turning variable refresh off froze
+  it; the Panel Replay fix (`kernel/patches/0119`) is in the next update, not confirmed. The front camera works in Meet
+  and Teams. The rear camera goes through AMD's camera processor (ISP 4.1), which has no driver yet, so apps that need a
+  rear camera, such as ChatGPT's QR scanner, cannot use it ([#685](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/685)) ([#681](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/681)).
   One owner found the system slow after the 20261222 updates, logs asked ([#486](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/486), [#624](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/624)).
 - **ASUS Vivobook 16 X1607CA**: hardware video showed a green picture. The fix is in 20261208-1001, not confirmed.
   `setprop persist.vendor.pc.hwvideo 0` decodes in software ([#215](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/215)).
@@ -3040,7 +3050,9 @@ Notes:
   Copying to the eMMC and the SD card fails in Files, a USB stick works ([#543](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/543)).
 - **Dell Latitude E6430**: Wi-Fi uses Broadcom's `wl` driver since 20261224-2034. Use WPA2 with AES, since WPA with
   TKIP stops at 54 Mbps ([#532](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/532)). The ALPS filter of 20261218-0710 fixed the shaking pointer ([#403](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/403)). Asleep, only Clock
-  alarms wake it since 20261226-1213, but the fan keeps spinning ([#593](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/593)).
+  alarms wake it since 20261226-1213, but the fan keeps spinning ([#593](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/593)). On 20261228-1403 it never
+  went to sleep with a USB mouse plugged in: the USB controller refused every try (`xhci_hcd 0000:00:14.0: PM: failed
+  to suspend: error -16`), still open ([#696](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/696)).
 - **Dell Latitude 3380**: Bluetooth, sound in games and video work ([#146](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/146)). Google's Camera works with its 16:9
   webcam since 20261222-0922 ([#502](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/502)).
 - **Dell Latitude 7420**: the restart loop is fixed. The speakers were silent after boot until `pc-mixer 0` was run.
@@ -3152,6 +3164,8 @@ Notes:
   ([#435](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/435)). A second owner stopped at "cannot mount system.img" with the same ISO, no logs ([#618](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/618)).
 - **Lenovo IdeaPad Flex 5i Chromebook Gen 6**: hangs at "pc-init: looking for install folder lineage". No logs
   ([#610](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/610)).
+- **Lenovo Chromebook 500e Yoga Gen 4** (Pujjo, RT5682): the built-in speakers play only static, still open; a log
+  of the stock setup is asked ([#686](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/686)).
 - **Lenovo V570c**: it shut down during boot because the battery read 0%, and installed with the battery removed.
   No low battery shutdown while charging since 20261211-1911, not confirmed ([#284](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/284)).
 - **Lenovo ThinkBook 21DM**: sleeps in S3. The freeze when the second SSD did not answer is fixed ([#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121), [#351](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/351)).
@@ -3166,7 +3180,7 @@ Notes:
 - **Lenovo G480**: the live system did not find the USB stick until it was plugged again. The stick reset and the
   install fixes (Resize button) are in 20261226-1213, not confirmed ([#574](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/574)).
 - **Lenovo ThinkPad P14s Gen 6**: the screen went black for a moment when it switched between 60 and 120 Hz while
-  typing, fix in the next update ([#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661)).
+  typing. Fixed in 20261228-1403, confirmed ([#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661)).
 - **Lenovo IdeaPad 330-14IKB**: Bluetooth media audio (A2DP) and the built-in microphone work. The microphone of a
   Bluetooth headset (HFP) records nothing, logs on 20261227-2101 asked ([#663](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/663)).
 - **Lenovo ThinkPad T14 Gen 1 AMD**: the live system runs. The Synaptics `06cb:00bd` fingerprint reader and face
@@ -3209,7 +3223,9 @@ Notes:
   IPU3 cameras did not work on 20261209, and the IPU3 support of 20261219-0922 is not tested here. The LTE modem
   connects since 20261209-2232 ([#238](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/238)).
 - **Microsoft Surface Go 4**: install on the internal UFS storage works since 20261220-1618 ([#446](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/446)). Both cameras
-  give a picture since 20261225-1604, softer than on Windows, and the front one flashes green in video calls ([#558](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/558)).
+  give a picture since 20261225-1604, softer than on Windows. Since 20261228-1403 video calls no longer flash green or
+  freeze, and the rear picture is no longer upside down in portrait. On that build the front camera's colors are wrong
+  and it gives no picture in a Facebook web call; the fix is a test patch, not confirmed. Rear autofocus is still open ([#558](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/558)).
   The microphone and sensor fixes are not confirmed. The taskbar was missing with the default boot entry
   ([#21](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/21), closed without more information).
 - **Microsoft Surface Go 1 LTE**: auto-rotate works and LTE data works on 20261220-1618. Both cameras take photos,
@@ -3248,7 +3264,7 @@ Notes:
   firmware left off and that no port of the VBT uses. Fixed in 20261225-1604, confirmed. Wi-Fi works. Bluetooth
   loads its firmware and finds LE devices, but a classic scan finds nothing, still open. The firmware download
   tries jsDelivr when raw.githubusercontent.com fails, the battery gauge loads at boot, and sound (speakers through
-  the two TFA9890 amplifiers, headphones, microphones) comes with a machine driver, all in the next update, not
+  the two TFA9890 amplifiers, headphones, microphones) comes with a machine driver, all in 20261228-1403, not
   confirmed ([#579](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/579)).
 - **Desktop with the RX 5500 XT**: typing in windows left them blank until an update fixed it ([#282](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/282)).
 - **Desktop with the A520M K V2**: our own test PC. The picture lagged on the HDMI monitor with two monitors
@@ -3275,14 +3291,16 @@ Notes:
   1366x768. The MSI on HDMI stays dark, logs being checked. Task Manager shows no GPU use on the GT 730. The next
   update adds NVIDIA reclocking and NVK for older cards as options ([#669](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/669)).
 - **Desktop with the ROG Crosshair X870E Glacial**: boots with Secure Boot on, the Radeon graphics drive the monitor
-  over USB4 and Ethernet works. Bluetooth on the MediaTek MT7927 did not turn on without its firmware, and the next
-  update downloads it from ASUS's driver ([#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665)).
+  over USB4, and Wi-Fi and Ethernet work. Bluetooth on the MediaTek MT7927 did not turn on without its firmware. The
+  download from ASUS's driver in 20261228-1403 still failed (Android's unzip refused ASUS's signed ZIP); the fix is a
+  test patch and the next update, not confirmed ([#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665)).
 - **Desktop with the i5-3330 and Radeon HD 7000**: runs, nothing else reported ([#631](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/631)).
 - **VMware**: works since 20261130-0804 with 3D acceleration on. Keep `vmmouse.present = "FALSE"` in the `.vmx`.
   The hdaudio sound is much better since 20261208-0310 ([#212](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/212)). On one VM the system sounds are very quiet after boot
   ([#607](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/607)). If Ethernet gets an address but no traffic, `settings put global captive_portal_mode 0` as root helps
-  ([#443](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/443)). Playing a video with a software decoder (HEVC in Chrome) crashed SurfaceFlinger, fix in the
-  next update ([#672](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/672)).
+  ([#443](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/443)). Since 20261228-1403 a video with a software decoder no longer crashes SurfaceFlinger.
+  HEVC in Chrome can still stutter before it plays, and the VM froze a few times while the display waited on the GPU,
+  still open ([#672](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/672), [#690](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/690)).
 - **VirtualBox 7.2**: reaches the desktop with VMSVGA and 3D acceleration on ([#34](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/34)). In live mode give it 4 GB of RAM
   or more. Set the pointing device to "PS/2 Mouse". With 3D off it draws in software
   ([Software graphics](#software-graphics)), slowly.
@@ -3330,7 +3348,7 @@ Motherboards:
 |---|---|---|---|---|
 | ASRock A620M-HDV/M.2 | AMD A620 | Ryzen | Desktop since 20261219-0922 with a GeForce RTX 4060 | [#424](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/424) |
 | ASUS P8H61-M LX3 | Intel H61 | i5-3450 | Boots with legacy BIOS. HDMI on a Radeon HD 5670 works, a GeForce GT 640 shows a pixelated picture | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519) |
-| ASUS ROG Crosshair X870E Glacial | AMD X870E | Ryzen 9 9950X3D | Boots with Secure Boot, Ethernet works. MT7927 Bluetooth 🔧 | [#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665) |
+| ASUS ROG Crosshair X870E Glacial | AMD X870E | Ryzen 9 9950X3D | Boots with Secure Boot, Wi-Fi and Ethernet work. MT7927 Bluetooth 🔧 | [#665](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/665) |
 | Gigabyte A520M K V2 | AMD A520 | Ryzen 5 5600G | Our test PC. Video, sound (ALC897) and Ethernet work, deep sleep wakes by itself | · |
 | Gigabyte B460M DS3H | Intel B460 | i5-10400 | With two HDMI cables the normal entry loses the signal, `nouveau.modeset=0` starts | [#437](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/437) |
 | Gigabyte B550M AORUS ELITE | AMD B550 | Ryzen 7 5800X | Our PC. Video, sound, Ethernet, sleep and Secure Boot work | · |
@@ -3357,6 +3375,7 @@ Processors:
 | Core i5-10400 | 10th gen (Comet Lake) | Desktops | Boots | [#437](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/437), [#561](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/561) |
 | Core i5-1135G7, i9-11900H | 11th gen (Tiger Lake) | Lenovo IdeaPad Flex 5 14ITL05, ASUS Vivobook Pro 15 K6502HC | Boot | [#648](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/648), [#552](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/552) |
 | Core i5-1235U | 12th gen (Alder Lake) | Lenovo ThinkBook 21DM | Boots | [#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121) |
+| Core i5-1240P | 12th gen (Alder Lake) | Acer TravelMate P414 | Boots | [#691](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/691) |
 | Core i5-12400F | 12th gen (Alder Lake) | Desktop, H610M K DDR4 | Boots | [#669](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/669) |
 | Core i3-1315U | 13th gen (Raptor Lake) | MSI Modern 15 F13MG | Boots | [#505](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/505) |
 | Core i5-14600KF | 14th gen (Raptor Lake) | Desktop | Restarted in a loop with Intel Speed Shift off in the BIOS, fixed in 20261223-0927 | [#533](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/533) |
@@ -3403,7 +3422,8 @@ Graphics:
 | Intel Iris Xe (Alder Lake, `8086:46a8`) | i915 | Lenovo ThinkBook 21DM | Draws | [#121](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/121) |
 | Intel Graphics (Raptor Lake-U, `8086:a7a9`) | i915 | MSI Modern 15 F13MG | Draws. YouTube AV1 breaks into blocks for a moment with hardware decoding, open | [#472](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/472), [#505](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/505) |
 | Intel Graphics (Alder Lake-N, `8086:46d0`) | i915 | Surface Go 4 | Draws | [#558](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/558) |
-| Intel Arc (Arrow Lake-H, `8086:7d51`) | i915 | Lenovo ThinkPad P14s Gen 6 | Draws. Went black for a moment between 60 and 120 Hz 🔧 | [#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661) |
+| Intel Graphics (Alder Lake-P, `8086:4626`) | i915 | Acer TravelMate P414 | Draws | [#691](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/691) |
+| Intel Arc (Arrow Lake-H, `8086:7d51`) | i915 | Lenovo ThinkPad P14s Gen 6 | Draws. No longer goes black between 60 and 120 Hz since 20261228-1403 | [#661](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/661) |
 | Intel Graphics (Lunar Lake, `8086:64a0`) | xe | Surface Laptop 7 for Business | Draws, hardware video works | [#562](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/562), [#576](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/576) |
 | AMD Radeon HD 5670 | radeon | Desktop, P8H61-M LX3 | HDMI works since 20261223-0927 | [#519](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/519) |
 | AMD Radeon HD 7000 series | · | Desktop, i5-3330 | Runs, nothing else reported | [#631](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/631) |
