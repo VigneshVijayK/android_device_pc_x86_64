@@ -26,6 +26,10 @@ system_restricted_prop(pc_gpu_settings_prop)
 # which turns the inter-region ABI choice into ro.berberis.flags before zygote starts (#700).
 system_restricted_prop(pc_arm_settings_prop)
 
+# Settings > Network > Wi-Fi preferences > Wi-Fi Direct (persist.sys.pc.wifi_direct): set by Settings, read by init
+# (rootdir/pc-wifi-direct.rc), which keeps /metadata/pc-wifi-direct for wifi/pc-wifi-features.sh.
+system_restricted_prop(pc_wifi_settings_prop)
+
 # USB protection while locked (usblock/): persist.sys.pc.usb_lock.enabled set by Settings > Security,
 # sys.pc.usb_lock.locked set by PcUsbLock (system uid); both read by init (pc-usb-lock.rc).
 system_restricted_prop(pc_usb_lock_prop)

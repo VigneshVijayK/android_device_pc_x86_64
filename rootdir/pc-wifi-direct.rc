@@ -1,0 +1,9 @@
+# Settings > Network > Wi-Fi preferences > Wi-Fi Direct (persist.sys.pc.wifi_direct, off unless set to true):
+# wifi/pc-wifi-features.sh turns Wi-Fi Direct on from the next start when /metadata/pc-wifi-direct is there. It runs
+# from pc-drivers.sh before the framework reads the Wi-Fi config and before /data may be decrypted, hence /metadata.
+# A system rc file: its commands run as init, which may write /metadata (as pc-gpu.rc).
+on property:persist.sys.pc.wifi_direct=true
+    write /metadata/pc-wifi-direct 1
+
+on property:persist.sys.pc.wifi_direct=false
+    rm /metadata/pc-wifi-direct

@@ -17,5 +17,7 @@ set_prop(system_app, pc_sleep_settings_prop)
 set_prop(system_app, pc_gpu_settings_prop)
 # Settings > System > ARM apps: the arm64 translator's optimized inter-region ABI from the next start (#700).
 set_prop(system_app, pc_arm_settings_prop)
+# Settings > Network > Wi-Fi preferences > Wi-Fi Direct from the next start (rootdir/pc-wifi-direct.rc).
+set_prop(system_app, pc_wifi_settings_prop)
 # Settings > Security > USB protection while locked, and PcUsbLock's lock screen state (usblock/pc-usb-lock.rc).
 set_prop(system_app, pc_usb_lock_prop)
