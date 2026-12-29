@@ -27,7 +27,7 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth with the profiles of a PC, USB cameras, IIO sensors (accelerometer, gyroscope, magnetometer, rotation vector, light), our Power HAL. They start in QEMU; real hardware is tested one PC at a time, see [Tested devices](#tested-devices) |
 | Installer | `PcInstaller` app + `pc-installd` root service ([packages/apps/PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller)), UEFI and BIOS, install, update (also from a USB drive on an installed system) and removal; GRUB's BIOS boot sector checked in QEMU, Android not yet booted |
 | Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3; runs in QEMU/KVM (screenshots below). Desktop windows by default with three-button navigation; tablet mode and the touch-first tablet UI are options the person turns on |
-| Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland |
+| Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland with every host device by default (GPUs, USB, serial ports, game controllers, cameras, each sound device); a Linux App Store with Flathub, package updates and systemd as options, see [Linux terminal](#linux-terminal) |
 | ARM apps | arm64 through libndk_translation (Berberis), 32-bit ARM through Intel Houdini 14, both from a local-only vendor folder |
 | Google services | microG in every image; Google Play services, the Play Store and Google's apps as the `google-apps` add-on (installer, first-run setup or System updates), made from a Googlebook image's files, which are not in the public tree |
 | Browser | Chromium "Android Desktop" (Google's snapshot builds, fetched by the builder, signed with our key); Jelly when the fetch or the key is missing |
@@ -35,6 +35,11 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | Remote desktop | CapivaRDP ([rdp-client-android](https://github.com/mateusseiboth/rdp-client-android), `br.com.capivapp.rdpclient`), the owner's signed APK from the local `vendor/capivapp` (never pushed), in the official images; builds without it lack the app |
 | Surface | linux-surface kernel patches, touch screen and pen (iptsd), sensors, Type Cover keyboard, Pro 7 microphones |
 | Updates | **System updates** applies one-file updates and patches to an installed system ([docs/UPDATES.md](docs/UPDATES.md)) |
+| Firmware updates | fwupd and the LVFS in System updates > Firmware: BIOS, disks, docks and other devices, off by default, see [Firmware updates](#firmware-updates) |
+| Sound | the **Sound** panel (PcSound) from the speaker icon on the status bar: every output and microphone on its own, each app's volume and output, microphone sensitivity, and Studio mic and Bluetooth speaker mode as options, see [Sound output and app volume](#sound-output-and-app-volume) |
+| Phone | **CapivaConnect** with the CapivaConnect phone app ([elo](https://github.com/mateusseiboth/elo), 0.4.0): notifications, calls, files and clipboard, the PC's screen on the phone, the phone as touchpad and keyboard, and the phone's hotspot when the PC has no network |
+| Sharing | folders over SMB (Files), printers as AirPrint and IPP Everywhere printers, Quick Share in the microG edition, a cast receiver (DLNA and Miracast) and WireGuard VPN, see [Sharing folders on the network](#sharing-folders-on-the-network), [Cast receiver](#cast-receiver) and [WireGuard VPN](#wireguard-vpn) |
+| Security | [App lock](#app-lock) with a password of its own, [USB protection while locked](#usb-protection-while-locked) (off by default) and [data encryption](#data-encryption) when asked at install |
 | Boot animation | CapivaOS's animation (`bootanimation/`), played by `pc-bootlog` with the system's name, the time and the boot stage on a top line and a progress bar under the logo (on by default) |
 | Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation, off by default (Settings > System > Boot log); runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder either way |
 | Power | our Power HAL (`power/`): profiles, boosts and ADPF hint sessions, device power saving on battery, charge limit, turbo, idle states, power limits (PL1/PL2), fan speed (curves, modes); touchpads and wired network cards do not wake the PC; lid and power button behaviors; on laptops, a screen timeout on battery and another when plugged in (Settings.Secure `pc_screen_off_timeout_battery` and `pc_screen_off_timeout_charger`, applied by the power manager; unset follows the single screen timeout) |
@@ -79,6 +84,7 @@ and in the Linux apps' open and save dialogs (#486). Listing it stays refused.
 The file picker is a dialog inside the window of the app that asks for a file, as on the Googlebook: vendor/pc/ui turns
 on DocumentsUI's `desktop_ux_phase_2_ro` (the owner's choice on 2026-12-29). The picker as a window of its own
 (`patches/packages/apps/DocumentsUI/0001`, #546) is gone, as that flag removes the proxy activity it went through.
+With it the picker opens files with a double click, previews one with Space and takes files dragged from other apps.
 Apps read and write `/sdcard` files straight on `/data/media` (FUSE passthrough, `persist.sys.fuse.passthrough.enable`
 in `device.mk`), not through the daemon one request at a time. MediaProvider speaks the upstream API (backing
 ids), but turns it on only where `/sys/fs/fuse/features/fuse_passthrough` reads `supported`, a mark of Android's
@@ -139,31 +145,31 @@ two that live outside the Android tree).
 
 | Project | What it is |
 | --- | --- |
-| [PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller) | Installs the system from the live USB stick, and once installed it is **System updates**: updates and patches, from a file or online. |
-| [PcFiles](https://github.com/mateusseiboth/android_packages_apps_PcFiles) | **Files**, the file manager (it replaces the stock Files app; partitions mounted by Disks show there too). Network shares (Windows/SMB, NFS, SFTP, FTP, WebDAV) are mounted as folders under `~/mnt` for every app and the Terminal, by its root service `pc-sharesd` (SMB and NFS in the kernel, the rest served by Files over FUSE). It also shares chosen folders on the network (SMB server, off until switched on). |
-| [PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal) | **Terminal** and Linux containers (Debian, Ubuntu, Fedora, Arch...), with its root service pc-containerd; also an Android shell (`adb shell`-like, root with Rooted debugging on), Android's external drives under `/media` in the containers, and a USB devices and drives page that shares a whole USB device with a container or gives it a USB drive as a whole disk. Its second launcher entry, **Linux App Store**, browses Flathub and installs, updates and removes Flatpak apps in a container. |
+| [PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller) | Installs the system from the live USB stick, and once installed it is **System updates**: updates and patches, from a file or online, add-ons, and firmware updates through fwupd (System updates > Firmware, off by default, see [Firmware updates](#firmware-updates)). Its root service also sets up **Restart to Windows** on PCs that dual boot (see [Dual boot with Windows: restart to Windows](#dual-boot-with-windows-restart-to-windows)). |
+| [PcFiles](https://github.com/mateusseiboth/android_packages_apps_PcFiles) | **Files**, the file manager (it replaces the stock Files app; partitions mounted by Disks show there too). Network shares (Windows/SMB, NFS, SFTP, FTP, WebDAV) are mounted as folders under `~/mnt` for every app and the Terminal, by its root service `pc-sharesd` (SMB and NFS in the kernel, the rest served by Files over FUSE). It also shares chosen folders on the network (SMB server, off until switched on, see [Sharing folders on the network](#sharing-folders-on-the-network)), keeps encrypted **vault** folders that open with a password (opt-in), and has a short right click menu. |
+| [PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal) | **Terminal** and Linux containers (Debian, Ubuntu, Fedora, Arch...), with its root service pc-containerd; also an Android shell (`adb shell`-like, root with Rooted debugging on), Android's external drives under `/media` in the containers, and a USB devices and drives page that shares a whole USB device with a container or gives it a USB drive as a whole disk. Its second launcher entry, **Linux App Store**, browses Flathub and installs, updates and removes Flatpak apps in a container. Containers get every host device by default (each class can be turned off per container), can check for package updates (off by default) and start with systemd (off by default), and Linux programs that fill the memory are stopped before Android's apps. Google Antigravity's Linux terminal opens in it (PcTerminal [PR #5](https://github.com/mateusseiboth/android_packages_apps_PcTerminal/pull/5) by ionstorm66). |
 | [PcWayland](https://github.com/mateusseiboth/android_packages_apps_PcWayland) | Runs Linux apps as windows of their own (Wayland and X11 with GPU acceleration, sound). |
 | [PcPrint](https://github.com/mateusseiboth/android_packages_apps_PcPrint) | **Printers and scanners**: prints to network and USB printers without drivers, scans with eSCL scanners, and with older WS-Scan ("WSD") network scanners when that search is switched on (off by default). Scans are saved as PDF, JPEG or PNG in the Scans folders or in Downloads. **Share this printer** (off by default, on the printer's page) shares a USB printer, a printer with a driver or one added by address with the phones, tablets and computers on the same network as an AirPrint / IPP Everywhere printer (iPhone, Android's default print service, Mopria, macOS, Windows, Linux); new devices ask first. |
-| [PcDisks](https://github.com/mateusseiboth/android_packages_apps_PcDisks) | **Disks**: partitions, mounting, formatting, resizing (NTFS with `ntfsresize`, built by `patches/external/ntfs-3g`), labels and disk health. |
-| [PcNetwork](https://github.com/mateusseiboth/android_packages_apps_PcNetwork) | **Network manager**: per app, block Wi-Fi, mobile data, Ethernet, VPN, everything or the background, limit download and upload, and watch which domains each app connects to (blocking one for an app or for all), and WireGuard VPN tunnels on its VPN page. Reached from Settings > Network & internet and each app's info page. |
-| [CapivaConnect](https://github.com/mateusseiboth/android_packages_apps_CapivaConnect) | **CapivaConnect**, the link with your phone (the CapivaConnect phone app, KDE Connect protocol): the phone panel in the status bar with battery, signal, what plays, recent photos, notifications with reply and calls, plus files, links and clipboard both ways. Off until switched on in Settings > Connected devices, where a QR code leads to the phone app. |
+| [PcDisks](https://github.com/mateusseiboth/android_packages_apps_PcDisks) | **Disks**: partitions, mounting, formatting, resizing (NTFS with `ntfsresize`, built by `patches/external/ntfs-3g`), labels and disk health, with a daily health check of every disk that notifies when one needs attention and keeps a short history. |
+| [PcNetwork](https://github.com/mateusseiboth/android_packages_apps_PcNetwork) | **Network manager**: per app, block Wi-Fi, mobile data, Ethernet, VPN, everything or the background, limit download and upload, and watch which domains each app connects to (blocking one for an app or for all), WireGuard VPN tunnels on its VPN page (a `.conf` file or a QR code, see [WireGuard VPN](#wireguard-vpn)), and each app's download and upload speed and the apps active now. Reached from Settings > Network & internet and each app's info page. |
+| [CapivaConnect](https://github.com/mateusseiboth/android_packages_apps_CapivaConnect) | **CapivaConnect**, the link with your phone (the CapivaConnect phone app, KDE Connect protocol): the phone panel in the status bar with battery, signal, what plays, recent photos, notifications with reply and calls, plus files, links and clipboard both ways. With **Remote control** on for a phone, the phone is a touchpad and keyboard for the PC and can show the PC's screen (**Screen on the phone**, the PC asks each time unless the phone is remembered); **Instant hotspot** offers the phone's hotspot when the PC has no network. Off until switched on in Settings > Connected devices, where a QR code leads to the phone app ([elo](https://github.com/mateusseiboth/elo), 0.4.0). |
 | [PcRemote](https://github.com/mateusseiboth/android_packages_apps_PcRemote) | **Remote desktop**: lets another computer connect to this one by RDP, switched on in Settings. |
 | [PcAdBlock](https://github.com/mateusseiboth/android_packages_apps_PcAdBlock) | **Ad blocking** for every app, from block lists you add by URL (Settings > Network & internet). |
 | [PcRoot](https://github.com/mateusseiboth/android_packages_apps_PcRoot) | **Root access**, off by default: `su`, the root service and a root manager (Settings > System > Root access). Hidden while KernelSU runs, see [Root access](#root-access). |
 | [PcKeyMapper](https://github.com/mateusseiboth/android_packages_apps_PcKeyMapper) | **Key Mapper**: turns keys and the mouse into touches on the screen, per game. `Ctrl+Shift+K` places the controls over the game: taps, a joystick on WASD or the arrows, and aiming with the mouse. |
-| [PcGames](https://github.com/mateusseiboth/android_packages_apps_PcGames) | **Games**: one full-screen place for the Android and Linux games, made for the controller, and the instant replay, which keeps the last minutes of the screen and the sound and saves them to Movies/Replays (off until switched on in the hub). |
+| [PcGames](https://github.com/mateusseiboth/android_packages_apps_PcGames) | **Games**: one full-screen place for the Android and Linux games, made for the controller, and the instant replay, which keeps the last minutes of the screen and the sound and saves them to Movies/Replays (off until switched on in the hub; a software encoder for graphics cards without one is an option), and the **performance overlay** (FPS, CPU and GPU use, temperatures, power and memory in a corner of the game, off by default). See [Games](#games). |
 | [PcClipboard](https://github.com/mateusseiboth/android_packages_apps_PcClipboard) | Clipboard history: texts, images and links copied recently, one click away in the status bar. |
-| [PcSound](https://github.com/mateusseiboth/android_packages_apps_PcSound) | **Sound**: where the sound plays (speakers, headphones, each monitor, USB, Bluetooth), for the whole system and for each app, and each app's volume and mute. Quick settings tile and Settings > Sound. See [Sound output and app volume](#sound-output-and-app-volume). |
+| [PcSound](https://github.com/mateusseiboth/android_packages_apps_PcSound) | **Sound**: where the sound plays (speakers, headphones, each monitor, USB, Bluetooth), for the whole system and for each app, and each app's volume and mute; the microphone of the whole system with a level meter and a sensitivity slider for each microphone; Linux apps as one row or, as an option, one row for each Linux app with a player; and the **Bluetooth speaker** switch (opt-in). The speaker icon on the status bar, a quick settings tile and Settings > Sound. See [Sound output and app volume](#sound-output-and-app-volume). |
 | [PcQuickShare](https://github.com/mateusseiboth/android_packages_apps_PcQuickShare) | **Quick Share** for the microG edition: sends and receives files, links and text with Android phones over the local network. Off until the person makes this computer visible; the Google apps edition hides it (Google's Quick Share is there). |
 | [PcCastReceiver](https://github.com/mateusseiboth/android_packages_apps_PcCastReceiver) | **Cast receiver**: the computer as a screen for phones and other devices. Videos, music and photos sent by phone apps (DLNA) play in a window, and phones and Windows PCs mirror their screen here (Miracast over Wi-Fi Direct). Off until switched on in the app or its Quick Settings tile. See [Cast receiver](#cast-receiver). |
 | [PcSmartPointer](https://github.com/mateusseiboth/android_packages_apps_PcSmartPointer) | **Smart pointer** for the microG edition: shake the pointer or press Meta+G and act on what is under it, see [Smart pointer](#smart-pointer). Off by default. |
-| [PcScreensaver](https://github.com/mateusseiboth/android_packages_apps_PcScreensaver) | The screensaver: a clock and the person's photos (inherited by vendor/pc/ui). |
+| [PcScreensaver](https://github.com/mateusseiboth/android_packages_apps_PcScreensaver) | The screensaver: a clock and the photos of a folder the person picks (Settings > Display > Screen saver, **Clock and photos**). Off by default. |
 | [PcDisplayCapture](https://github.com/mateusseiboth/android_packages_apps_PcDisplayCapture) | The screen picture Google's Magic Pointer asks for (gemini add-on), with the Googlebook's service names. Installed only with the add-on. |
 | [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, a way to end an app, and the wakelocks that keep the PC awake. Also the desktop widgets for CPU, memory, disk, network, battery and temperatures, see [Desktop widgets](#desktop-widgets). |
 | [PcWidgets](https://github.com/mateusseiboth/android_packages_apps_PcWidgets) | **Weather and agenda** desktop widgets: the weather from Open-Meteo for a place the person picks (nothing goes online before that), and the week's events from the calendars on the PC. See [Desktop widgets](#desktop-widgets). |
 | [PcDiagnostics](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics) | **Diagnostics**: live CPU, memory, storage, GPU (Intel and AMD), CPU idle states, battery (power and temperature) and network readings, and testers for the keyboard, touchpad, speakers, microphone, camera and more. In the Google apps edition it also has a Google certification page with the device ID (GSF) to register for the Play Store. |
 | [PcTextEditor](https://github.com/mateusseiboth/android_packages_apps_PcTextEditor) | **Text editor** for plain text files. |
-| [PcViewer](https://github.com/mateusseiboth/android_packages_apps_PcViewer) | **Viewer**, the default app for images, SVG, PDFs, text, audio and video. **Select text** (Ctrl+T) reads the words of a picture or screenshot offline with Tesseract (external/tesseract and external/leptonica forks), so they can be selected and copied; the English and Portuguese language files (about 6 MB) are downloaded only after the person agrees. |
+| [PcViewer](https://github.com/mateusseiboth/android_packages_apps_PcViewer) | **Viewer**, the default app for images, SVG, PDFs, text, audio and video. PDFs: fill in forms, select and copy text, highlight, underline, draw, add notes and sign (drawn or typed), then save. **Select text** (Ctrl+T) reads the words of a picture or screenshot offline with Tesseract (external/tesseract and external/leptonica forks), so they can be selected and copied; the English and Portuguese language files (about 6 MB) are downloaded only after the person agrees. |
 | [PcClocks](https://github.com/mateusseiboth/android_packages_apps_PcClocks) | Lock screen clock styles for the style picker. |
 | [PcLogin](https://github.com/mateusseiboth/android_packages_apps_PcLogin) | The login screen: the people who use the PC, each with their own PIN, pattern or password if they set one. There is no swipe lock screen: without one of those a user goes straight in, and Settings doesn't offer "Swipe". |
 
@@ -202,6 +208,11 @@ two that live outside the Android tree).
 | [Recorder](https://github.com/mateusseiboth/android_packages_apps_Recorder) | Reports a microphone it cannot open instead of crashing (a desktop PC may have none). |
 | [KernelSU](https://github.com/mateusseiboth/KernelSU) | KernelSU's module for our kernel (see "Root access"). |
 | [broadcom-wl](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) | Broadcom's wl for the BCM4352, BCM4360 and the chips b43 has no firmware for. |
+| [nearby](https://github.com/mateusseiboth/nearby) | Google's Nearby, only the Quick Share wire format protos PcQuickShare speaks (branch `pc` adds an `Android.bp`). |
+| [tesseract](https://github.com/mateusseiboth/android_external_tesseract) and [leptonica](https://github.com/mateusseiboth/android_external_leptonica) | Offline text recognition for the Viewer's Select text. |
+| [wireguard-tools](https://github.com/mateusseiboth/wireguard-tools) and [wireguard-android](https://github.com/mateusseiboth/wireguard-android) | `wg` and the wg-quick parser and key classes behind the network manager's WireGuard tunnels. |
+| [ksmbd-tools](https://github.com/mateusseiboth/android_external_ksmbd-tools) and [GLib](https://github.com/mateusseiboth/android_external_glib) | The user space of the kernel's SMB3 server, for sharing folders from Files (GLib with its subprojects [gvdb](https://github.com/mateusseiboth/android_external_glib_subprojects_gvdb) and [proxy-libintl](https://github.com/mateusseiboth/android_external_glib_subprojects_proxy-libintl)). |
+| [fwupd](https://github.com/mateusseiboth/fwupd) and [fwupd-efi](https://github.com/mateusseiboth/fwupd-efi) | The firmware updates daemon (its Android binder build) and the UEFI capsule loader, see [Firmware updates](#firmware-updates). |
 
 ## Build
 
@@ -802,6 +813,23 @@ The details are in the app's README.
   the store offers to install it with the distribution's package manager. Apps go to the person's own Flatpak
   installation and show in the launcher by themselves. Update notifications are off by default; a switch on the
   Updates tab turns on a daily check of the running containers. Details in PcTerminal's README, "App store".
+- **Every device by default**: each container gets every graphics card, USB device, serial port, game controller,
+  camera and the other host device classes; each class can be turned off on the container's manage page
+  (PcTerminal's README, "Devices"). Every Android speaker, headphone, monitor, USB and Bluetooth output and every
+  microphone is a PipeWire sink or source of its own, and Android's cameras work as webcams (PcWayland's README).
+- **Package updates** of the containers (apt, dnf, pacman and others, plus Flatpak) with a notification and an Update
+  button, off by default (PcTerminal's README, "Updates").
+- **Memory**: Linux programs get an OOM score after Android's cached apps, so one that fills the memory is stopped
+  before Android's visible apps, SystemUI or the compositor (PcTerminal's README, "Memory").
+- **Start with systemd** (per container, off by default), with `systemd --user` for the container's user; the keyring
+  keeps passwords without asking, and Ubuntu's apt no longer installs Firefox as a snap (PcTerminal's README,
+  "systemd", "Keyring", "Snap and systemd").
+- Linux apps' menus and popups can go past their window, a Linux app that inhibits idle (a video) keeps the screen on,
+  media keys and Android's media controls reach Linux players, apps show their own window icons, and they print to
+  Android's printers through a CUPS backend (PcWayland's README).
+- **Google Antigravity**: its Linux terminal requests go to the Terminal (`PcAntigravityRedirect` in our frameworks/base,
+  `docs/pc-antigravity.md` there, and the bridge in PcTerminal [PR #5](https://github.com/mateusseiboth/android_packages_apps_PcTerminal/pull/5)
+  by ionstorm66).
 
 The Android Virtualization Framework is still in the build (`device.mk` inherits
 `packages/modules/Virtualization/build/apex/product_packages.mk`; remote attestation is off, and a PC has no
@@ -4200,6 +4228,22 @@ already does something it keeps doing it: Files' list and grid draw a selection 
 editor and the text viewer select text, PDF pages select text or take the markup tools; those places get the scrollbar.
 On by default (no switch: it is how framework apps already behave).
 
+**Window layouts.** Hovering a window's maximize button opens the layout menu, which has a row of snap layouts under
+Immersive, Maximize and Resize: three thirds, two thirds on the left or the right, and four quarters. A click on a tile
+moves and resizes the window to that part of the screen, clear of the taskbar; the halves stay on the snap left and
+right buttons (`config_layoutMenuShowsSnapLayouts`, on).
+**Caffeine**: the first click on the quick settings tile keeps the PC awake with no time limit; more clicks within 5
+seconds go through 5, 10 and 30 minutes and then off.
+**Drawing on a screenshot**: the capture screen (Print Screen) has a second toolbar with pen, highlighter, line, arrow,
+rectangle, ellipse and triangle (filled shapes hide data), eight colors, three widths and undo; the drawing goes into
+the saved image and the clipboard copy, in the Selection and Screen modes. It is the owner's GNOME extension
+Screenshot Draw written for SystemUI (`docs/pc-capture-draw.md` in our frameworks/base).
+**Start menu and taskbar folders**: the Start menu's icons follow the icon shape and "Use themed icons in drawer", apps
+in a folder can be put in another order by dragging, and with **App folders on the taskbar** (Settings > System >
+Taskbar, `pc_taskbar_folders`, off by default) an app dropped on a pinned app makes a folder.
+**Switching desks**: Settings > Touchpad has a three finger swipe that always switches desks and a four finger swipe
+that switches desks instead of Quick Switch, both off by default; Ctrl+Meta+wheel switches desks too.
+
 ### Desktop widgets
 
 Long press on the desktop, **Widgets**: the Task Manager has CPU, memory, disk and network widgets (the value and a
@@ -4406,8 +4450,9 @@ them without a modeset. `drm_hwcomposer` test-commits every mode of the built-in
 allowing a modeset (`SetConfigGroupsForActiveConfig`), and the modes that pass share its config group, so
 SurfaceFlinger can lower the panel's refresh to the frame rate of what is on screen, a video for example. Without
 the option no mode passed, since amdgpu needs a full modeset for any other mode, and the ROG Flow Z13's panel
-stayed at 180 Hz (#351). There is no cap: Settings > Display > **Refresh rate** sets the minimum and peak rate to the
-pick, which still decides. External monitors get the extra rates in that list too, but their modes stay in groups of
+stayed at 180 Hz (#351). Settings > Display > **Refresh rate** is a ceiling: the pick is the preferred mode and the peak rate, and the minimum
+stays at its default, so a video can run at a lower rate and save battery (#681; it used to set the minimum too, which
+held the Z13 at 180 Hz for a 30 fps video). External monitors get the extra rates in that list too, but their modes stay in groups of
 their own, so they never switch by themselves.
 
 **Variable refresh rate** (#351). On a screen that can vary its refresh (the connector's `vrr_capable`, read again at
@@ -4514,6 +4559,21 @@ turn on "Accelerate 3D graphics": vmwgfx and Mesa's svga driver show the desktop
 fixes in `kernel/patches/0004`, `0005` and external/mesa3d 879d8ce29. VirtualBox needs VMSVGA with 3D acceleration. QEMU's virtio-gpu does not come back from suspend:
 the VM has no S3/S4, and Android keeps the screen on when it finds the CPU's hypervisor flag.
 
+## Games
+
+**Games** ([PcGames](https://github.com/mateusseiboth/android_packages_apps_PcGames)) is the full-screen hub for the Android and Linux games. Details
+are in its README.
+
+- **Performance overlay** (off by default, switched on in the hub): FPS, CPU and GPU use, temperatures, power and
+  memory in a corner over the game (PcGames' README, "The performance overlay").
+- **Instant replay** keeps the last minutes of the screen and the sound; graphics cards without a video encoder can use
+  a software encoder, as an option (#669).
+- **Key Mapper** ([PcKeyMapper](https://github.com/mateusseiboth/android_packages_apps_PcKeyMapper)): each mouse move is sent with the time it
+  happened, so aiming is even, with an aim update interval of 0 to 20 ms (#695), a switch per game that keeps the aim
+  finger inside the game window, and buttons that can be half the old smallest size (#673).
+- ARM games: see [ARM apps](#arm-apps) for the faster translation switch, and [Mobile mode](#mobile-mode-device-profiles-settings--system--device-for-play-store)
+  for showing an ARM phone (processor and GPU) to the apps chosen.
+
 ## ARM apps
 
 Apps that only ship ARM code run through Google's libndk_translation native bridge (Berberis; arm64 only:
@@ -4571,7 +4631,8 @@ reported as not responding. The translator maps all of its code with `MAP_32BIT`
 **Optimized inter-region ABI** (#700, off by default). The arm64 translator can keep the guest's `X0`, `X1`,
 `X8`, `X19`, `LR` and `SP` in host registers when translated code jumps from one region to another; by default
 they go through the thread state at every such jump. Google ships it off (`ro.berberis.flags=opt-inter-region-abi`),
-so it stays an opt-in until it proves stable in games. To turn it on:
+so it stays an opt-in until it proves stable in games. Settings > System > **Faster ARM translation** (below Install
+old apps, only where the image has the arm64 translator) sets it, or:
 
 ```
 adb root
@@ -5144,6 +5205,7 @@ license (see Credits).
 - [broadcom-wl-linux-mainline](https://github.com/joanbm/broadcom-wl-linux-mainline) by joanbm: the patches that keep Broadcom's `wl` (broadcom-sta, 6.30.223.271) building on current kernels, used from our fork [mateusseiboth/broadcom-wl-linux-mainline](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) (the PCI ids and `wlan0`). The driver and its binary are Broadcom's, under Broadcom's license.
 - [SamsungGalaxyBook12](https://github.com/Teetoow/SamsungGalaxyBook12) by Teetoow (Aurelien Croc, AP2C, GPL-2.0): the OLED brightness tool and the ALC298 amplifier sequence of the Samsung Galaxy Book 12, used from our fork [mateusseiboth/SamsungGalaxyBook12](https://github.com/mateusseiboth/SamsungGalaxyBook12) (the brightness tool, built for Android) and ported to a kernel fixup (`kernel/patches/0026`); the sequence was worked out in [Launchpad bug 1851518](https://bugs.launchpad.net/ubuntu/+source/alsa-driver/+bug/1851518).
 - [Arm-NativeBridge](https://github.com/SGNight/Arm-NativeBridge) by SGNight: the Intel Houdini 14 files for 32-bit ARM apps (from supremegamers' `vendor_intel_proprietary_houdini`). Houdini is Intel's proprietary binary, kept out of git.
+- [WireGuard](https://www.wireguard.com) by Jason A. Donenfeld and contributors: [wireguard-tools](https://git.zx2c4.com/wireguard-tools/) (GPL-2.0), the `wg` tool, and [wireguard-android](https://git.zx2c4.com/wireguard-android/) (Apache-2.0), its wg-quick parser and key classes, from our forks [mateusseiboth/wireguard-tools](https://github.com/mateusseiboth/wireguard-tools) and [mateusseiboth/wireguard-android](https://github.com/mateusseiboth/wireguard-android).
 - [Nearby](https://github.com/google/nearby) (Google, Apache-2.0): the Quick Share wire format protos PcQuickShare speaks, built from our fork [mateusseiboth/nearby](https://github.com/mateusseiboth/nearby) (branch `pc` adds only an `Android.bp`).
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0) and [Leptonica](https://github.com/DanBloomberg/leptonica) (BSD-2-Clause): the offline text recognition of the Viewer's Select text, built from our forks at `external/tesseract` and `external/leptonica`; the language files are [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (Apache-2.0), downloaded on request, never shipped.
 - [Mesa](https://mesa3d.org), [minigbm](https://chromium.googlesource.com/chromiumos/platform/minigbm) (ChromiumOS), [drm_hwcomposer](https://gitlab.freedesktop.org/drm/hwcomposer), [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware), the [Linux kernel](https://kernel.org) and [Fedora](https://fedoraproject.org)'s kernel configuration, used as the base of `kernel/fedora-7.2.config`.
