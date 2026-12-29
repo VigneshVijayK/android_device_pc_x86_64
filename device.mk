@@ -643,6 +643,12 @@ PRODUCT_PACKAGES += \
     PcDisks \
     PcRemote
 
+# Sharing folders on the network (Files > Sharing): ksmbd-tools (BoardConfig.mk builds it and GLib with aospext).
+# pc-sharesd starts it as ksmbd.mountd and stops it as ksmbd.control (the binary acts by the name it gets).
+ifneq ($(and $(wildcard external/ksmbd-tools/meson.build),$(wildcard external/glib/meson.build)),)
+PRODUCT_PACKAGES += ksmbd.tools
+endif
+
 # ntfsresize (NTFS-3G; patches/external/ntfs-3g adds its cc_binary): Disks and the installer shrink Windows
 # partitions with it, to free space for LineageOS (#574).
 PRODUCT_PACKAGES += ntfsresize
