@@ -5,7 +5,7 @@
 # window (hyperv_hide_hw_ptr) and Android draws no pointer for a touch screen, so the mouse worked
 # with no pointer on the screen. touch.absoluteMouse (our frameworks/native) makes it a mouse that
 # is always in range: it hovers with its buttons up, its buttons are mouse buttons (right click,
-# middle click), and Android draws the mouse pointer where the host's pointer is.
+# middle click), its wheel scrolls, and Android draws the mouse pointer where the host's pointer is.
 # touch.deviceType = pointer selects the touch mapper's pointer mode (mouse source), and with
 # touch.absoluteMouse each axis spans the whole display, like the VM window.
 touch.deviceType = pointer

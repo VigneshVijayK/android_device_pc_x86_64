@@ -1715,7 +1715,9 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   property; our `frameworks/native` then classifies it as a single-touch device whose tool is always a
   mouse in range. The touch mapper's pointer mode sends mouse events with the cursor position, each
   axis spanning the whole display (not the fixed scale of drawing tablets), so the pointer follows the
-  host's pointer, hovering works, and the left, right and middle buttons are mouse buttons.
+  host's pointer, hovering works, and the left, right and middle buttons are mouse buttons. The wheel
+  scrolls like a mouse wheel: for an absolute mouse the touch mapper reads `REL_WHEEL`/`REL_HWHEEL`
+  (high resolution when the kernel offers it) and sends mouse scroll events at the pointer.
 - **Tablet mode** (#119): on a PC with a touchscreen, a switch in Settings > System and a quick settings tile
   turn it on and off. It is never on by default, and the PC does not go into it by itself: a 2-in-1's tablet mode
   switch (`SW_TABLET_MODE`) turns it on when the screen folds back and off when it unfolds, also when that happened
@@ -3021,8 +3023,9 @@ Notes:
   was a touch screen (`touch/idc/QEMU_Tablet.idc`): clicks worked but no pointer showed, because `hyperv_drm` hides
   the host's pointer over the VM window and Android draws none for a touch screen. Now
   `touch/idc/HyperV_Mouse.idc` makes it an absolute mouse (`touch.absoluteMouse`, see "Hyper-V mouse" in
-  [Hardware support](#hardware-support)): Android draws its mouse pointer where the host's pointer is, and right and middle
-  click are mouse buttons. Not confirmed yet ([#594](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/594)).
+  [Hardware support](#hardware-support)): Android draws its mouse pointer where the host's pointer is, right and middle
+  click are mouse buttons, and the wheel scrolls. The pointer is confirmed on a test patch for 20261228-1403, the
+  wheel not yet ([#594](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/594)).
 - **QEMU/KVM**: our own test VM. Video can freeze the screen with virgl. Without KVM, or with a CPU model
   without SSE4.2, the kernel panics at the start of Android. `iso/run_vm.sh --tablet` or
   `--virtio-tablet` starts it with an absolute pointing device that works as a touch screen (not confirmed on
