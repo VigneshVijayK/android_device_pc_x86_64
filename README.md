@@ -592,8 +592,9 @@ the startup menu. It works where the startup menu shows a Windows entry and its 
 UEFI; ext4/vfat for BIOS). pc-installd then puts `androidboot.pc.windows=<entry id>` on the LineageOS entries, so
 `ro.boot.pc.windows` tells the power menu and Settings that the item can show; the item opens System updates'
 `RestartToWindowsActivity`, which asks, sets GRUB's `next_entry` (`SET_NEXT_BOOT`) and restarts. Details in the
-PcInstaller README, "Restart to Windows". The power menu and Settings items are still to be added; the startup menu
-page's "Restart to this system" does the same for any entry.
+PcInstaller README, "Restart to Windows". The power menu has the item in both of its places, the quick settings
+inline power menu and the power key's menu (`GlobalActionsDialogLite`), shown only while `ro.boot.pc.windows` is set
+(frameworks/base `pc`); the startup menu page's "Restart to this system" does the same for any entry.
 
 ## Data encryption
 
