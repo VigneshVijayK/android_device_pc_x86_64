@@ -6,3 +6,11 @@ vintf_compatibility_matrix {
     srcs: ["compatibility_matrix.pc_fwupd.xml"],
     product_specific: true,
 }
+
+// The vendor manifest fragment of the fwupd daemon (fwupd-pc.xml). A VINTF file may not go in PRODUCT_COPY_FILES
+// (build/make/core/Makefile refuses it), so device.mk installs this module with the daemon.
+vintf_fragment {
+    name: "fwupd-pc.xml",
+    src: "fwupd-pc.xml",
+    vendor: true,
+}

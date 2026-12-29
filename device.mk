@@ -173,8 +173,9 @@ PC_FWUPD_FILES := $(if $(wildcard $(PC_FWUPD_BUNDLE)/vendor/bin/fwupd-binder),\
 PRODUCT_COPY_FILES += \
     $(foreach f,$(PC_FWUPD_FILES),$(PC_FWUPD_BUNDLE)/vendor/$(f):$(TARGET_COPY_OUT_VENDOR)/$(f)) \
     $(if $(PC_FWUPD_FILES),\
-        device/pc/pc_x86_64/firmware/fwupd-pc.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/fwupd-pc.rc \
-        device/pc/pc_x86_64/firmware/fwupd-pc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/vintf/manifest/fwupd-pc.xml)
+        device/pc/pc_x86_64/firmware/fwupd-pc.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/fwupd-pc.rc)
+# Its VINTF fragment is a module (firmware/Android.bp): build/make refuses VINTF files in PRODUCT_COPY_FILES.
+PRODUCT_PACKAGES += $(if $(PC_FWUPD_FILES),fwupd-pc.xml)
 # The system side's half of that VINTF entry; harmless without the daemon.
 PRODUCT_PACKAGES += framework_compatibility_matrix.pc_fwupd.xml
 
