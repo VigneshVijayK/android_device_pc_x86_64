@@ -55,6 +55,9 @@ persist.sys.pc.audio.usb_bitperfect u:object_r:pc_audio_settings_prop:s0 exact b
 persist.sys.pc.audio.last_output u:object_r:pc_audio_settings_prop:s0 exact string
 # Studio mic (desktop effects): set by system_server from the current user's setting, read by the audio HAL.
 persist.sys.pc.audio.studio_mic u:object_r:pc_audio_settings_prop:s0 exact bool
+# Microphone sensitivity (Sound panel): set by PcSound (system_app) for the connected microphones at boot and on every
+# change, read by the audio HAL. Not persistent: PcSound keeps the gains and writes the current card numbers.
+sys.pc.audio.mic_gain u:object_r:pc_audio_settings_prop:s0 exact string
 
 # Written by pc-init (initrd/pc_init.c) into the ramdisk properties when KernelSU was loaded (every start unless the
 # entry has pc.ksu=0 or Settings turned it off); Settings hides pc_rootd's Root access then.
