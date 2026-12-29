@@ -20,6 +20,11 @@ system has at a path. The public build has microG; the google, google-apps and n
                                                   Google's Android System WebView alone, for the microG
                                                   edition (microG stays; see webview_entries). V is the
                                                   APK's versionName
+  make_addon.py gemini --from DIR --version V -o gemini.zip
+                                                  Gemini and Magic Pointer, as on a Googlebook, over the
+                                                  google-apps add-on (see gemini_entries). DIR is a folder
+                                                  with the Googlebook image's paths, kept on the build
+                                                  machine only (vendor/pc-gemini-local): never in git
 
 The zip holds addon.img and addon.json (what the installer shows and checks).
 """
@@ -29,8 +34,10 @@ import json
 import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 ANDROID = 17
 ARCH = "x86_64"
@@ -208,7 +215,7 @@ GOOGLE_FILES = [
 GAPPS_HIDDEN = MICROG_PATHS + CHROMIUM_PATHS + A11Y_PATHS + [path for app in GOOGLEBOOK_APPS.values() for path in app["hidden"]]
 
 TITLES = {"google": "Google apps", "none": "No Google services", "google-apps": "Google apps",
-          "webview": "Android System WebView"}
+          "webview": "Android System WebView", "gemini": "Gemini"}
 
 # The add-on "google-apps": everything the Google apps edition has beyond the microG edition, so the microG ISO plus
 # this add-on is the Google apps edition (owner, 2026-12-16): Google Play services, the Play Store and the Services
@@ -244,7 +251,56 @@ WEBVIEW_DESCRIPTION = {
     "zh": "来自 Googlebook 的 Google Android System WebView，用于在应用内显示网页。通过 Aurora Store 更新。重启后完成安装。",
 }
 
-DESCRIPTIONS = {"google-apps": GOOGLE_APPS_DESCRIPTION, "webview": WEBVIEW_DESCRIPTION}
+# The add-on "gemini": Gemini and Magic Pointer, as on a Googlebook (owner, 2026-12-29). Every app is a priv-app of the
+# Googlebook image, one APK each with x86_64 code where it has native code, signed by Google (the Play Store updates
+# them). On a Googlebook the assistant is the Google app, which holds Gemini (config_defaultAssistant there and in
+# editions/PcGoogleViewerFrameworkOverlay); the Gemini app is a small launcher that opens Gemini in the Google app.
+# Magic Pointer reads the screen under the pointer and asks Gemini or AICore about it. AICore here is Google's stub: the
+# Play Store replaces it with the real one on a system that declares the AICore features (editions/pc-gemini.xml).
+GEMINI_APPS = {
+    "com.google.android.googlequicksearchbox": "product/priv-app/Satin/Satin.apk",
+    "com.google.android.apps.bard": "product/priv-app/GeminiShell_305/GeminiShell_305.apk",
+    "com.google.android.desktop.gpointer.app":
+        "product/priv-app/ContextualCursorPrebuilt/ContextualCursorPrebuilt.apk",
+    "com.google.android.aicore":
+        "product/priv-app/AICorePrebuilt-aicore_20260302.01_RC00/AICorePrebuilt-aicore_20260302.01_RC00.apk",
+}
+
+# The Gemini app asks for no privileged permission; every other app above has an entry in the allowlists below.
+GEMINI_WITHOUT_PRIVILEGES = {"com.google.android.apps.bard"}
+
+# The Googlebook's privileged allowlists that name the apps above: the Google app and AICore in
+# privapp-permissions-google-p.xml (also in google-apps) and velvet_app-privapp-permissions.xml, Magic Pointer in
+# privapp-permissions-android-desktop-common.xml. The add-on carries its own file with those entries (gemini_texts),
+# so a gemini add-on without google-apps, or left behind when google-apps goes, still starts: with
+# ro.control_privapp_permissions=enforce a priv-app missing one stops system_server at boot (the 20261209-1019 boot loop).
+GEMINI_ALLOWLISTS = (
+    "product/etc/permissions/privapp-permissions-google-p.xml",
+    "product/etc/permissions/velvet_app-privapp-permissions.xml",
+    "product/etc/permissions/privapp-permissions-android-desktop-common.xml",
+)
+GEMINI_ALLOWLIST_DEST = "system/product/etc/permissions/privapp-permissions-pc-gemini.xml"
+
+# This tree's file: the features Gemini, Magic Pointer, Circle to Search and AICore look for, and the users each app is
+# installed for, as on a Googlebook.
+GEMINI_EDITION_FILES = [("editions/pc-gemini.xml", "system/product/etc/sysconfig/pc-gemini.xml")]
+
+# The add-on's folder in the system it lays over, as google-apps has one: the first start setup tells by it that the
+# add-on is active (AddonSetup.findPresence).
+GEMINI_MARK = "system/product/etc/pc-addons/gemini/addon.json"
+
+# Google Play services, the Services Framework and the Play Store come from google-apps: addon.json names it, for the
+# installer and the System updates app (README "Gemini and Magic Pointer"). pc-installd reads addon.json with 32 JSON
+# tokens (installd/src/addon.c JSON_TOKENS): gemini's manifest uses 24.
+REQUIRES = {"gemini": ["google-apps"]}
+
+GEMINI_DESCRIPTION = {
+    "en": "Gemini, Google's assistant, and Magic Pointer, as on a Googlebook. Needs the Google apps add-on. Restart to finish.",
+    "pt": "O Gemini, assistente do Google, e o Magic Pointer, como no Googlebook. Precisa do add-on dos apps do Google. Reinicie para concluir.",
+    "zh": "Gemini（Google 的助理）和 Magic Pointer，与 Googlebook 上的一样。需要 Google 应用附加组件。重启后完成安装。",
+}
+
+DESCRIPTIONS = {"google-apps": GOOGLE_APPS_DESCRIPTION, "webview": WEBVIEW_DESCRIPTION, "gemini": GEMINI_DESCRIPTION}
 
 
 def none_entries():
@@ -281,10 +337,57 @@ def webview_entries(reference):
     return _require_files([(Path(reference) / source, dest) for source, dest in WEBVIEW_FILES]), []
 
 
+def gemini_entries(reference):
+    """(files to add, paths to hide) of the gemini add-on: Google's apps taken from reference, this tree's sysconfig.
+    It hides nothing: it only adds packages google-apps does not have."""
+    sources = [(Path(reference) / source, "system/" + source) for source in GEMINI_APPS.values()]
+    sources += [(DEVICE / source, dest) for source, dest in GEMINI_EDITION_FILES]
+    return _require_files(sources), []
+
+
+def _read_allowlist_entries(path, packages):
+    """{package: [(tag, permission)]} of the privapp-permissions entries of path that name one of packages."""
+    entries = {}
+    for element in ET.parse(path).getroot().iter("privapp-permissions"):
+        if element.get("package") in packages:
+            entries.setdefault(element.get("package"), []).extend(
+                (child.tag, child.get("name")) for child in element
+                if child.tag in ("permission", "deny-permission") and child.get("name"))
+    return entries
+
+
+def gemini_allowlist(reference):
+    """The privapp-permissions file of the gemini add-on: every entry the Googlebook's allowlists have for its apps.
+    Refuses to make one that leaves a privileged app out: that add-on would stop the system at boot."""
+    entries = {}
+    for source, _ in _require_files([(Path(reference) / path, None) for path in GEMINI_ALLOWLISTS]):
+        for package, items in _read_allowlist_entries(source, GEMINI_APPS).items():
+            known = entries.setdefault(package, [])
+            known += [item for item in dict.fromkeys(items) if item not in known]
+    missing = sorted(set(GEMINI_APPS) - GEMINI_WITHOUT_PRIVILEGES - set(entries))
+    if missing:
+        raise ValueError(f"no privileged allowlist for {missing[0]} in {', '.join(GEMINI_ALLOWLISTS)}")
+    lines = ['<?xml version="1.0" encoding="utf-8"?>',
+             "<!-- Made by addons/make_addon.py from the Googlebook's allowlists for the gemini add-on's apps. -->",
+             "<permissions>"]
+    for package in sorted(entries):
+        lines.append(f"    <privapp-permissions package={quoteattr(package)}>")
+        lines += [f"        <{tag} name={quoteattr(name)}/>" for tag, name in entries[package]]
+        lines.append("    </privapp-permissions>")
+    return "\n".join(lines + ["</permissions>", ""])
+
+
+def gemini_texts(reference):
+    """(path, content) of the files the gemini add-on writes itself: its privileged allowlist."""
+    return [(GEMINI_ALLOWLIST_DEST, gemini_allowlist(reference))]
+
+
 def addon_manifest(name, version=None, build=None):
     manifest = {"format": FORMAT, "name": name, "title": TITLES[name], "android": ANDROID, "arch": ARCH}
     if name in DESCRIPTIONS:
         manifest["description"] = DESCRIPTIONS[name]
+    if name in REQUIRES:
+        manifest["requires"] = REQUIRES[name]
     if version:
         manifest["version"] = version
     # The system it was made and checked for (ro.system.build.date.utc): an update that brings the add-on along
@@ -300,7 +403,7 @@ def _stage(staging, files, hidden, texts=()):
         shutil.copyfile(source, staging / dest)
     for dest, text in texts:
         (staging / dest).parent.mkdir(parents=True, exist_ok=True)
-        (staging / dest).write_text(text)
+        (staging / dest).write_text(text, encoding="utf-8")
     for path in hidden:
         (staging / path).parent.mkdir(parents=True, exist_ok=True)
 
@@ -345,18 +448,22 @@ def write_zip(out, image, manifest):
 
 
 ENTRIES = {"google": google_entries, "google-apps": google_apps_entries, "webview": webview_entries,
-           "none": lambda _reference: none_entries()}
-ENTRIES_NEEDING_REFERENCE = ("google", "google-apps", "webview")
-# What the System updates app compares: the release stamp for google-apps, the APK's versionName for webview.
-ENTRIES_NEEDING_VERSION = ("google-apps", "webview")
+           "gemini": gemini_entries, "none": lambda _reference: none_entries()}
+ENTRIES_NEEDING_REFERENCE = ("google", "google-apps", "webview", "gemini")
+# What the System updates app compares: the release stamp for google-apps and gemini, the APK's versionName for webview.
+ENTRIES_NEEDING_VERSION = ("google-apps", "webview", "gemini")
+# The folder an add-on leaves in the system it lays over, with its manifest.
+MARKS = {"google-apps": GOOGLE_APPS_MARK, "gemini": GEMINI_MARK}
+# Files an add-on writes itself, made from the reference.
+TEXTS = {"gemini": gemini_texts}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("name", choices=sorted(TITLES))
     ap.add_argument("--from", dest="reference", type=Path,
-                    help="product/ and system_ext/ of a Google image (google, google-apps, webview)")
-    ap.add_argument("--version", help="the add-on's version, what the System updates app compares (google-apps, webview)")
+                    help="product/ and system_ext/ of a Google image (google, google-apps, webview, gemini)")
+    ap.add_argument("--version", help="the add-on's version, what the System updates app compares (google-apps, webview, gemini)")
     ap.add_argument("--build", help="ro.system.build.date.utc of the system the add-on is made for (google-apps)")
     ap.add_argument("-o", "--out", type=Path, required=True)
     a = ap.parse_args()
@@ -368,7 +475,8 @@ def main():
         ap.error(f"{a.name} needs --version")
     files, hidden = ENTRIES[a.name](a.reference)
     manifest = addon_manifest(a.name, a.version, a.build)
-    texts = [(GOOGLE_APPS_MARK, json.dumps(manifest, indent=2) + "\n")] if a.name == "google-apps" else []
+    texts = [(MARKS[a.name], json.dumps(manifest, indent=2) + "\n")] if a.name in MARKS else []
+    texts += TEXTS[a.name](a.reference) if a.name in TEXTS else []
     with tempfile.TemporaryDirectory() as tmp:
         image = Path(tmp) / "addon.img"
         build_image(image, files, hidden, texts)
