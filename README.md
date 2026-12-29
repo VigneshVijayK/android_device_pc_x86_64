@@ -4053,7 +4053,7 @@ Not started, in rough order:
 | `codec2/` | hardware video: `bridge/` (cros-codecs' VA-API decoders behind a C interface), `encoder/` (H.264 on libva) and `service/`, the Codec2 HAL on top of both. `pc_vadec_try` and `pc_vaenc_try` try a driver without it; `tools/av1-check/` is the AV1 check kit of #472: `pc-av1-check.sh` runs `pc_vadec_try` (the VA driver's read, and with `gl` the GPU's read through an EGL dmabuf import) and `pc_av1_bq_try` (system_ext, the Codec2 decoder into an AImageReader as Chrome does) over a few streams and says which step corrupts the picture. The kit's own copies of the two tools (`bin/` beside the script) go first when they start, `pc_vadec_try` from `/data/local/tests/vendor`, which the linker treats as a vendor directory, so it finds `libpc_vadec.so` (from the kit folder it did not start, kit 4); a tool that decodes nothing leaves its step not judged instead of failing it. `pc_av1_bq_try` starts a binder thread pool, without which the Codec2 HAL's frames never reached it. Its `vk` mode (kit 6, #472, #550) reads each image as Chrome's GPU process does on Vulkan: the AHardwareBuffer imported with `VK_ANDROID_external_memory_android_hardware_buffer`, sampled through a `VkSamplerYcbcrConversion` with the identity model and put back together as I420, so it compares with the reference MD5s; `--vkinfo` prints the Vulkan device. The script ends by collecting the Vulkan device, the decoder's gralloc layout lines, Mesa's messages and Chrome's GPU lines, and its last four lines are one per step (va, gl, bq, vk) |
 | `touch/` | `pc-iptsd`: iptsd for Surface touch screens and pens |
 | `patches/` | fixes for projects we do not fork, applied by `apply.sh` |
-| `addons/` | `make_addon.py`, the add-on zips (no Google services, Google's apps) |
+| `addons/` | `make_addon.py`, the add-on zips (no Google services, Google's apps, Gemini) |
 | `docs/` | `UPDATES.md` (update and patch format) and the screenshots |
 | `bootlog/` | `pc-bootlog`, the boot animation that shows the live log |
 | `power/` | `android.hardware.power-service.pc`, the Power HAL (profiles, battery tuning, charge limit) |
@@ -4285,6 +4285,37 @@ add-on's updates, OTAs and a restart. The add-on alone is refused on an install 
 edition; it goes in there only with the microG OTA. `--build` (the system's `ro.system.build.date.utc`) goes into
 `addon.json`: an OTA takes along only the add-on made for its own build.
 
+**Gemini and Magic Pointer (owner, 2026-12-29).** `make_addon.py gemini --from DIR --version V -o ZIP` makes the
+`gemini` add-on, opt-in, for an install that has the `google-apps` add-on. It adds four priv-apps of the Googlebook
+image (`GEMINI_APPS`), Google-signed and updated by the Play Store: the Google app in its Pixel build
+(`com.google.android.googlequicksearchbox`, "Satin", which holds Gemini and is the assistant there), the Gemini app
+(`com.google.android.apps.bard`, a launcher that opens Gemini in the Google app), Magic Pointer
+(`com.google.android.desktop.gpointer.app`, "gPointer") and Google's AICore stub (`com.google.android.aicore`, which the
+Play Store replaces with the real on-device model service). It hides nothing. Next to them:
+
+- `product/etc/permissions/privapp-permissions-pc-gemini.xml`, written by `make_addon.py` from the Googlebook's own
+  allowlists (`GEMINI_ALLOWLISTS`: `privapp-permissions-google-p.xml`, `velvet_app-privapp-permissions.xml`,
+  `privapp-permissions-android-desktop-common.xml`), every entry for those packages. The add-on carries it even though
+  `google-apps` has part of it, so `gemini` without `google-apps` still starts; `make_addon.py` refuses to make the
+  add-on when a privileged app has no entry (`ro.control_privapp_permissions=enforce` would stop system_server).
+- `product/etc/sysconfig/pc-gemini.xml` (`editions/pc-gemini.xml`): the features a Googlebook declares for them
+  (`GEMINI_EXPERIENCE`, `GEMINI_INTELLIGENCE_EXPERIENCE`, `NEXT_GENERATION_ASSISTANT`, `contextual_cursor`,
+  `CONTEXTUAL_SEARCH`, `CONTEXTUAL_SEARCH_LIVE_TRANSLATE`, `com.google.desktop.AICORE_CROS_GPU`) and the users each app
+  goes to (the headless user 0 only gets Magic Pointer and AICore).
+- `product/etc/pc-addons/gemini/addon.json`, the add-on's folder, and `"requires": ["google-apps"]` in `addon.json`.
+
+The Google edition's framework overlay (`editions/PcGoogleViewerFrameworkOverlay`, on with `google-apps`) names the Google
+app as `config_defaultAssistant`, `config_defaultContextualSearchPackageName` and the AppFunctions agent, and AICore as
+the on-device intelligence services, as the Googlebook's overlays do. Without the `gemini` add-on those packages are not
+there and nothing changes; with it the role controller makes the Google app the assistant of every person who has not
+picked another one. The input folder holds Google's files at the image's paths (`product/priv-app/...`,
+`product/etc/permissions/...`) and stays on the build machine (`vendor/pc-gemini-local`, never in a repository). Magic
+Pointer needs more than the add-on: the SystemUI entry points (Meta+G and shaking the pointer start
+`com.google.android.desktop.gpointer.app.main.LAUNCH_MAGIC_POINTER`), SystemUI's status service
+(`com.google.android.systemui.contextualcursor.aidl.IContextualCursorService`) and a display capture service
+(`com.google.android.desktop.display_capture_service`, a system app with `READ_FRAME_BUFFER`) are Googlebook system code
+this tree does not have yet. Gemini, the assistant and Circle to Search do not depend on them.
+
 **Removing the Google apps brings microG back clean.** microG and Google's apps share three package names
 (`com.google.android.gms`, `com.google.android.gsf`, `com.android.vending`), and the add-on only switches which copy the
 system has. The Play Store updates Google Play services and itself into `/data`, signed with Google's key and newer than
@@ -4363,6 +4394,7 @@ device/pc/pc_x86_64/addons/make_addon.py none -o no-google.zip                  
 device/pc/pc_x86_64/addons/make_addon.py google --from DIR -o google-apps.zip   # Google's apps
 device/pc/pc_x86_64/addons/make_addon.py google-apps --from DIR --version 20261216 --build 1797369844 -o google-apps.zip   # everything of the Google apps edition, Chrome included
 device/pc/pc_x86_64/addons/make_addon.py webview --from DIR --version 149.0.7827.5 -o webview.zip   # Google's WebView alone, over microG
+device/pc/pc_x86_64/addons/make_addon.py gemini --from vendor/pc-gemini-local --version 20261229 -o gemini.zip   # Gemini and Magic Pointer, over google-apps
 ```
 
 Every edition declares `com.google.desktop.gms` (`rootdir/pc-desktop-gms.xml`), the feature a Googlebook declares
