@@ -3845,6 +3845,41 @@ widgets from the desktop):
   taskbar's window preview, Alt+Tab and the starting window show no content; its notifications are redacted by AOSP.
 - **Linux apps** run in one Android app (pcwayland): locking it locks every Linux app.
 
+## Settings: Device category
+
+The Settings home page has a **Device** entry next to Connected devices, as on the Googlebook. It is AOSP 17's
+desktop Settings (`DeviceDashboardFragment`), the same code the Googlebook ships; two switches turn it on, both in
+`vendor/pc/ui`:
+
+- `flags/aconfig/cp2a/com.android.settings.flags`: the read-only flag `show_top_level_device_category`, on only
+  in trunk_staging upstream. It goes with vendor/pc/ui's other Googlebook flags, not in a patch to vendor/lineage.
+- `overlay/PcDesktopSettingsOverlay`: `config_show_top_level_device_category`. The flag alone changes nothing.
+
+What Device holds and why:
+
+| Entry | Page | Shown |
+|---|---|---|
+| Mouse | Mouse settings (pointer speed, buttons, scrolling, smart pointer) | while a mouse is connected |
+| Touchpad | Touchpad settings | while a touchpad is connected |
+| Keyboard | Keyboard settings (on-screen and physical keyboards) | always |
+| Display | Display (brightness, dark theme; every connected monitor at the top, with its resolution) | always |
+| Sound | Sound | always |
+
+- Keyboard, mouse and touchpad leave System; display and sound leave the home page. Nothing else moves.
+- **Storage and Battery stay on the home page**, as on the Googlebook. The Power page (power button, lid,
+  performance mode, charge limit) stays in System. Putting them in Device too would list them twice.
+- **Connected monitors** move from Connected devices to the top of Display (`ExternalDisplayPreferenceController`).
+  A desktop's main monitor is listed there too; a laptop's built-in panel is not (`ConnectedDisplayInjector`).
+- **No dead entries.** The Googlebook's Device page also has "Light animations", Google's app for its keyboard
+  lights: it is not in our tree, so the entry does not exist. Mouse and touchpad hide when none is connected, as they
+  did in System.
+- **Our System switches stay.** Settings uses `system_dashboard_fragment_desktop.xml` and
+  `top_level_settings_expressive_desktop.xml` with this category; packages/apps/Settings
+  (`feature-device-category`) adds the switches we had put in the usual System layout only (Touch-first tablet UI,
+  Android title bar on Linux apps) and LineageOS's order of the home page (accounts near the end).
+- Not taken from the Googlebook's Settings overlay: the Bluetooth category, search in the left pane, the PIN pad and
+  the pane sizes. They are separate changes.
+
 ## Smart pointer
 
 Off by default (microG edition). Smart pointer in the Mouse and the Touchpad settings turns it on; then shake the
