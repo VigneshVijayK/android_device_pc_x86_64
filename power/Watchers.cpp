@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstring>
 #include <string>
+#include <thread>
 
 namespace pc::power {
 namespace {
@@ -26,6 +27,8 @@ using std::chrono::milliseconds;
 constexpr milliseconds kSettle{500};
 constexpr milliseconds kMaxWait{3000};
 constexpr int kReceiveBuffer = 256 * 1024;
+// Adaptive charging finishes 2 hours or more before the expected unplug: a few minutes late is nothing.
+constexpr std::chrono::minutes kClockPeriod{5};
 
 std::string readSettings() {
     std::string settings;
@@ -119,6 +122,14 @@ void watchSettings(Controller& controller) {
         }
         // Wakes on any property change in the system; only ours lead anywhere.
         __system_property_wait(nullptr, serial, &serial, nullptr);
+    }
+}
+
+void watchClock(Controller& controller) {
+    while (true) {
+        // A monotonic sleep: it stops while the PC sleeps, and the check comes a few minutes after it wakes.
+        std::this_thread::sleep_for(kClockPeriod);
+        controller.updateCharging();
     }
 }
 

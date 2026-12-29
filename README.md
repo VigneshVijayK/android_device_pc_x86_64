@@ -3228,6 +3228,21 @@ during sleep stays.
 A PC on the mains never shuts down for a low battery: a worn out battery that reads 0% and not charging
 only shows the level (BatteryService, #284). The HAL has its own sepolicy for `/sys/class/power_supply`.
 
+**Temperature, cycle count and state of health** (`health/battery_pack.cpp`), filled where AOSP's reader finds no file
+for them, so Settings, `dumpsys battery` and apps (`BatteryManager`) see them:
+
+- Temperature: ACPI batteries have no `temp` file. The HAL takes a sensor named for the battery: a thermal zone whose
+  `type` is `battery`, `battery_therm`, `bat`, `batt`, `BAT0`, `TBAT` or `bat_therm` (any case), else an hwmon input whose
+  `tempN_label` says so (ChromeOS EC). Only such names, and only readings from -20 to 80 degrees: Android shuts the PC
+  down when the battery reads 68 degrees (`config_shutdownBatteryTemperature`), so a CPU or skin sensor must never pass
+  for the battery. Without one the temperature stays 0, as before. Sepolicy: `sysfs_thermal` for the health HAL.
+- Cycle count: `cycle_count` of each pack, the highest one when the PC has two (AOSP reads only the first battery);
+  ACPI's `-1` (unknown) and `0` count as none.
+- State of health (`BatteryHealthData.batteryStateOfHealth`, `BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH`): what the
+  packs hold when full against their design, `energy_full` / `energy_full_design` (or the `charge_` pair), summed over the
+  packs and capped at 100%. `batteryHealth` itself is left as the firmware reports it.
+- `vendor.pc.battery.pack.N.cycle_count` joins the per pack readings for Settings.
+
 Battery usage counts CPU time per frequency step of every cpufreq policy. A PC whose firmware turns Intel
 Speed Shift (HWP) off runs on acpi-cpufreq, with one policy per CPU and 16 or more P-states each, so a 20
 thread Raptor Lake has more than 255 steps. AOSP stored those counts with a one byte length and system_server
@@ -3268,6 +3283,11 @@ table's value. Ideas from the CapivaOS phase 1 policy package shared on Reddit.
 Android's battery saver (`Mode::LOW_POWER`) switches to `saving` and back to the chosen profile, and
 only when `saving` changes something.
 
+**A profile for the battery** (opt-in): `persist.sys.pc.power.profile_battery` (`balanced`, `saving`, `performance`)
+is the profile while the PC runs on its battery, and `persist.sys.pc.power.profile` the one on AC. Plugging in or
+unplugging switches between the two on the `power_supply` uevent, as Googlebook and Windows do per power source.
+Unset (the default) keeps one profile for both, as before. Battery saver still wins over both.
+
 Two more knobs follow the profile, both saved before the first write and given back like the others
 (`vendor.pc.power.epp_boost_original`, `vendor.pc.power.min_freq_original.policyN`, and when the HAL stops):
 
@@ -3294,6 +3314,20 @@ adb shell dumpsys android.hardware.power.IPower/default   # profile, boost reque
 adb logcat -d | grep -E "boost (on|off)|epp boost"            # one line per boost start and end
 cat /sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference   # performance while boosted
 ```
+
+**Googlebook's display and hint options**, each opt-in (`rootdir/init.pc.tuning.rc`, applied at the next start, since
+SurfaceFlinger reads them once; property triggers, as the persist properties load before SurfaceFlinger starts):
+
+| Property (`true` turns it on) | Sets | What it does | Risk on our hardware |
+|---|---|---|---|
+| `persist.sys.pc.display.layer_caching` | `debug.sf.enable_layer_caching` 1 | Layers unchanged for 150 ms are merged once by RenderEngine into one buffer (a cached set), so a still screen costs one layer | Our display HAL runs without overlay planes (`ro.vendor.hwc.use_overlay_planes` 0), so most frames are composed by the GPU anyway: the gain is reading one buffer instead of several. drm_hwcomposer also flattens on its own when idle. Untried on every GPU; a cached set rendered in a wrong color space would show as a flash or a tint (`debug.sf.layer_caching_color_inversion_flickering_fix`) |
+| `persist.sys.pc.display.idle_timer` | `debug.sf.set_idle_timer_ms` 1000 | After 1 s without updates the screen drops to the lowest refresh rate of its current mode group | Does nothing on a screen with one rate. On a 120/60 Hz panel each drop and return is a mode change; where modes are not seamless (several i915 and amdgpu eDP panels) that is a black flash, the reason `ro.surface_flinger.set_touch_timer_ms` is 0 (#174). Our HWC has no kernel idle timer (`setIdleTimerEnabled` unsupported) |
+| `persist.sys.pc.power.adpf` | `debug.sf.enable_adpf_cpu_hint` true, `debug.hwui.use_hint_manager` true | SurfaceFlinger's main and RenderEngine threads and every app's render thread open hint sessions and report each frame's work; a late frame boosts the CPU (see the boosts above) | Works over binder (no session channel, one call per frame). More boosts on battery: before #466 hint sessions alone kept a Surface Pro 6 boosted 55% of the time. Same on every GPU: it moves the CPU, not the GPU |
+
+`com.android.server.power.optimization.x86_cpu_energy_attribution` (battery usage per app from RAPL and an eBPF program)
+stays off: the program is `tp_btf/sched_switch` and our kernel has no BTF (`# CONFIG_DEBUG_INFO_BTF is not set` in
+`kernel/pc.config`), RAPL is a module, `/sys/class/powercap` has no SELinux label of its own (system_server may not read
+plain `sysfs`), and `energy_uj` is root only. All four are needed before the flag does anything.
 
 **On battery** (no Mains supply online; a PC without a battery is always on AC), checked at start and on
 every `power_supply` uevent:
@@ -3347,6 +3381,34 @@ leaves the firmware as it is): `charge_control_end_threshold` on each battery, w
 `charge_types` switched to `Custom`; machines with only a fixed cap use `charge_types` `Long_Life` or
 IdeaPad's `conservation_mode` (about 60%).
 
+**Adaptive charging** (`power/AdaptiveCharging.cpp`, opt-in: `persist.sys.pc.power.adaptive_charging` `true`, off
+when unset), as on Pixels and Googlebooks: a PC that is plugged in at about the same time every day and stays plugged
+in for hours holds the battery at 80% and finishes to 100% shortly before it is usually unplugged. Only where the
+battery would charge to 100% anyway (no charge limit, or `0` or `100`) and the PC has a charge control from the table
+above; a fixed cap (IdeaPad, Samsung) holds at its own level.
+
+- Every charging session longer than 15 minutes is logged as its plug and unplug times (UTC epoch seconds) in
+  `/data/vendor/pc_power/charge_sessions`, also while the feature is off, so turning it on works from the first
+  night it can predict; nothing leaves the PC. The last 60 are kept (`power-pc.rc` makes the directory, `pc_power_data_file`).
+  A clock before 2026 (not set yet) and sessions over 3 days (a clock that jumped) are left out.
+- When the charger comes in, the sessions of the last 14 days that started within 90 minutes of the same time of day
+  predict this one: with at least 4 of them, the expected length is the first quarter of their lengths (so the short
+  sessions at that hour pull it down and one long weekend does not stretch every night). Under 5 hours nothing is held.
+  Times are UTC, which the 90 minutes cover across a daylight saving change; the vendor HAL needs no time zone.
+- The battery should be full 30 minutes before the expected unplug. Charging resumes 6 minutes per percent before
+  that (2 hours from 80%, slower than any charger near the top), so it holds at 80% until then and charges to 100%
+  after (`charge_control_end_threshold` 80, then 100). Past the expected unplug it stays at 100%.
+- A thread checks the plan every 5 minutes; it sleeps with the PC, so a PC asleep on AC at the time to resume charges
+  the rest a few minutes after it wakes.
+- `vendor.pc.power.adaptive_charging` tells Settings the state: `off`, `learning` (fewer than 4 sessions in two
+  weeks), `idle` (nothing to hold now, or on battery), `holding <epoch>` or `finishing <epoch>`, the epoch being when
+  the battery should be full. `vendor.pc.power.adaptive_held` `1` while it holds: turning the feature off (also after a
+  crash of the HAL) writes the full charge back. `vendor.pc.power.plugged_at` keeps the session's start across a
+  restart of the HAL.
+- To check it: `dumpsys android.hardware.power.IPower/default` (sessions recorded, plugged in since, expected unplug),
+  `cat /sys/class/power_supply/BAT0/charge_control_end_threshold`, `logcat -s android.hardware.power-service.pc`
+  (`charging session of N min recorded`, `charge limit 80`).
+
 **Processor and cooling**, in Settings > System > Power when the PC has them:
 
 | Choice | Property | What it writes |
@@ -3380,6 +3442,9 @@ rise at once and a fall only after 3 degrees (no hunting around a point). Safety
   `vendor.pc.power.fan_manual` = 1 tells the new run to give them back first. A driver with no automatic setting gets
   `pwmN_enable` = 0, full speed.
 - Resume: the loop writes the enable file again on every tick, so a firmware that reset it is overridden.
+- Screen off (`Mode::INTERACTIVE` off, which comes before every sleep): the fans go back to the firmware until the screen
+  is on again. The loop cannot follow the temperature while the PC sleeps, and a fan left in manual through s2idle
+  could keep the duty it had when the loop stopped.
 - A driver that refuses manual control drops the mode to `auto`; a file the driver shows read only is not offered.
 
 | Driver (hwmon name) | What it allows | Here |
@@ -3424,6 +3489,30 @@ it applies after a restart; the algorithm stays zstd. `custom` takes the size fr
 `/data/vendor/fstab.zram.custom` at `post-fs-data`, and `/vendor/etc/fstab.zram.custom` links to it
 (`rootdir/Android.bp`), so the same `swapon_all` turns it on before zygote. Settings (System > Power > Memory) writes
 them, or `setprop persist.sys.pc.zram_percent 75; setprop persist.sys.pc.zram custom`.
+
+**zram by mmd** (opt-in, `persist.sys.pc.zram_manager` `mmd`; `fstab` or unset keeps the fstab above), as on Googlebooks:
+AOSP's memory daemon (`system/memory/mmd`, in every build through `base_system.mk`, its aconfig flag on in our release)
+sets zram up once the boot completes instead of `swapon_all` at `post-fs-data`, with two things the fstab cannot give:
+
+- writeback: pages that stay idle go to a file on `/data` (`/data/per_boot/zram/zram_swap` on a loop device, 1 GiB, only
+  when 1.5 GiB stay free after it; `CONFIG_ZRAM_WRITEBACK`), so they leave RAM without being dropped;
+- recompression: idle pages are compressed again with zstd (`CONFIG_ZRAM_MULTI_COMP`), while new pages use the faster lz4.
+
+`init.pc.tuning.rc` points `swapon_all` at `/vendor/etc/mmd.zram.<size>`, which does not exist, so the fstab turns
+nothing on (as with `off`), and property triggers set `mmd.zram.enabled`, `.size` (the Memory setting: 50%, 25% or the
+custom percentage; `off` keeps zram off), `.comp_algorithm` `lz4`, `.writeback.enabled`, `.recompression.enabled` and
+`.recompression.algorithm` `zstd`. Swap then exists from the end of the boot, not from `post-fs-data`. The kernel keeps
+the per-page access time mmd's idle marking reads (`CONFIG_ZRAM_TRACK_ENTRY_ACTIME`, `kernel/config.d/zram.config`).
+To check it: `cat /proc/swaps`, `cat /sys/block/zram0/backing_dev` (the loop device), `cat /sys/block/zram0/recomp_algorithm`,
+`logcat -s mmd mmd_setup`. Not tested on hardware yet: mmd reads the queue depth of the block device under `/data`, which on
+an image install is a loop device; if `mmd_setup` logs that it cannot, `mmd.zram.writeback.use_nr_tags_prop` is the way out.
+
+**lmkd** keeps AOSP's defaults, which already match Googlebook's on the points that matter here: it runs on PSI only (this
+lmkd has no `ro.lmk.use_psi` switch), `ro.lmk.psi_partial_stall_ms` is 70 (200 only with `ro.config.low_ram`), and
+`CONFIG_PSI` is on. Googlebook also sets `ro.lmk.swap_compression_ratio` and `ro.lmk.relaxed_available_memory`, which make
+lmkd count compressed anonymous memory as available, so it kills later; they are left out until an A/B on a 4 GB PC shows
+fewer kills without stalls (the way the CachyOS changes were measured, #98). `ro.config.ram_based_swap` does not exist in
+this tree.
 
 **No swap read-ahead** (`vm.page-cluster 0`, as in CachyOS): zram has no seek time, so reading 8 pages for
 every one needed only takes memory. On a Celeron N4100 with 8 GB and 80% of the RAM taken, no app was
@@ -3867,8 +3956,6 @@ the mode and kept hardware vsync on, so the vsync thread woke at every vblank. C
 
 Not started, in rough order:
 
-- **Battery temperature and cycle count** in the health HAL (`health/`), for batteries that report them in
-  other files.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Sound from Steam games** in PcWayland (see its README).
 - **More native proxies for arm64 apps** (#700): libm's math functions (the translator proxies only `expf` and

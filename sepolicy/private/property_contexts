@@ -1,5 +1,9 @@
 # Power settings, set by Settings and read by the Power HAL (device/pc/pc_x86_64/power).
 persist.sys.pc.power.profile u:object_r:pc_power_settings_prop:s0 exact enum balanced saving performance
+# The profile on battery; unset keeps the one above on battery too (plugging in or unplugging switches between them).
+persist.sys.pc.power.profile_battery u:object_r:pc_power_settings_prop:s0 exact enum balanced saving performance
+# Adaptive charging (AdaptiveCharging.h): hold at 80% and finish before the usual unplug. Off unless true.
+persist.sys.pc.power.adaptive_charging u:object_r:pc_power_settings_prop:s0 exact bool
 persist.sys.pc.power.charge_limit u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.turbo u:object_r:pc_power_settings_prop:s0 exact bool
 persist.sys.pc.power.cstates u:object_r:pc_power_settings_prop:s0 exact enum all light shallow
@@ -11,10 +15,15 @@ persist.sys.pc.power.pl1_ac u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.pl1_battery u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.pl2_ac u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.pl2_battery u:object_r:pc_power_settings_prop:s0 exact int
+# ADPF hints from SurfaceFlinger and HWUI to the Power HAL's hint sessions (rootdir/init.pc.tuning.rc), opt-in, at the next start.
+persist.sys.pc.power.adpf u:object_r:pc_power_settings_prop:s0 exact bool
 # Settings > System > Power > Memory, the zram swap size at the next boot (rootdir/init.pc.tuning.rc, #326).
 persist.sys.pc.zram u:object_r:pc_power_settings_prop:s0 exact enum auto off 25 50 custom
 # With zram=custom: the size in percent of the RAM.
 persist.sys.pc.zram_percent u:object_r:pc_power_settings_prop:s0 exact int
+# Who sets up zram (rootdir/init.pc.tuning.rc): fstab (also when unset) at post-fs-data, or AOSP's mmd after the boot, with
+# writeback to /data and recompression of idle pages. Applies after a restart.
+persist.sys.pc.zram_manager u:object_r:pc_power_settings_prop:s0 exact enum fstab mmd
 
 # Mobile data settings, set by Settings and read by pc-modemd (device/pc/pc_x86_64/modem).
 persist.sys.pc.modem.enabled u:object_r:pc_modem_settings_prop:s0 exact bool
@@ -37,6 +46,9 @@ ctl.start$pc-facetimehd-fw u:object_r:ctl_pc_facetimehd_fw_prop:s0
 persist.sys.pc.display.external_only u:object_r:pc_display_settings_prop:s0 exact bool
 # Settings > Display > Variable refresh rate (#351): off stops drm_hwcomposer from setting VRR_ENABLED.
 persist.sys.pc.display.vrr u:object_r:pc_display_settings_prop:s0 exact bool
+# SurfaceFlinger's layer caching and idle timer (rootdir/init.pc.tuning.rc), opt-in, at the next start.
+persist.sys.pc.display.layer_caching u:object_r:pc_display_settings_prop:s0 exact bool
+persist.sys.pc.display.idle_timer u:object_r:pc_display_settings_prop:s0 exact bool
 
 # Audio settings, set by Settings and read by the audio policy (frameworks/av patches/).
 persist.sys.pc.audio.usb_bitperfect u:object_r:pc_audio_settings_prop:s0 exact bool

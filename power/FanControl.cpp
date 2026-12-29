@@ -308,6 +308,15 @@ void FanControl::restore() {
     handBack("service stops");
 }
 
+void FanControl::setScreenOn(bool on) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (screenOff_ == !on) return;
+    screenOff_ = !on;
+    if (screenOff_) handBack("screen off");
+    hysteresis_.reset();
+    wake_.notify_all();
+}
+
 std::string FanControl::kind() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (fans_.empty() || sensors_.empty()) return "";
@@ -319,6 +328,7 @@ std::string FanControl::kind() {
 std::string FanControl::describe() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string text = std::string("fan mode: ") + fanModeName(mode_) + (engaged_ ? " (fans in manual)" : "") +
+                       (screenOff_ ? " (screen off: firmware has the fans)" : "") +
                        (latched_ ? " (firmware has the fans: too hot)" : "") + "\n";
     text += "fans of ours: " + std::to_string(fans_.size()) + ", temperature sensors: " +
             std::to_string(sensors_.size()) + "\n";
@@ -330,7 +340,7 @@ std::string FanControl::describe() {
 void FanControl::run() {
     std::unique_lock<std::mutex> lock(mutex_);
     while (!stop_) {
-        const bool isActive = mode_ != FanMode::kAuto && !fans_.empty() && !sensors_.empty();
+        const bool isActive = mode_ != FanMode::kAuto && !screenOff_ && !fans_.empty() && !sensors_.empty();
         if (!isActive) {
             wake_.wait(lock);
             continue;

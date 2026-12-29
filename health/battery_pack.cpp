@@ -17,7 +17,10 @@
 #include "battery_pack.h"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
+#include <cmath>
+#include <regex>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -112,6 +115,7 @@ BatteryPack readBatteryPack(const std::string& dir) {
 
     pack.power = readMeasurement(dir + "/power_now");
     pack.current = readMeasurement(dir + "/current_now", true);
+    pack.cycleCount = readNumber(dir + "/cycle_count");
 
     return pack;
 }
@@ -130,6 +134,86 @@ std::optional<std::vector<BatteryPack>> readBatteryPacks(
     return packs;
 }
 
+std::optional<int32_t> combinedCycleCount(const std::vector<BatteryPack>& packs) {
+    std::optional<int64_t> most;
+    for (const auto& pack : packs) {
+        if (pack.cycleCount && (!most || *pack.cycleCount > *most)) most = pack.cycleCount;
+    }
+    if (!most || *most > INT32_MAX) return std::nullopt;
+    return static_cast<int32_t>(*most);
+}
 
+std::optional<int32_t> stateOfHealthPercent(const std::vector<BatteryPack>& packs) {
+    if (packs.empty()) return std::nullopt;
+    const bool energy = std::all_of(packs.begin(), packs.end(), [](const BatteryPack& pack) {
+        return pack.energyFull && pack.energyDesign;
+    });
+    const bool charge = std::all_of(packs.begin(), packs.end(), [](const BatteryPack& pack) {
+        return pack.chargeFull && pack.chargeDesign;
+    });
+    if (!energy && !charge) return std::nullopt;
+    double full = 0;
+    double design = 0;
+    for (const auto& pack : packs) {
+        full += static_cast<double>(energy ? *pack.energyFull : *pack.chargeFull);
+        design += static_cast<double>(energy ? *pack.energyDesign : *pack.chargeDesign);
+    }
+    return static_cast<int32_t>(std::lround(std::min(100.0, 100.0 * full / design)));
+}
+
+namespace {
+
+std::string lower(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+bool namesBattery(const std::string& name) {
+    static const std::regex pattern("battery([_-]?therm(al)?)?|t?batt?[0-9]?|bat[_-]?therm");
+    return std::regex_match(lower(name), pattern);
+}
+
+// Millidegrees in, tenths out; empty when the reading cannot be a battery's.
+std::optional<int32_t> plausibleTenths(const std::string& path) {
+    const auto milli = readMeasurement(path, true);
+    if (!milli || *milli < -20000 || *milli > 80000) return std::nullopt;
+    return static_cast<int32_t>(*milli / 100);
+}
+
+std::vector<std::string> listDir(const std::string& base) {
+    std::error_code error;
+    std::vector<std::string> entries;
+    std::filesystem::directory_iterator it(base, error), end;
+    for (; !error && it != end; it.increment(error)) entries.push_back(it->path());
+    std::sort(entries.begin(), entries.end());
+    return entries;
+}
+
+std::optional<int32_t> fromThermalZones(const std::string& thermal) {
+    for (const auto& zone : listDir(thermal)) {
+        if (!namesBattery(readText(zone + "/type"))) continue;
+        if (auto tenths = plausibleTenths(zone + "/temp")) return tenths;
+    }
+    return std::nullopt;
+}
+
+std::optional<int32_t> fromHwmon(const std::string& hwmon) {
+    for (const auto& device : listDir(hwmon)) {
+        for (int input = 1; input <= 16; ++input) {
+            const std::string prefix = device + "/temp" + std::to_string(input);
+            if (!namesBattery(readText(prefix + "_label"))) continue;
+            if (auto tenths = plausibleTenths(prefix + "_input")) return tenths;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+std::optional<int32_t> findBatteryTemperature(const std::string& thermal, const std::string& hwmon) {
+    if (auto tenths = fromThermalZones(thermal)) return tenths;
+    return fromHwmon(hwmon);
+}
 
 }  // namespace pc::health

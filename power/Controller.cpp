@@ -11,6 +11,7 @@
 #include <android-base/strings.h>
 
 #include <algorithm>
+#include <ctime>
 #include <utility>
 
 namespace pc::power {
@@ -81,9 +82,14 @@ void Controller::setLowPower(bool enabled) {
 }
 
 void Controller::setInteractive(bool interactive) {
-    if (interactive) return;
     std::lock_guard<std::mutex> lock(mutex_);
-    updateUsbWakeup();
+    fans_.setScreenOn(interactive);
+    if (!interactive) updateUsbWakeup();
+}
+
+void Controller::updateCharging() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    updateChargeLimit();
 }
 
 void Controller::restore() {
@@ -118,6 +124,8 @@ std::string Controller::describe() {
     text += "min freq of policy0: " +
             readValue("/sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq") + "\n";
     text += fans_.describe();
+    text += "adaptive charging: " + GetProperty(kAdaptiveStateProp, "off") + "\n";
+    text += adaptive_.describe(time(nullptr));
     return text;
 }
 
@@ -185,10 +193,12 @@ bool Controller::updateCapabilities() {
 }
 
 bool Controller::updateProfile(bool force) {
-    const Profile target =
-            lowPower_ ? Profile::kSaving : parseProfile(GetProperty(kProfileProp, ""));
-    // The balanced profile's EPP on a hybrid CPU follows the power source.
+    // The balanced profile's EPP on a hybrid CPU follows the power source, and so does the choice when
+    // Settings has a profile for the battery.
     const bool onBattery = isOnBattery();
+    const bool hasBatteryProfile = !GetProperty(kProfileBatteryProp, "").empty();
+    const char* chosen = onBattery && hasBatteryProfile ? kProfileBatteryProp : kProfileProp;
+    const Profile target = lowPower_ ? Profile::kSaving : parseProfile(GetProperty(chosen, ""));
     if (!force && appliedProfile_ == target && appliedOnBattery_ == onBattery) return false;
     applyProfile(target, onBattery);
     appliedProfile_ = target;
@@ -215,19 +225,56 @@ void Controller::updateDeviceTuning(bool force) {
     }
 }
 
-void Controller::updateChargeLimit() {
-    const std::string text = GetProperty(kChargeLimitProp, "");
-    // Never chosen in Settings: the firmware keeps what it has, which another system on this PC
-    // may have set.
-    if (text.empty()) return;
+namespace {
+
+std::string adaptiveState(const AdaptivePlan& plan, bool learning) {
+    static const std::map<AdaptivePhase, const char*> names = {
+            {AdaptivePhase::kHolding, "holding "},
+            {AdaptivePhase::kFinishing, "finishing "},
+    };
+    const auto found = names.find(plan.phase);
+    if (found == names.end()) return learning ? "learning" : "idle";
+    return found->second + std::to_string(plan.readyBy);
+}
+
+}  // namespace
+
+// The limit to write now: the one from Settings, the hold of adaptive charging, or nothing at all (the
+// firmware keeps what it has, which another system on this PC may have set).
+std::optional<int> Controller::chargeTarget() {
+    const int64_t now = time(nullptr);
+    adaptive_.observe(isOnBattery(), now);
     int limit = 0;
-    if (!android::base::ParseInt(text, &limit, 0, 100)) return;
+    const bool hasLimit = android::base::ParseInt(GetProperty(kChargeLimitProp, ""), &limit, 0, 100);
+    // Adaptive charging only where the battery would charge to 100% anyway: a limit already protects it.
+    const bool chargesFully = !hasLimit || limit == 0 || limit == 100;
+    const bool adaptive = GetBoolProperty(kAdaptiveChargingProp, false) && chargesFully && !limiters_.empty();
+    if (!adaptive) {
+        setIfChanged(kAdaptiveStateProp, "off");
+        // A hold of ours (also from a HAL that died) is given back as a full charge.
+        const bool wasHeld = GetBoolProperty(kAdaptiveHeldProp, false);
+        if (wasHeld) setIfChanged(kAdaptiveHeldProp, "0");
+        if (hasLimit || wasHeld) return hasLimit ? limit : 0;
+        return std::nullopt;
+    }
+    // A fixed cap holds at its own level, which leaves more to charge at the end.
+    const int hold = fixedCapOf(limiters_).value_or(kHoldPercent);
+    const AdaptivePlan plan = adaptive_.plan(now, hold);
+    setIfChanged(kAdaptiveStateProp, adaptiveState(plan, adaptive_.isLearning(now)));
+    const bool holding = plan.phase == AdaptivePhase::kHolding;
+    setIfChanged(kAdaptiveHeldProp, holding ? "1" : "0");
+    return holding ? kHoldPercent : 0;
+}
+
+void Controller::updateChargeLimit() {
+    const std::optional<int> target = chargeTarget();
+    if (!target) return;
     // Applied again when a battery or a control shows up (a laptop driver loading late).
-    std::string applied = text;
+    std::string applied = std::to_string(*target);
     for (const std::unique_ptr<ChargeLimiter>& limiter : limiters_) applied += "|" + limiter->path();
     if (applied == appliedChargeLimit_) return;
-    LOG(INFO) << "charge limit " << limit << " on " << limiters_.size() << " control(s)";
-    for (const std::unique_ptr<ChargeLimiter>& limiter : limiters_) limiter->apply(limit);
+    LOG(INFO) << "charge limit " << *target << " on " << limiters_.size() << " control(s)";
+    for (const std::unique_ptr<ChargeLimiter>& limiter : limiters_) limiter->apply(*target);
     appliedChargeLimit_ = applied;
 }
 

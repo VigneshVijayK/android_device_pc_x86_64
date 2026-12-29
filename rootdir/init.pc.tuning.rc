@@ -11,9 +11,36 @@
 # /vendor/etc/fstab.zram.custom links to it (rootdir/Android.bp), so the same swapon_all turns it on. It cannot
 # be a block of its own with a property condition: init checks an action's property conditions when the
 # post-fs-data event fires, before load_persist_props runs, so such a block never ran (#326 log, 20261216-1607).
+# persist.sys.pc.zram_manager=mmd (opt-in, see below) leaves zram to mmd: the path becomes /vendor/etc/mmd.zram.*,
+# which does not exist, so swapon_all turns nothing on, the same way "off" works. ${x:-} with an empty default
+# would fail the whole command, hence a name and not an empty suffix.
 on post-fs-data
     write /data/vendor/fstab.zram.custom "/dev/block/zram0 none swap defaults zramsize=${persist.sys.pc.zram_percent:-50}%"
-    swapon_all /vendor/etc/fstab.zram.${persist.sys.pc.zram:-auto}
+    swapon_all /vendor/etc/${persist.sys.pc.zram_manager:-fstab}.zram.${persist.sys.pc.zram:-auto}
+
+# zram by AOSP's mmd (system/memory/mmd), opt-in: setprop persist.sys.pc.zram_manager mmd (fstab or unset goes back),
+# applied at the next start. mmd_setup builds zram0 once the boot completes, with what the fstab cannot give:
+# writeback of idle pages to a file on /data (/data/per_boot/zram/zram_swap, 1 GiB, only with 1.5 GiB free after it)
+# and recompression of idle pages. Fast lz4 for new pages and zstd when they go idle, as Googlebooks do; the size is the
+# Memory setting's. These are property triggers, not post-fs-data blocks: the persist properties load inside
+# post-fs-data, and mmd reads its properties only at sys.boot_completed. The later blocks refine the first one, in
+# this order, whichever property loads first.
+on property:persist.sys.pc.zram_manager=mmd
+    setprop mmd.zram.comp_algorithm lz4
+    setprop mmd.zram.size 50%
+    setprop mmd.zram.writeback.enabled true
+    setprop mmd.zram.recompression.enabled true
+    setprop mmd.zram.recompression.algorithm zstd
+    setprop mmd.zram.enabled true
+
+on property:persist.sys.pc.zram_manager=mmd && property:persist.sys.pc.zram=25
+    setprop mmd.zram.size 25%
+
+on property:persist.sys.pc.zram_manager=mmd && property:persist.sys.pc.zram=custom
+    setprop mmd.zram.size ${persist.sys.pc.zram_percent:-50}%
+
+on property:persist.sys.pc.zram_manager=mmd && property:persist.sys.pc.zram=off
+    setprop mmd.zram.enabled false
 
 # No swap read-ahead, as in CachyOS: zram has no seek time, so reading 8 pages for every one needed only
 # takes memory.
@@ -48,3 +75,22 @@ on boot
 # 1048576 as Fedora (SteamOS sets even more); it is only a limit and costs nothing until a process uses it.
 on boot
     write /proc/sys/vm/max_map_count 1048576
+
+# Googlebook's SurfaceFlinger savings, each opt-in and applied at the next start: the persist properties load in
+# post-fs-data, before SurfaceFlinger starts with class core at boot, and it reads these once. Off by default
+# because our display HAL runs without overlay planes and several GPUs have not been tried (README, Power).
+#   Layer caching: layers unchanged for 150 ms are merged once into one buffer, so a still screen costs the GPU
+#   one layer instead of all of them.
+on property:persist.sys.pc.display.layer_caching=true
+    setprop debug.sf.enable_layer_caching 1
+
+#   Idle timer: after 1 s without updates the screen drops to the lowest refresh rate of its current group (only
+#   screens with more than one rate in a group).
+on property:persist.sys.pc.display.idle_timer=true
+    setprop debug.sf.set_idle_timer_ms 1000
+
+#   ADPF: SurfaceFlinger and app render threads report each frame's work to the Power HAL's hint sessions, which
+#   boost the CPU when a frame runs late.
+on property:persist.sys.pc.power.adpf=true
+    setprop debug.sf.enable_adpf_cpu_hint true
+    setprop debug.hwui.use_hint_manager true

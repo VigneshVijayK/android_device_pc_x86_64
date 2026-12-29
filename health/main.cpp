@@ -24,6 +24,10 @@
 // Charge and current from energy and power. Many ACPI batteries report energy_* (uWh) and power_now (uW)
 // instead of charge_* and current_*: Android then sees a battery of a few mAh and no current. They are worked
 // out with the battery's voltage (voltage_now, else voltage_min_design).
+//
+// Temperature, cycle count and state of health where AOSP's reader finds none. ACPI batteries have no temp
+// file, so a sensor named for the battery is used (battery_pack.h); a PC with two batteries reports the
+// higher cycle count of the two; the state of health is what the packs hold when full against their design.
 
 #include "battery_pack.h"
 #include "battery_publisher.h"
@@ -49,6 +53,7 @@
 #include <optional>
 #include <string>
 
+using aidl::android::hardware::health::BatteryHealthData;
 using aidl::android::hardware::health::BatteryStatus;
 using aidl::android::hardware::health::HalHealthLoop;
 using aidl::android::hardware::health::Health;
@@ -56,8 +61,11 @@ using aidl::android::hardware::health::HealthInfo;
 
 namespace {
 
+using pc::health::combinedCycleCount;
+using pc::health::findBatteryTemperature;
 using pc::health::listBatteries;
 using pc::health::readBatteryPacks;
+using pc::health::stateOfHealthPercent;
 
 constexpr char kInstanceName[] = "default";
 constexpr char kPowerSupplies[] = "/sys/class/power_supply";
@@ -199,6 +207,20 @@ std::optional<EnergyTotals> aggregateEnergy(
     return total;
 }
 
+// What AOSP's reader leaves at 0 because the files it looks for are not there.
+void fillMissingReadings(HealthInfo* info) {
+    if (info->batteryTemperatureTenthsCelsius == 0) {
+        if (auto tenths = findBatteryTemperature()) info->batteryTemperatureTenthsCelsius = *tenths;
+    }
+    const auto packs = readBatteryPacks();
+    if (!packs) return;
+    if (info->batteryCycleCount <= 0) info->batteryCycleCount = combinedCycleCount(*packs).value_or(0);
+    const auto health = stateOfHealthPercent(*packs);
+    if (!health) return;
+    if (!info->batteryHealthData) info->batteryHealthData.emplace();
+    if (info->batteryHealthData->batteryStateOfHealth <= 0) info->batteryHealthData->batteryStateOfHealth = *health;
+}
+
 void fillFromEnergy(HealthInfo* info) {
     std::optional<std::string> battery = findBattery();
     if (!battery) return;
@@ -258,6 +280,15 @@ class PcHealth : public Health {
         return ndk::ScopedAStatus::ok();
     }
 
+    ndk::ScopedAStatus getBatteryHealthData(BatteryHealthData* out) override {
+        auto result = Health::getBatteryHealthData(out);
+        if (!result.isOk() || out->batteryStateOfHealth > 0) return result;
+        if (auto packs = readBatteryPacks()) {
+            out->batteryStateOfHealth = stateOfHealthPercent(*packs).value_or(0);
+        }
+        return result;
+    }
+
     ndk::ScopedAStatus getCapacity(int32_t* out) override {
         if (auto total = aggregateEnergy(); total && total->packs.size() > 1) {
             *out = total->level();
@@ -307,6 +338,7 @@ class PcHealth : public Health {
     void UpdateHealthInfo(HealthInfo* info) override {
         info->batteryLevel = std::clamp(info->batteryLevel, 0, 100);
         fillFromEnergy(info);
+        fillMissingReadings(info);
         std::lock_guard<std::mutex> lock(averageMutex_);
         batteryPublisher_.update();
         if (auto total = aggregateEnergy(); total && total->packs.size() > 1) {

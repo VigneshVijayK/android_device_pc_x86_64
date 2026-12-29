@@ -37,6 +37,7 @@ struct BatteryPack {
     std::optional<int64_t> designVoltage;
     std::optional<int64_t> power;
     std::optional<int64_t> current;
+    std::optional<int64_t> cycleCount;
 };
 
 std::optional<std::vector<std::string>> listBatteries(
@@ -44,5 +45,20 @@ std::optional<std::vector<std::string>> listBatteries(
 
 std::optional<std::vector<BatteryPack>> readBatteryPacks(
         const std::string& base = "/sys/class/power_supply");
+
+// The most charge cycles any pack counted; empty when none reports a count (ACPI's -1 is unknown).
+std::optional<int32_t> combinedCycleCount(const std::vector<BatteryPack>& packs);
+
+// What the packs hold when full, in percent of what they held new (energy where every pack reports it,
+// else charge), at most 100; empty without a design capacity.
+std::optional<int32_t> stateOfHealthPercent(const std::vector<BatteryPack>& packs);
+
+// The battery's temperature in tenths of a degree Celsius from a sensor named for it, for batteries whose
+// power_supply has no temp file: a thermal zone whose type names the battery (battery, BAT0, TBAT,
+// bat_therm...) or an hwmon input labeled Battery (cros_ec). Only names that say battery, as Android shuts
+// the PC down when the battery reads 68 degrees; readings outside -20 to 80 degrees are left out.
+std::optional<int32_t> findBatteryTemperature(
+        const std::string& thermal = "/sys/class/thermal",
+        const std::string& hwmon = "/sys/class/hwmon");
 
 }  // namespace pc::health

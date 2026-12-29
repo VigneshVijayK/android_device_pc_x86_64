@@ -43,6 +43,7 @@ int main() {
     std::thread(restoreOnStop, std::ref(*controller)).detach();
     std::thread(pc::power::watchSettings, std::ref(*controller)).detach();
     std::thread(pc::power::watchUevents, std::ref(*controller)).detach();
+    std::thread(pc::power::watchClock, std::ref(*controller)).detach();
 
     ABinderProcess_setThreadPoolMaxThreadCount(0);
     std::shared_ptr<Power> power = ndk::SharedRefBase::make<Power>(controller);
