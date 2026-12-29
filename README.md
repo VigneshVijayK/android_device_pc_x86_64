@@ -208,6 +208,7 @@ two that live outside the Android tree).
 | [Recorder](https://github.com/mateusseiboth/android_packages_apps_Recorder) | Reports a microphone it cannot open instead of crashing (a desktop PC may have none). |
 | [KernelSU](https://github.com/mateusseiboth/KernelSU) | KernelSU's module for our kernel (see "Root access"). |
 | [broadcom-wl](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) | Broadcom's wl for the BCM4352, BCM4360 and the chips b43 has no firmware for. |
+| [macbook12-audio-driver](https://github.com/mateusseiboth/macbook12-audio-driver) | The speakers and headset of the 12-inch MacBook (CS4208), ported to our kernel as `kernel/patches/0120` (branch `lineage-pc`). |
 | [nearby](https://github.com/mateusseiboth/nearby) | Google's Nearby, only the Quick Share wire format protos PcQuickShare speaks (branch `pc` adds an `Android.bp`). |
 | [tesseract](https://github.com/mateusseiboth/android_external_tesseract) and [leptonica](https://github.com/mateusseiboth/android_external_leptonica) | Offline text recognition for the Viewer's Select text. |
 | [wireguard-tools](https://github.com/mateusseiboth/wireguard-tools) and [wireguard-android](https://github.com/mateusseiboth/wireguard-android) | `wg` and the wg-quick parser and key classes behind the network manager's WireGuard tunnels. |
@@ -2025,6 +2026,17 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   powered (`snd_hda_intel` `power_save` 0) from the probe until the cards are in place, then restores it. As a
   second guard, `kernel/patches/0028` picks the fixup from DMI when the codec matched none: `mba6` on the MacBook
   Air 6,x and 7,x, GPIO0 on any other Mac.
+- **Apple Cirrus CS4208 sound (12-inch MacBook, MacBook9,1 and MacBook10,1)** ([#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678),
+  not confirmed): the speakers play through a TDM amplifier behind the codec's digital converter, which mainline
+  never sets up, so only the headphones worked. `kernel/patches/0120` builds the community driver
+  [macbook12-audio-driver](https://github.com/leifliddy/macbook12-audio-driver) into `snd_hda_codec_cs420x`, from our
+  fork ([mateusseiboth/macbook12-audio-driver](https://github.com/mateusseiboth/macbook12-audio-driver), branch
+  `lineage-pc`): the codec setup traced from macOS, speakers and headphones on their own converters with the
+  stream moved when the jack changes, the setup put back after sleep, and the headset microphone and remote buttons.
+  It runs only when DMI says MacBook9,1 or MacBook10,1; every other Cirrus codec and Mac keeps the mainline driver.
+  The amplifier plays at 44.1 kHz only (48 kHz adds spurious tones), so on those two models `rootdir/pc-audio-policy.sh`
+  (init.pc.rc, post-fs) binds `audio/primary_audio_policy_configuration_44k1.xml` over the default policy: the
+  primary output, speaker and wired headset list 44100 alone and AudioFlinger resamples.
 - **QCA6174 Bluetooth address**: a QCA6174 whose NVM holds no address (Galaxy Book 12) answers `00:00:00:00:5A:AD`,
   the same on every such PC, and devices paired to it dropped and could not reconnect.
   `kernel/patches-on-surface/0002` (applied after the Surface series, which also changes `btusb.c`) gives it an
@@ -2981,7 +2993,8 @@ Notes:
   camera works after the firmware download ([#185](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/185)). Sleep works on 20261217-1600 ([#326](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/326)). A worn battery stopped
   at 71%; from 20261218-1727 the level counts against its current size, not confirmed ([#408](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/408)).
 - **Apple MacBook 10,1**: the headphones work and the speakers are silent. Their TDM amplifier needs a driver that
-  mainline does not have, and it plays at 44.1 kHz only. Since 20261228-1403 a click on the trackpad no longer restarts
+  mainline does not have, and it plays at 44.1 kHz only; the next build carries one (`kernel/patches/0120`, with the
+  44.1 kHz audio policy), not confirmed. Since 20261228-1403 a click on the trackpad no longer restarts
   the system, and two-finger scroll and three- and four-finger gestures work (`applespi`). Deep sleep works without
   extra settings, with the lid and from the menu: the Apple NVMe stays out of D3cold. In deep sleep the BCM4350 Wi-Fi
   was lost once in 26 suspends until a restart, still open ([#676](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/676), [#677](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/677), [#678](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/678)).
@@ -5230,6 +5243,7 @@ license (see Credits).
   - [iptsd](https://github.com/linux-surface/iptsd): the touch screen and pen daemon (all its touch processing), built for Android from our fork [mateusseiboth/iptsd](https://github.com/mateusseiboth/iptsd), whose port is by Mateus Seiboth (me).
 - [broadcom-wl-linux-mainline](https://github.com/joanbm/broadcom-wl-linux-mainline) by joanbm: the patches that keep Broadcom's `wl` (broadcom-sta, 6.30.223.271) building on current kernels, used from our fork [mateusseiboth/broadcom-wl-linux-mainline](https://github.com/mateusseiboth/broadcom-wl-linux-mainline) (the PCI ids and `wlan0`). The driver and its binary are Broadcom's, under Broadcom's license.
 - [SamsungGalaxyBook12](https://github.com/Teetoow/SamsungGalaxyBook12) by Teetoow (Aurelien Croc, AP2C, GPL-2.0): the OLED brightness tool and the ALC298 amplifier sequence of the Samsung Galaxy Book 12, used from our fork [mateusseiboth/SamsungGalaxyBook12](https://github.com/mateusseiboth/SamsungGalaxyBook12) (the brightness tool, built for Android) and ported to a kernel fixup (`kernel/patches/0026`); the sequence was worked out in [Launchpad bug 1851518](https://bugs.launchpad.net/ubuntu/+source/alsa-driver/+bug/1851518).
+- [macbook12-audio-driver](https://github.com/leifliddy/macbook12-audio-driver) by Leif Liddy and contributors (GPL-2.0-or-later), built on davidjo's [snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro), with the headset block after Igor Chicherin's [mbp11-3-sound](https://github.com/IgorChicherin/mbp11-3-sound): the CS4208 driver of the 12-inch MacBook's speakers and headset, ported from our fork [mateusseiboth/macbook12-audio-driver](https://github.com/mateusseiboth/macbook12-audio-driver) (branch `lineage-pc`) to a kernel patch (`kernel/patches/0120`).
 - [Arm-NativeBridge](https://github.com/SGNight/Arm-NativeBridge) by SGNight: the Intel Houdini 14 files for 32-bit ARM apps (from supremegamers' `vendor_intel_proprietary_houdini`). Houdini is Intel's proprietary binary, kept out of git.
 - [WireGuard](https://www.wireguard.com) by Jason A. Donenfeld and contributors: [wireguard-tools](https://git.zx2c4.com/wireguard-tools/) (GPL-2.0), the `wg` tool, and [wireguard-android](https://git.zx2c4.com/wireguard-android/) (Apache-2.0), its wg-quick parser and key classes, from our forks [mateusseiboth/wireguard-tools](https://github.com/mateusseiboth/wireguard-tools) and [mateusseiboth/wireguard-android](https://github.com/mateusseiboth/wireguard-android).
 - [Nearby](https://github.com/google/nearby) (Google, Apache-2.0): the Quick Share wire format protos PcQuickShare speaks, built from our fork [mateusseiboth/nearby](https://github.com/mateusseiboth/nearby) (branch `pc` adds only an `Android.bp`).
