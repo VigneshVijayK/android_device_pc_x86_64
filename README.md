@@ -481,7 +481,7 @@ How it fits together:
   `out/pc-fwupd` the image builds without it and System updates shows no Firmware card.
 - **fwupdx64.efi** (the UEFI program that hands a capsule to the firmware at the next start) comes from our fork
   `external/fwupd-efi` ([mateusseiboth/fwupd-efi](https://github.com/mateusseiboth/fwupd-efi), tag 1.9), built in the
-  same container into `out/pc-fwupd/vendor/libexec/fwupd/efi/fwupdx64.efi`. With Secure Boot on, fwupd starts it
+  same container into `out/pc-fwupd/vendor/etc/fwupd/efi/fwupdx64.efi`. With Secure Boot on, fwupd starts it
   through our shim and needs `fwupdx64.efi.signed` next to it: `build_fwupd.sh` signs it on the host with `sbsign`
   and the builder's own Secure Boot key (`$PC_SECUREBOOT_KEYS/pc-secureboot.key`, the key that signs GRUB and the
   kernel). Each builder signs their own; the key never enters the fork. Without the key it stays unsigned, and UEFI
