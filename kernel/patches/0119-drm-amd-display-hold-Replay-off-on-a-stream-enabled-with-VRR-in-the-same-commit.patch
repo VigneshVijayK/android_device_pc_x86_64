@@ -1,0 +1,105 @@
+From: LineageOS for PCs (issue #681)
+Subject: [PATCH] drm/amd/display: hold Replay off on a stream enabled with VRR in the same commit
+
+amdgpu_dm_handle_vrr_transition() raises replay_event_vrr and
+psr_event_vrr_transition on the VRR off->on step, so self-refresh stays
+off while the refresh rate varies. On a CRTC that needs a modeset it runs
+after dc_commit_streams() has enabled the stream, which clears
+replay_feature_enabled and psr_feature_enabled on its link
+(dce110_apply_single_controller_ctx_to_hw()) until
+amdgpu_dm_mod_power_setup_streams() sets Replay up again. The set_event
+helpers return early on such a link, so the event is never recorded.
+
+A commit that turns the CRTC on, or sets a mode, with VRR_ENABLED on in
+the same commit therefore leaves the new stream with VRR active and Panel
+Replay allowed as soon as its hw_programming events clear. On an ASUS
+ROG Flow Z13 (GZ302EA, DCN 3.5.1) with the screen turned on that way
+after s2idle, the panel raised a Replay error 2 s later, the re-enable in
+the HPD RX handler timed out:
+
+  WARNING: drivers/gpu/drm/amd/amdgpu/../display/dc/dce/dmub_replay.c:90 at dmub_replay_enable+0x12b/0x160 [amdgpu]
+   edp_set_replay_allow_active+0xf1/0x130 [amdgpu]
+   dp_handle_hpd_rx_irq+0x780/0x7d0 [amdgpu]
+
+and from then on Replay transitions busy-waited 500 ms each under
+dc_lock. The screen updated a few times a second, and the modeset that
+turned VRR off later hung the display for good:
+
+  WARNING: drivers/gpu/drm/amd/amdgpu/../display/modules/power/power_replay.c:69 at mod_power_set_replay_event+0x64e/0x880 [amdgpu]
+   amdgpu_dm_replay_set_event+0x9d/0xd0 [amdgpu]
+   amdgpu_dm_atomic_commit_tail+0x15d4/0x4d50 [amdgpu]
+
+The clear of an on->off step in a modeset is lost the same way, and
+mod_power_replace_stream() carries the stale event over to the new
+stream, which then never enters self-refresh again.
+
+After amdgpu_dm_mod_power_setup_streams(), and before
+amdgpu_dm_resume_self_refresh() lifts the modeset pause, set or clear
+both events on every stream of a modeset to match its VRR state.
+---
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+@@ -11297,6 +11297,55 @@
+ 
+ }
+ 
++/**
++ * amdgpu_dm_mod_power_sync_vrr_events - hold PSR/Replay off on modeset streams with VRR
++ * @state: the drm atomic state
++ * @dm: the display manager
++ *
++ * amdgpu_dm_handle_vrr_transition() sets psr_event_vrr_transition and
++ * replay_event_vrr on the VRR off->on step, but on a CRTC that needs a modeset
++ * it runs while enabling the stream has cleared psr_feature_enabled and
++ * replay_feature_enabled on its link, and the set_event helpers skip such a
++ * link. A commit that turns a CRTC on or sets a mode with VRR_ENABLED on in
++ * the same commit so left the new stream with VRR active and Panel Replay
++ * allowed once its hw_programming events cleared. On an ASUS ROG Flow Z13
++ * (GZ302EA, DCN 3.5.1) the panel then reported a Replay error after the next
++ * screen on, dmub_replay_enable() timed out, every later Replay transition
++ * busy-waited 500 ms under dc_lock, and a modeset turning VRR off hung the
++ * display. Likewise the clear of an on->off step in a modeset was lost, and
++ * mod_power_replace_stream() carried the stale event over.
++ *
++ * Bring both events in line with the new CRTC state after
++ * amdgpu_dm_mod_power_setup_streams() has set the links up again, and before
++ * amdgpu_dm_resume_self_refresh() lifts the modeset pause.
++ */
++static void amdgpu_dm_mod_power_sync_vrr_events(struct drm_atomic_commit *state,
++						struct amdgpu_display_manager *dm)
++{
++	struct dm_crtc_state *dm_new_crtc_state;
++	struct drm_crtc_state *new_crtc_state;
++	struct drm_crtc *crtc;
++	bool vrr_active;
++	int i;
++
++	guard(mutex)(&dm->dc_lock);
++	dc_exit_ips_for_hw_access(dm->dc);
++
++	for_each_new_crtc_in_state(state, crtc, new_crtc_state, i) {
++		dm_new_crtc_state = to_dm_crtc_state(new_crtc_state);
++
++		if (!drm_atomic_crtc_needs_modeset(new_crtc_state) ||
++		    !new_crtc_state->active || !dm_new_crtc_state->stream)
++			continue;
++
++		vrr_active = amdgpu_dm_crtc_vrr_active(dm_new_crtc_state);
++		amdgpu_dm_psr_set_event(dm, dm_new_crtc_state->stream, vrr_active,
++			psr_event_vrr_transition, vrr_active);
++		amdgpu_dm_replay_set_event(dm, dm_new_crtc_state->stream, vrr_active,
++			replay_event_vrr, vrr_active);
++	}
++}
++
+ static void amdgpu_dm_commit_streams(struct drm_atomic_commit *state,
+ 					struct dc_state *dc_state)
+ {
+@@ -11981,6 +12030,7 @@
+ 	}
+ 
+ 	amdgpu_dm_mod_power_setup_streams(state, dm);
++	amdgpu_dm_mod_power_sync_vrr_events(state, dm);
+ 	amdgpu_dm_resume_self_refresh(state, dm, dc_state);
+ 
+ 	for_each_new_crtc_in_state(state, crtc, new_crtc_state, j)

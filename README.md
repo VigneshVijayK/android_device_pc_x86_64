@@ -3799,16 +3799,18 @@ off in the same commit and the mode keeps its exact rate. The property is set on
 `persist.sys.pc.display.vrr=false` (the switch in Settings > Display, set by Settings through
 `pc_display_settings_prop`), or for a test with `setprop vendor.hwc.drm.vrr 0` (read every frame, `1` forces it on
 where the screen allows it, an empty value goes back). SurfaceFlinger still sees fixed modes: the HWC3 `vrrConfig`
-(frame rate categories instead of mode switches) is a later step. `VRR_ENABLED` is never on in a commit that sets a
-mode or turns the screen on or off: it goes off in a commit of its own while the screen is still lit, and the first frame
-after turns it back on (#486). amdgpu takes its vblank reference and holds Panel Replay off only when VRR goes from off
-to on on a lit screen, so VRR kept on across a suspend came back without them, and the panel lagged. The bottom of the
+(frame rate categories instead of mode switches) is a later step. `VRR_ENABLED` changes only in a commit that sets a
+mode or turns the screen on or off (#661); before such a commit it goes off in a commit of its own while the screen is
+still lit (#486). amdgpu holds Panel Replay off while VRR is on, but in a commit that also turned the screen on or set a
+mode it lost that hold: the stream was just enabled and its Replay not set up yet. The panel then ran Panel Replay
+under VRR (`replay_state` 48 in `display.txt` with VRR on), stuttered at a few frames a second after a screen on, and
+turning VRR off froze it (ROG Flow Z13, #681). `kernel/patches/0119` sets the hold again once the stream's Replay is set
+up. With VRR on, `replay_state` and `replay_residency` stay 0. The bottom of the
 range needs nothing from Android: amdgpu caps the vertical blank at the slowest rate of the range and repeats frames below it.
 While VRR is on, `drm_hwcomposer` gives SurfaceFlinger vsync events at the mode's period in phase with the last one
 (`VSyncWorker`), not the panel's vblanks (#681): those come at uneven times under VRR, SurfaceFlinger never fit them to
-the mode and kept hardware vsync on, so the vblank interrupt never went off and amdgpu never entered Panel Replay
-(`replay_residency` 0 on a ROG Flow Z13). Check: `dumpsys SurfaceFlinger` shows `hwVsyncState=Disabled` while the
-screen stands still, and `replay_residency` under Diagnostics > Logs (`display.txt`) grows.
+the mode and kept hardware vsync on, so the vsync thread woke at every vblank. Check: `dumpsys SurfaceFlinger` shows
+`hwVsyncState=Disabled` while the screen stands still.
 
 ## To do
 
