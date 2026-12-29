@@ -66,6 +66,11 @@
   <project path="packages/apps/PcAdBlock" name="android_packages_apps_PcAdBlock" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcRoot" name="android_packages_apps_PcRoot" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcNetwork" name="android_packages_apps_PcNetwork" remote="pc" revision="lineage-24.0" />
+  <!-- Network manager: WireGuard tunnels on the kernel's WireGuard. Our forks of WireGuard/wireguard-tools (wg, GPL-2.0)
+       and WireGuard/wireguard-android (only its config and key classes, Apache-2.0), each with an Android.bp on branch
+       lineage-24.0. -->
+  <project path="external/wireguard-tools" name="wireguard-tools" remote="pc" revision="lineage-24.0" />
+  <project path="external/wireguard-android" name="wireguard-android" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcClipboard" name="android_packages_apps_PcClipboard" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcLogin" name="android_packages_apps_PcLogin" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcSmartPointer" name="android_packages_apps_PcSmartPointer" remote="pc" revision="lineage-24.0" />

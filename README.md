@@ -103,6 +103,12 @@ Forks for the Files network shares: [jsch](https://github.com/mwiede/jsch) (SFTP
 (`kernel/config.d/netshares.config`) so the share mounts never wait for a module, and `BoardConfig.mk` adds the
 SELinux files of `pc-sharesd` (`packages/apps/PcFiles/daemon/sepolicy/private`).
 
+Forks for the network manager's WireGuard tunnels: [wireguard-tools](https://github.com/mateusseiboth/wireguard-tools)
+(`wg`, GPL-2.0) and [wireguard-android](https://github.com/mateusseiboth/wireguard-android) (only the wg-quick parser
+and the key classes of its tunnel library, Apache-2.0), each with an `Android.bp` on branch `lineage-24.0`
+(`external/wireguard-tools`, `external/wireguard-android`). The tunnel itself is the kernel's WireGuard
+(`kernel/config.d/wireguard.config`).
+
 Forks: [minigbm](https://github.com/mateusseiboth/android_external_minigbm) keeps GloDroid's sources
 (from android-generic) with Android 17's build files plus AIDL/stable-C `gbm_mesa` variants;
 [aospext](https://github.com/mateusseiboth/android_glodroid_aospext) builds radeonsi without LLVM, links
@@ -130,7 +136,7 @@ two that live outside the Android tree).
 | [PcWayland](https://github.com/mateusseiboth/android_packages_apps_PcWayland) | Runs Linux apps as windows of their own (Wayland and X11 with GPU acceleration, sound). |
 | [PcPrint](https://github.com/mateusseiboth/android_packages_apps_PcPrint) | **Printers and scanners**: prints to network and USB printers without drivers, scans with eSCL scanners, and with older WS-Scan ("WSD") network scanners when that search is switched on (off by default). Scans are saved as PDF, JPEG or PNG in the Scans folders or in Downloads. **Share this printer** (off by default, on the printer's page) shares a USB printer, a printer with a driver or one added by address with the phones, tablets and computers on the same network as an AirPrint / IPP Everywhere printer (iPhone, Android's default print service, Mopria, macOS, Windows, Linux); new devices ask first. |
 | [PcDisks](https://github.com/mateusseiboth/android_packages_apps_PcDisks) | **Disks**: partitions, mounting, formatting, resizing (NTFS with `ntfsresize`, built by `patches/external/ntfs-3g`), labels and disk health. |
-| [PcNetwork](https://github.com/mateusseiboth/android_packages_apps_PcNetwork) | **Network manager**: per app, block Wi-Fi, mobile data, Ethernet, VPN, everything or the background, limit download and upload, and watch which domains each app connects to (blocking one for an app or for all). Reached from Settings > Network & internet and each app's info page. |
+| [PcNetwork](https://github.com/mateusseiboth/android_packages_apps_PcNetwork) | **Network manager**: per app, block Wi-Fi, mobile data, Ethernet, VPN, everything or the background, limit download and upload, and watch which domains each app connects to (blocking one for an app or for all), and WireGuard VPN tunnels on its VPN page. Reached from Settings > Network & internet and each app's info page. |
 | [CapivaConnect](https://github.com/mateusseiboth/android_packages_apps_CapivaConnect) | **CapivaConnect**, the link with your phone (the CapivaConnect phone app, KDE Connect protocol): the phone panel in the status bar with battery, signal, what plays, recent photos, notifications with reply and calls, plus files, links and clipboard both ways. Off until switched on in Settings > Connected devices, where a QR code leads to the phone app. |
 | [PcRemote](https://github.com/mateusseiboth/android_packages_apps_PcRemote) | **Remote desktop**: lets another computer connect to this one by RDP, switched on in Settings. |
 | [PcAdBlock](https://github.com/mateusseiboth/android_packages_apps_PcAdBlock) | **Ad blocking** for every app, from block lists you add by URL (Settings > Network & internet). |
@@ -3882,6 +3888,38 @@ HTTPS (Chrome's Secure DNS, Firefox), a VPN that resolves names remotely, or per
 can add rules for every app in `/data/misc/pc-dnsfilter/app-rules.json`
 (`{"version":1,"rules":[{"uid":-1,"domain":"example.com","action":"block"}]}`; rules for a single uid are ignored,
 a hosts file cannot tell the apps apart). Details: packages/apps/PcAdBlock/README.md.
+
+## WireGuard VPN
+
+The network manager's VPN page (Network manager > VPN; the tunnel's notification opens it too) keeps WireGuard
+tunnels without any app: import a `.conf` file, scan the QR code a VPN provider shows (camera, or an image of the
+code), or fill in the keys and peers by hand (Generate makes a private key and shows its public key). The switch
+of a tunnel connects it. Nothing runs until a tunnel is added, and a tunnel only connects when switched on.
+
+- **The tunnel** is the kernel's WireGuard (`wireguard.ko`, `kernel/config.d/wireguard.config`). The system user's
+  process of PcNetwork resolves the servers and has `pc-netctl.sh wgup` (root) create `wg0`, set its keys and peers
+  with `wg setconf` (`external/wireguard-tools`), its addresses and MTU; the private key file is removed as soon as
+  the kernel has it. The tunnel's own UDP packets carry the mark `0xe0000` (netd's protected-from-VPN bit and the
+  system permission), so they leave through the default network and never loop into the tunnel.
+- **The network**: the app registers `wg0` with the system as a VPN network for the apps of the account that owns
+  the tunnel, the way OEM VPNs are registered (`NetworkAgent`, `VpnTransportInfo` type `TYPE_VPN_OEM`), with the
+  routes of the peers' allowed IPs, the DNS servers and the MTU; a family the tunnel does not carry is unreachable,
+  as with the system's own VPNs. Apps see a normal VPN (the per-app *Block VPN* switch applies to it).
+- **Apps**: all apps, only some, or all but some (the file's `IncludedApplications` / `ExcludedApplications`, as
+  WireGuard's Android app writes them), chosen in the editor.
+- **Always on**: one tunnel connects at boot and whenever the default network comes back, and retries every 30 s
+  while it fails. **Block connections without VPN** is the system's own lockdown
+  (`ConnectivityManager.setRequireVpnForUids`, what the platform's always-on VPN uses) over the tunnel's apps.
+  Disconnecting it by hand, or connecting another tunnel, turns Always on off. One tunnel at a time on the device.
+- The system shows its VPN key only for `VpnService` VPNs, so a connected tunnel shows an ongoing notification with
+  Disconnect. Settings > Network & internet > VPN does not list these tunnels (a Settings entry that opens the page
+  is a proposal for the Settings owner, `org.lineageos.pcnetwork.action.VPN`).
+- Files: tunnels in PcNetwork's own storage (`files/wireguard/user-<id>/<name>.conf`, system uid only), the root
+  side's files in `/data/misc/pcnet` (`wg.conf`, `wg.link`, `wg.status`, `wg.dump`). Details:
+  packages/apps/PcNetwork/README.md.
+
+To check on a running device: `adb shell su -c 'wg show'`, `adb shell dumpsys connectivity | grep -A3 VPN`,
+`adb shell ip rule`, `logcat -s PcNetworkVpn pc-netctl`.
 
 ## Root access
 

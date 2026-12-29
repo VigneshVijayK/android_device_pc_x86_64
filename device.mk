@@ -702,10 +702,12 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     PcAdBlock \
     PcRoot
-# Network manager (packages/apps/PcNetwork): per-app blocks, bandwidth limits and the connection monitor, in
+# Network manager (packages/apps/PcNetwork): per-app blocks, bandwidth limits, the connection monitor and WireGuard
+# tunnels (its VPN page: the kernel's wireguard module, set up with wg from external/wireguard-tools), in
 # Settings > Network & internet and each app's info page.
 PRODUCT_PACKAGES += \
-    PcNetwork
+    PcNetwork \
+    wg
 
 # Smart pointer (packages/apps/PcSmartPointer): shake the pointer or press Meta+G and act on what is under it (copy,
 # search, translate, share, save, an optional assistant). Off until switched on in the Mouse and the Touchpad
