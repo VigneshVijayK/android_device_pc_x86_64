@@ -140,6 +140,7 @@ two that live outside the Android tree).
 | [PcClipboard](https://github.com/mateusseiboth/android_packages_apps_PcClipboard) | Clipboard history: texts, images and links copied recently, one click away in the status bar. |
 | [PcSound](https://github.com/mateusseiboth/android_packages_apps_PcSound) | **Sound**: where the sound plays (speakers, headphones, each monitor, USB, Bluetooth), for the whole system and for each app, and each app's volume and mute. Quick settings tile and Settings > Sound. See [Sound output and app volume](#sound-output-and-app-volume). |
 | [PcQuickShare](https://github.com/mateusseiboth/android_packages_apps_PcQuickShare) | **Quick Share** for the microG edition: sends and receives files, links and text with Android phones over the local network. Off until the person makes this computer visible; the Google apps edition hides it (Google's Quick Share is there). |
+| [PcCastReceiver](https://github.com/mateusseiboth/android_packages_apps_PcCastReceiver) | **Cast receiver**: the computer as a screen for phones and other devices. Videos, music and photos sent by phone apps (DLNA) play in a window, and phones and Windows PCs mirror their screen here (Miracast over Wi-Fi Direct). Off until switched on in the app or its Quick Settings tile. See [Cast receiver](#cast-receiver). |
 | [PcSmartPointer](https://github.com/mateusseiboth/android_packages_apps_PcSmartPointer) | **Smart pointer** for the microG edition: shake the pointer or press Meta+G and act on what is under it, see [Smart pointer](#smart-pointer). Off by default. |
 | [PcScreensaver](https://github.com/mateusseiboth/android_packages_apps_PcScreensaver) | The screensaver: a clock and the person's photos (inherited by vendor/pc/ui). |
 | [PcDisplayCapture](https://github.com/mateusseiboth/android_packages_apps_PcDisplayCapture) | The screen picture Google's Magic Pointer asks for (gemini add-on), with the Googlebook's service names. Installed only with the add-on. |
@@ -3983,6 +3984,25 @@ SystemUI opens Google's pointer first when it is installed, so one gesture never
 Magic Pointer installed (Gemini add-on) and `use_contextual_cursor` on, a shake opens it even with the Smart pointer
 switch off. A shake over a maximized game is ignored for both pointers (as on a Googlebook); Meta+G and the status bar
 chip still work there. Details: packages/apps/PcSmartPointer/README.md.
+
+## Cast receiver
+
+Off by default, in both editions. The Cast receiver app (packages/apps/PcCastReceiver) or its Quick Settings tile
+turns receiving on for 10 minutes or until it is turned off. Two receivers, each with its tick:
+
+- **Videos, music and photos from apps**: a DLNA/UPnP media renderer on every network the computer is on (Wi-Fi and
+  Ethernet). The cast or "play to" button of apps like VLC, BubbleUPnP, Kodi, Windows "Cast to device" and many
+  gallery and music apps sends what they play, and it plays here in a window, with the phone as the remote.
+- **Screen mirroring**: a Miracast (Wi-Fi Display) sink. Samsung Smart View, Xiaomi Cast, Huawei and Honor Wireless
+  projection, other Android phones with Screen mirroring, and Windows 10 and 11 (Win+K) show their screen here. It
+  needs [Wi-Fi Direct](#hardware-support) turned on (Settings > Network & internet > Internet > Network preferences >
+  Wi-Fi Direct, then a restart) on a radio with a P2P device. HDCP is not supported, so protected video (Netflix,
+  Prime Video, Disney+ and other paid video) stays on the phone. Pixel phones and others that only have Google Cast
+  cannot mirror here.
+
+The first cast from a device asks with a notification (Accept or Decline). Google Cast is Google's proprietary
+protocol and is not offered. The app runs in the person's user only. How it works, and what is not done:
+packages/apps/PcCastReceiver/README.md.
 
 ## Desktop
 

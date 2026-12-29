@@ -731,6 +731,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     PcQuickShare
 
+# Cast receiver (packages/apps/PcCastReceiver): the computer as a screen for phones and other devices, in both
+# editions. A DLNA/UPnP media renderer (videos, music and photos pushed by phone apps) and a Miracast sink (screen
+# mirroring over Wi-Fi Direct, which needs the Wi-Fi Direct switch). Off until the person turns receiving on.
+PRODUCT_PACKAGES += \
+    PcCastReceiver
+
 # Mobile mode (frameworks/base docs/pc-mobile-mode.md): the device profiles chosen in Settings > System > Device for
 # Play Store, in /product/etc/pc-device-profiles, and the enforce file the marked apps read.
 PRODUCT_PACKAGES += \

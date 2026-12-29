@@ -74,6 +74,8 @@
   <!-- Quick Share for the microG edition, and its wire format protos (our fork of google/nearby, branch pc adds only
        an Android.bp). -->
   <project path="packages/apps/PcQuickShare" name="android_packages_apps_PcQuickShare" remote="pc" revision="lineage-24.0" />
+  <!-- Cast receiver: DLNA media renderer and Miracast sink. -->
+  <project path="packages/apps/PcCastReceiver" name="android_packages_apps_PcCastReceiver" remote="pc" revision="lineage-24.0" />
   <project path="external/nearby" name="nearby" remote="pc" revision="pc" clone-depth="1" />
   <!-- Viewer: Select text. Our forks of tesseract-ocr/tesseract and DanBloomberg/leptonica, each with an Android.bp on
        branch lineage-24.0. -->
