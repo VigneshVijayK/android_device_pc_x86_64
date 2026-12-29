@@ -1634,7 +1634,11 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   every `eglCreateSync` failed with `0x3004`, the GPU process restarted in a loop and quit, and pages flickered
   (#588, GT218). Our Mesa now exports a nouveau fence as a sync file (`DMA_BUF_IOCTL_EXPORT_SYNC_FILE` on the
   fence's own buffer, which the submission writes) and waits on imported ones on the CPU, on nv50 and nvc0.
-  Check: `dumpsys SurfaceFlinger | grep 'Sync configuration'` names `EGL_ANDROID_native_fence_sync`. Texture clears (`glClearTexImage`, used by Skia and Chrome) read a plain surface
+  Check: `dumpsys SurfaceFlinger | grep 'Sync configuration'` names `EGL_ANDROID_native_fence_sync`.
+  Mesa offered EGL configs on nouveau only in BGRA order: every window logged `Native format mismatch: 0x1 != 0x5`
+  and apps that ask for an RGBX config (GLSurfaceView's default) closed with `No config chosen` (#703, GF108). Our
+  Mesa (`nv50_formats.c`, nv50 and nvc0) marks RGBA8888 and RGBX8888 as display formats, which the display engine
+  scans out on every nv50+ GPU, so those configs exist. Texture clears (`glClearTexImage`, used by Skia and Chrome) read a plain surface
   template as nouveau's own surface and set up the render target from stack garbage: the GPU trapped
   (`RT_WIDTH_OVERRUN`, PTE write faults, `DATA_ERROR` on method `0x19d0`), the channel was killed and the app or
   SurfaceFlinger restarted, back to the login screen (#340). Our Mesa carries Mesa's own fixes for it, backported.
@@ -1875,6 +1879,13 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   `ALPS_semi_MT.idc` (ALPS DualPoint touchpads of the Dell Latitude E6430, #403) is installed as
   `Vendor_0002_Product_0008_Version_0300/0310/0400/0500.idc`, one per semi-MT ALPS protocol version. It turns on
   libgestures' box filter and stationary wiggle filter, so the pointer stops shaking under a resting finger.
+  Semi-MT touchpads (`INPUT_PROP_SEMI_MT`: ALPS V3 to V5, older Synaptics and Elantech) know one finger's position;
+  the second contact is a corner of the box around the fingers, which stood still and then jumped 4 mm, so a two
+  finger scroll became pointer motion, flings and taps (#703, Dell Inspiron N5110). `kernel/patches/0121` keeps
+  two fingers on an ALPS V3/V5 pad for up to three packets that come without the finger bitmap, instead of
+  ending the second contact, and our `frameworks/native` (`HardwareStateConverter`) moves every contact after the
+  first with it, at the offset it had when it landed, as libinput does. `ALPS_semi_MT.idc` turns pinch off, which
+  such a pad cannot do. Touchpads without `INPUT_PROP_SEMI_MT` are not affected.
   Apple trackpads (`bcm5974`, #140) reported no position resolution, so libgestures assumed 32 units/mm and
   saw the pad three times too large: two finger scroll and two finger tap never fired.
   `kernel/patches/0018` sets 94 x 92 units/mm (libinput's values for these pads).
@@ -3054,9 +3065,13 @@ Notes:
   ([PR #662](https://github.com/mateusseiboth/android_device_pc_x86_64/pull/662)).
 - **Chuwi Hi12**: VP9 played in software. Hardware video through i965 is in since 20261224-0800, not confirmed.
   Auto-rotate works only after setting the accelerometer mount matrix by hand ([#614](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/614)).
-- **Dell Inspiron N5110**: needs `nouveau.modeset=0` (live: `e` on the boot entry; installed: System updates >
-  Startup menu > Kernel options). Wi-Fi, Bluetooth, sleep, speakers
-  and USB tethering work. Video plays in software only and the CPU runs hot. The ALPS touchpad is shaky. Chromium
+- **Dell Inspiron N5110**: starts with nouveau's default settings; `nouveau.modeset` and `nouveau.atomic` are not
+  needed (modesetting and atomic are on by default, `kernel/patches/0012`). Its HDMI port is on the GT 525M, so
+  with the laptop screen off everything draws on nouveau. Wi-Fi, Bluetooth, sleep, speakers
+  and USB tethering work. Video plays in software only and the CPU runs hot. Two finger scrolling on the ALPS
+  touchpad broke into pointer moves and taps, and apps that need an RGBA screen format (CPU-Z, Device Info HW)
+  closed with `No config chosen` on nouveau: both fixed for the next build, not confirmed
+  ([#703](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/703)). Chromium
   needs Vulkan and closes on the HD 3000, Firefox works ([#1](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/1)).
 - **Dell Latitude 7490**: sleeps with the SD card reader disabled in the firmware setup. With it on, the reader
   wakes the PC. The screen turning on after an alarm wake is fixed in 20261211-1911, not confirmed ([#286](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/286)).
