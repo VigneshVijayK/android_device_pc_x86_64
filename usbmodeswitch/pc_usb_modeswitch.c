@@ -3,7 +3,9 @@
 // adapter. The kernel ignores the disk on purpose (drivers/usb/storage/unusual_devs.h, US_FL_IGNORE_DEVICE)
 // so that the eject is sent from user space, which is what usb_modeswitch does on other systems. This is
 // the same eject (usb_modeswitch's StandardEject) and nothing else.
-//   pc-usb-modeswitch            daemon: ejects the dongles already plugged in, then every one plugged later
+// It also tells init when an Xbox Wireless Adapter is plugged in (#704): xone needs Microsoft's firmware for it,
+// which rootdir/pc-xone-firmware.sh downloads once (init.pc.rc starts it on vendor.pc.xone.plugged=1).
+//   pc-usb-modeswitch            daemon: handles the devices already plugged in, then every one plugged later
 //   pc-usb-modeswitch DEVNODE    ejects one device (DEVNODE is /dev/bus/usb/BBB/DDD)
 
 #define LOG_TAG "pc-usb-modeswitch"
@@ -20,25 +22,53 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/system_properties.h>
 #include <unistd.h>
+
+struct UsbId {
+    uint16_t vendor;
+    uint16_t product;
+};
 
 // The one place that says which devices are switched: vendor and product in disk mode. Add a line for
 // another dongle whose usb-modeswitch-data rule is StandardEject.
-static const struct {
-    uint16_t vendor;
-    uint16_t product;
-} kDiskModeIds[] = {
+static const struct UsbId kDiskModeIds[] = {
         {0x0bda, 0x1a2b},  // Realtek RTL8811CU/8821CU and others (usb-modeswitch-data: StandardEject)
         {0x0bda, 0xa192},  // Realtek RTL8852BU/CU (the kernel ignores it for the same reason)
 };
 
+// The Xbox Wireless Adapters xone drives (kernel/build_xone.sh), the ids of rootdir/pc-xone-firmware.sh's table.
+static const struct UsbId kXoneIds[] = {
+        {0x045e, 0x02e6},  // Xbox Wireless Adapter for Windows, first model
+        {0x045e, 0x02fe},  // Xbox Wireless Adapter for Windows, second model
+        {0x045e, 0x02f9},  // built-in adapter of ASUS and Lenovo PCs
+        {0x045e, 0x091e},  // built-in adapter of the Surface Book 2
+};
+
 enum { kTimeoutMs = 3000, kNodeTries = 20, kDescriptorsMax = 4096 };
 
-static int isDiskMode(unsigned vendor, unsigned product) {
-    for (size_t i = 0; i < sizeof(kDiskModeIds) / sizeof(kDiskModeIds[0]); i++) {
-        if (kDiskModeIds[i].vendor == vendor && kDiskModeIds[i].product == product) return 1;
+static int isListed(const struct UsbId* ids, size_t count, unsigned vendor, unsigned product) {
+    for (size_t i = 0; i < count; i++) {
+        if (ids[i].vendor == vendor && ids[i].product == product) return 1;
     }
     return 0;
+}
+
+static int isDiskMode(unsigned vendor, unsigned product) {
+    return isListed(kDiskModeIds, sizeof(kDiskModeIds) / sizeof(kDiskModeIds[0]), vendor, product);
+}
+
+static int isXoneAdapter(unsigned vendor, unsigned product) {
+    return isListed(kXoneIds, sizeof(kXoneIds) / sizeof(kXoneIds[0]), vendor, product);
+}
+
+// init starts pc-xone-firmware on this change; the script sets it back to 0, so the next plug starts it again.
+static void announceXoneAdapter(unsigned vendor, unsigned product) {
+    if (__system_property_set("vendor.pc.xone.plugged", "1") == 0) {
+        ALOGI("Xbox Wireless Adapter %04x:%04x plugged in", vendor, product);
+    } else {
+        ALOGW("could not set vendor.pc.xone.plugged for %04x:%04x", vendor, product);
+    }
 }
 
 struct Storage {
@@ -128,8 +158,8 @@ static int readDecimal(const char* path, unsigned* value) {
     return ok;
 }
 
-// Dongles plugged in before the daemon started.
-static void ejectPlugged(void) {
+// Devices plugged in before the daemon started (and again after missed uevents).
+static void handlePlugged(void) {
     DIR* dir = opendir("/sys/bus/usb/devices");
     if (!dir) return;
     for (struct dirent* entry; (entry = readdir(dir));) {
@@ -138,7 +168,9 @@ static void ejectPlugged(void) {
         snprintf(path, sizeof(path), "/sys/bus/usb/devices/%s/idVendor", entry->d_name);
         if (!readHex(path, &vendor)) continue;
         snprintf(path, sizeof(path), "/sys/bus/usb/devices/%s/idProduct", entry->d_name);
-        if (!readHex(path, &product) || !isDiskMode(vendor, product)) continue;
+        if (!readHex(path, &product)) continue;
+        if (isXoneAdapter(vendor, product)) announceXoneAdapter(vendor, product);
+        if (!isDiskMode(vendor, product)) continue;
         snprintf(path, sizeof(path), "/sys/bus/usb/devices/%s/busnum", entry->d_name);
         if (!readDecimal(path, &bus)) continue;
         snprintf(path, sizeof(path), "/sys/bus/usb/devices/%s/devnum", entry->d_name);
@@ -149,7 +181,8 @@ static void ejectPlugged(void) {
     closedir(dir);
 }
 
-// One uevent: "add@path\0KEY=value\0...". Ejects the device when it is a USB device added in disk mode.
+// One uevent: "add@path\0KEY=value\0...". Ejects the device when it is a USB device added in disk mode, and
+// tells init about an Xbox Wireless Adapter.
 static void handleUevent(const char* message, size_t length) {
     int added = 0, device = 0;
     unsigned vendor = 0, product = 0, bus = 0, number = 0;
@@ -161,7 +194,9 @@ static void handleUevent(const char* message, size_t length) {
         sscanf(field, "BUSNUM=%u", &bus);
         sscanf(field, "DEVNUM=%u", &number);
     }
-    if (!added || !device || !isDiskMode(vendor, product)) return;
+    if (!added || !device) return;
+    if (isXoneAdapter(vendor, product)) announceXoneAdapter(vendor, product);
+    if (!isDiskMode(vendor, product)) return;
     char node[64];
     snprintf(node, sizeof(node), "/dev/bus/usb/%03u/%03u", bus, number);
     eject(node);
@@ -186,14 +221,14 @@ static int runDaemon(void) {
         ALOGE("uevent socket: %s", strerror(errno));
         return 1;
     }
-    ejectPlugged();
+    handlePlugged();
     char message[8192];
     for (;;) {
         struct sockaddr_nl sender = {0};
         socklen_t senderLength = sizeof(sender);
         ssize_t length = recvfrom(fd, message, sizeof(message) - 1, 0, (struct sockaddr*)&sender, &senderLength);
         if (length < 0 && errno == ENOBUFS) {
-            ejectPlugged();
+            handlePlugged();
             continue;
         }
         if (length < 0 && errno != EINTR) return 1;

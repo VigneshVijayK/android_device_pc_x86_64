@@ -115,6 +115,10 @@
        like the other modules; pc-init loads it unless KernelSU is turned off (Settings or pc.ksu=0). It needs its full history: the module's version is
        counted from it. -->
   <project path="external/kernelsu" name="KernelSU" remote="pc" revision="lineage-24.0" />
+  <!-- Xbox Wireless Adapters (#704): our fork of kyz/libmspack (Stuart Caie, LGPL-2.1); branch lineage-pc adds an Android.bp
+       for its CAB decompressor and pc-cabextract, which rootdir/pc-xone-firmware.sh uses to unpack Microsoft's firmware
+       from the Windows Update cabinet. The driver itself is xone (kernel/build_xone.sh). -->
+  <project path="external/libmspack" name="libmspack" remote="pc" revision="lineage-pc" />
   <!-- Linux apps: the Wayland compositor, one Android window per Linux window. -->
   <project path="packages/apps/PcWayland" name="android_packages_apps_PcWayland" remote="pc" revision="lineage-24.0" />
   <!-- Games: the game hub and the instant replay. -->
