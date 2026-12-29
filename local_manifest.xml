@@ -69,6 +69,8 @@
   <project path="packages/apps/PcLogin" name="android_packages_apps_PcLogin" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcSmartPointer" name="android_packages_apps_PcSmartPointer" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcScreensaver" name="android_packages_apps_PcScreensaver" remote="pc" revision="lineage-24.0" />
+  <!-- The display capture service for Google's Magic Pointer (gemini add-on). -->
+  <project path="packages/apps/PcDisplayCapture" name="android_packages_apps_PcDisplayCapture" remote="pc" revision="lineage-24.0" />
   <!-- Quick Share for the microG edition, and its wire format protos (our fork of google/nearby, branch pc adds only
        an Android.bp). -->
   <project path="packages/apps/PcQuickShare" name="android_packages_apps_PcQuickShare" remote="pc" revision="lineage-24.0" />

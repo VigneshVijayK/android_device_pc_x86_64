@@ -704,6 +704,11 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     CapivaConnect
 
+# The display capture service Google's Magic Pointer binds to (packages/apps/PcDisplayCapture), for the gemini
+# add-on: in every system, installed for nobody until the add-on's pc-gemini.xml names the full users.
+PRODUCT_PACKAGES += \
+    PcDisplayCapture
+
 # Quick Share (packages/apps/PcQuickShare): send and receive files with Android phones over the local network,
 # for the microG edition. Off until the person makes this computer visible; the google-apps add-on hides it
 # (Google's Quick Share is in Google Play services there).

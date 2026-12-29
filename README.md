@@ -142,6 +142,7 @@ two that live outside the Android tree).
 | [PcQuickShare](https://github.com/mateusseiboth/android_packages_apps_PcQuickShare) | **Quick Share** for the microG edition: sends and receives files, links and text with Android phones over the local network. Off until the person makes this computer visible; the Google apps edition hides it (Google's Quick Share is there). |
 | [PcSmartPointer](https://github.com/mateusseiboth/android_packages_apps_PcSmartPointer) | **Smart pointer** for the microG edition: shake the pointer or press Meta+G and act on what is under it, see [Smart pointer](#smart-pointer). Off by default. |
 | [PcScreensaver](https://github.com/mateusseiboth/android_packages_apps_PcScreensaver) | The screensaver: a clock and the person's photos (inherited by vendor/pc/ui). |
+| [PcDisplayCapture](https://github.com/mateusseiboth/android_packages_apps_PcDisplayCapture) | The screen picture Google's Magic Pointer asks for (gemini add-on), with the Googlebook's service names. Installed only with the add-on. |
 | [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, a way to end an app, and the wakelocks that keep the PC awake. |
 | [PcDiagnostics](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics) | **Diagnostics**: live CPU, memory, storage, GPU (Intel and AMD), CPU idle states, battery (power and temperature) and network readings, and testers for the keyboard, touchpad, speakers, microphone, camera and more. In the Google apps edition it also has a Google certification page with the device ID (GSF) to register for the Play Store. |
 | [PcTextEditor](https://github.com/mateusseiboth/android_packages_apps_PcTextEditor) | **Text editor** for plain text files. |
@@ -4441,35 +4442,52 @@ edition; it goes in there only with the microG OTA. `--build` (the system's `ro.
 `addon.json`: an OTA takes along only the add-on made for its own build.
 
 **Gemini and Magic Pointer (owner, 2026-12-29).** `make_addon.py gemini --from DIR --version V -o ZIP` makes the
-`gemini` add-on, opt-in, for an install that has the `google-apps` add-on. It adds four priv-apps of the Googlebook
-image (`GEMINI_APPS`), Google-signed and updated by the Play Store: the Google app in its Pixel build
+`gemini` add-on, opt-in, for an install that has the `google-apps` add-on. It adds seven priv-apps of the Googlebook
+image (`GEMINI_APPS`, about 800 MiB), Google-signed and updated by the Play Store: the Google app in its Pixel build
 (`com.google.android.googlequicksearchbox`, "Satin", which holds Gemini and is the assistant there), the Gemini app
 (`com.google.android.apps.bard`, a launcher that opens Gemini in the Google app), Magic Pointer
-(`com.google.android.desktop.gpointer.app`, "gPointer") and Google's AICore stub (`com.google.android.aicore`, which the
-Play Store replaces with the real on-device model service). It hides nothing. Next to them:
+(`com.google.android.desktop.gpointer.app`, "gPointer"), Google's AICore stub (`com.google.android.aicore`, which the
+Play Store replaces with the real on-device model service), Android System Intelligence (`com.google.android.as`),
+Private Compute Services (`com.google.android.as.oss`) and Desktop System Intelligence
+(`com.google.android.desktop.alai`). It hides nothing. Next to them:
 
 - `product/etc/permissions/privapp-permissions-pc-gemini.xml`, written by `make_addon.py` from the Googlebook's own
   allowlists (`GEMINI_ALLOWLISTS`: `privapp-permissions-google-p.xml`, `velvet_app-privapp-permissions.xml`,
-  `privapp-permissions-android-desktop-common.xml`), every entry for those packages. The add-on carries it even though
-  `google-apps` has part of it, so `gemini` without `google-apps` still starts; `make_addon.py` refuses to make the
-  add-on when a privileged app has no entry (`ro.control_privapp_permissions=enforce` would stop system_server).
+  `privapp-permissions-android-desktop-common.xml`), every entry for those packages (91 permissions). The add-on
+  carries it even though `google-apps` has part of it, so `gemini` without `google-apps` still starts; `make_addon.py`
+  refuses to make the add-on when a privileged app has no entry (`ro.control_privapp_permissions=enforce` would stop
+  system_server).
 - `product/etc/sysconfig/pc-gemini.xml` (`editions/pc-gemini.xml`): the features a Googlebook declares for them
   (`GEMINI_EXPERIENCE`, `GEMINI_INTELLIGENCE_EXPERIENCE`, `NEXT_GENERATION_ASSISTANT`, `contextual_cursor`,
   `CONTEXTUAL_SEARCH`, `CONTEXTUAL_SEARCH_LIVE_TRANSLATE`, `com.google.desktop.AICORE_CROS_GPU`) and the users each app
-  goes to (the headless user 0 only gets Magic Pointer and AICore).
+  goes to, as on a Googlebook (the headless user 0 gets Magic Pointer, AICore, Desktop System Intelligence, and the two
+  intelligence apps the Googlebook names for nobody in particular). It also names the full users for
+  PcDisplayCapture (below).
 - `product/etc/pc-addons/gemini/addon.json`, the add-on's folder, and `"requires": ["google-apps"]` in `addon.json`.
 
+pc-installd reads `requires` (PcInstaller `addon.c`): it refuses `gemini` while `google-apps` is not installed
+(`addon_requires`), and removing `google-apps` takes `gemini` with it in the same call. System updates does not offer
+the `gemini` add-on (`requires` in its `updates.json` entry) until `google-apps` is installed.
+
 The Google edition's framework overlay (`editions/PcGoogleViewerFrameworkOverlay`, on with `google-apps`) names the Google
-app as `config_defaultAssistant`, `config_defaultContextualSearchPackageName` and the AppFunctions agent, and AICore as
-the on-device intelligence services, as the Googlebook's overlays do. Without the `gemini` add-on those packages are not
-there and nothing changes; with it the role controller makes the Google app the assistant of every person who has not
-picked another one. The input folder holds Google's files at the image's paths (`product/priv-app/...`,
-`product/etc/permissions/...`) and stays on the build machine (`vendor/pc-gemini-local`, never in a repository). Magic
-Pointer needs more than the add-on: the SystemUI entry points (Meta+G and shaking the pointer start
-`com.google.android.desktop.gpointer.app.main.LAUNCH_MAGIC_POINTER`), SystemUI's status service
-(`com.google.android.systemui.contextualcursor.aidl.IContextualCursorService`) and a display capture service
-(`com.google.android.desktop.display_capture_service`, a system app with `READ_FRAME_BUFFER`) are Googlebook system code
-this tree does not have yet. Gemini, the assistant and Circle to Search do not depend on them.
+app as `config_defaultAssistant`, `config_defaultContextualSearchPackageName` and the AppFunctions agent, AICore as the
+on-device intelligence services, and Android System Intelligence as `config_systemUiIntelligence` and the on-device
+speech recognition service, as the Googlebook's overlays do. Without the `gemini` add-on those packages are not there
+and nothing changes; with it the role controller makes the Google app the assistant of every person who has not picked
+another one. The notification assistant stays Android's own (the Googlebook names Android System Intelligence; without
+the add-on that would leave the edition with none). The input folder holds Google's files at the image's paths
+(`product/priv-app/...`, `product/etc/permissions/...`) and stays on the build machine (`vendor/pc-gemini-local`, never
+in a repository).
+
+Magic Pointer reads the screen through a display capture service a Googlebook has in its system. Ours is
+[PcDisplayCapture](https://github.com/mateusseiboth/android_packages_apps_PcDisplayCapture): the same package
+(`com.google.android.desktop.display_capture_service`, system user, platform signature), permission and interface
+(`IDisplayCaptureService`/`IDisplayCaptureCallback`), answering only Magic Pointer signed by Google. It is in every
+system but installed for nobody (its sysconfig names only the demo user type, which these PCs never create) until
+`pc-gemini.xml` adds the full users. SystemUI opens Google's pointer first when it is installed (Meta+G and shaking the
+pointer, see Smart pointer). Still missing: SystemUI's status service
+(`com.google.android.systemui.contextualcursor.aidl.IContextualCursorService`), which Magic Pointer uses for its chip
+in the status bar.
 
 **Removing the Google apps brings microG back clean.** microG and Google's apps share three package names
 (`com.google.android.gms`, `com.google.android.gsf`, `com.android.vending`), and the add-on only switches which copy the
