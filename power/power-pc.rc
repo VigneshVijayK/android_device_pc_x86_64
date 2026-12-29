@@ -4,3 +4,7 @@ service vendor.power-pc /vendor/bin/hw/android.hardware.power-service.pc
     user root
     group system
     capabilities
+
+# Adaptive charging's log of charging sessions (AdaptiveCharging.h).
+on post-fs-data
+    mkdir /data/vendor/pc_power 0700 root root

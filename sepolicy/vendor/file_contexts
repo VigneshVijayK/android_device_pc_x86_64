@@ -38,6 +38,7 @@
 /(vendor|system/vendor)/bin/iptsd u:object_r:iptsd_exec:s0
 /(vendor|system/vendor)/bin/iptsd-check-device u:object_r:iptsd_exec:s0
 /data/vendor/iptsd(/.*)? u:object_r:iptsd_data_file:s0
+/data/vendor/pc_power(/.*)? u:object_r:pc_power_data_file:s0
 
 # The Surface Go 2's Type Cover touchpad (touch/pc-typecover.sh).
 /(vendor|system/vendor)/bin/pc-typecover\.sh u:object_r:pc_typecover_exec:s0

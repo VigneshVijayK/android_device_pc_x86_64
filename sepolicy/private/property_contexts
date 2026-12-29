@@ -1,5 +1,9 @@
 # Power settings, set by Settings and read by the Power HAL (device/pc/pc_x86_64/power).
 persist.sys.pc.power.profile u:object_r:pc_power_settings_prop:s0 exact enum balanced saving performance
+# The profile on battery; unset keeps the one above on battery too (plugging in or unplugging switches between them).
+persist.sys.pc.power.profile_battery u:object_r:pc_power_settings_prop:s0 exact enum balanced saving performance
+# Adaptive charging (AdaptiveCharging.h): hold at 80% and finish before the usual unplug. Off unless true.
+persist.sys.pc.power.adaptive_charging u:object_r:pc_power_settings_prop:s0 exact bool
 persist.sys.pc.power.charge_limit u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.turbo u:object_r:pc_power_settings_prop:s0 exact bool
 persist.sys.pc.power.cstates u:object_r:pc_power_settings_prop:s0 exact enum all light shallow

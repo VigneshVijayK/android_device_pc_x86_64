@@ -7,6 +7,11 @@ vendor.pc.power.profiles u:object_r:vendor_pc_power_prop:s0 exact string
 vendor.pc.power.charge_limit u:object_r:vendor_pc_power_prop:s0 exact bool
 vendor.pc.power.charge_limit_fixed u:object_r:vendor_pc_power_prop:s0 exact int
 vendor.pc.power.battery_tuned u:object_r:vendor_pc_power_prop:s0 exact bool
+# Adaptive charging: its state for Settings ("off", "learning", "idle", "holding <epoch>", "finishing <epoch>", the
+# epoch being when the battery should be full), the HAL's note that it holds the battery, and when the charger came in.
+vendor.pc.power.adaptive_charging u:object_r:vendor_pc_power_prop:s0 exact string
+vendor.pc.power.adaptive_held u:object_r:vendor_pc_power_prop:s0 exact bool
+vendor.pc.power.plugged_at u:object_r:vendor_pc_power_prop:s0 exact string
 # Turbo, C-states and fan curves this PC can change (1 or 0), its power limits' range ("min,max" in
 # watts, empty without a control) and the firmware's limits found at boot.
 # The Intel GPU cap in effect ("card0:i915:75", percent of its original maximum frequency).

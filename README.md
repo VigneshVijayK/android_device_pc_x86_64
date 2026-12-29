@@ -3250,6 +3250,11 @@ table's value. Ideas from the CapivaOS phase 1 policy package shared on Reddit.
 Android's battery saver (`Mode::LOW_POWER`) switches to `saving` and back to the chosen profile, and
 only when `saving` changes something.
 
+**A profile for the battery** (opt-in): `persist.sys.pc.power.profile_battery` (`balanced`, `saving`, `performance`)
+is the profile while the PC runs on its battery, and `persist.sys.pc.power.profile` the one on AC. Plugging in or
+unplugging switches between the two on the `power_supply` uevent, as Googlebook and Windows do per power source.
+Unset (the default) keeps one profile for both, as before. Battery saver still wins over both.
+
 Two more knobs follow the profile, both saved before the first write and given back like the others
 (`vendor.pc.power.epp_boost_original`, `vendor.pc.power.min_freq_original.policyN`, and when the HAL stops):
 
@@ -3328,6 +3333,34 @@ leaves the firmware as it is): `charge_control_end_threshold` on each battery, w
 `charge_control_start_threshold` 5 below where it exists (ThinkPad, Dell, Huawei...) and Dell's
 `charge_types` switched to `Custom`; machines with only a fixed cap use `charge_types` `Long_Life` or
 IdeaPad's `conservation_mode` (about 60%).
+
+**Adaptive charging** (`power/AdaptiveCharging.cpp`, opt-in: `persist.sys.pc.power.adaptive_charging` `true`, off
+when unset), as on Pixels and Googlebooks: a PC that is plugged in at about the same time every day and stays plugged
+in for hours holds the battery at 80% and finishes to 100% shortly before it is usually unplugged. Only where the
+battery would charge to 100% anyway (no charge limit, or `0` or `100`) and the PC has a charge control from the table
+above; a fixed cap (IdeaPad, Samsung) holds at its own level.
+
+- Every charging session longer than 15 minutes is logged as its plug and unplug times (UTC epoch seconds) in
+  `/data/vendor/pc_power/charge_sessions`, also while the feature is off, so turning it on works from the first
+  night it can predict; nothing leaves the PC. The last 60 are kept (`power-pc.rc` makes the directory, `pc_power_data_file`).
+  A clock before 2026 (not set yet) and sessions over 3 days (a clock that jumped) are left out.
+- When the charger comes in, the sessions of the last 14 days that started within 90 minutes of the same time of day
+  predict this one: with at least 4 of them, the expected length is the first quarter of their lengths (so the short
+  sessions at that hour pull it down and one long weekend does not stretch every night). Under 5 hours nothing is held.
+  Times are UTC, which the 90 minutes cover across a daylight saving change; the vendor HAL needs no time zone.
+- The battery should be full 30 minutes before the expected unplug. Charging resumes 6 minutes per percent before
+  that (2 hours from 80%, slower than any charger near the top), so it holds at 80% until then and charges to 100%
+  after (`charge_control_end_threshold` 80, then 100). Past the expected unplug it stays at 100%.
+- A thread checks the plan every 5 minutes; it sleeps with the PC, so a PC asleep on AC at the time to resume charges
+  the rest a few minutes after it wakes.
+- `vendor.pc.power.adaptive_charging` tells Settings the state: `off`, `learning` (fewer than 4 sessions in two
+  weeks), `idle` (nothing to hold now, or on battery), `holding <epoch>` or `finishing <epoch>`, the epoch being when
+  the battery should be full. `vendor.pc.power.adaptive_held` `1` while it holds: turning the feature off (also after a
+  crash of the HAL) writes the full charge back. `vendor.pc.power.plugged_at` keeps the session's start across a
+  restart of the HAL.
+- To check it: `dumpsys android.hardware.power.IPower/default` (sessions recorded, plugged in since, expected unplug),
+  `cat /sys/class/power_supply/BAT0/charge_control_end_threshold`, `logcat -s android.hardware.power-service.pc`
+  (`charging session of N min recorded`, `charge limit 80`).
 
 **Processor and cooling**, in Settings > System > Power when the PC has them:
 
