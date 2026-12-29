@@ -3,6 +3,7 @@
 #include "CpuTuning.h"
 #include "PowerSupply.h"
 #include "Sysfs.h"
+#include "UsbWakeup.h"
 
 #include <android-base/logging.h>
 #include <android-base/parseint.h>
@@ -54,6 +55,7 @@ void Controller::update(bool devicesChanged) {
     const bool profilesChanged = updateCapabilities();
     const bool profileApplied = updateProfile(devicesChanged || profilesChanged);
     updateDeviceTuning(devicesChanged);
+    updateUsbWakeup();
     updateChargeLimit();
     updateTurbo();
     updateCStates();
@@ -76,6 +78,12 @@ void Controller::setLowPower(bool enabled) {
     updateMinFrequency();
     updateGpuCap();
     updateFanCurve(profileApplied);
+}
+
+void Controller::setInteractive(bool interactive) {
+    if (interactive) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    updateUsbWakeup();
 }
 
 void Controller::restore() {

@@ -31,6 +31,10 @@ const std::map<Mode, ModeHandler>& modeHandlers() {
             {Mode::LOW_POWER,
              {[](::pc::power::Controller& controller, bool enabled) { controller.setLowPower(enabled); },
               [](::pc::power::Controller& controller) { return controller.canSave(); }}},
+            // INTERACTIVE off: the screen turned off and the PC may sleep next.
+            {Mode::INTERACTIVE,
+             {[](::pc::power::Controller& controller, bool enabled) { controller.setInteractive(enabled); },
+              [](::pc::power::Controller&) { return true; }}},
             // The framework sends LAUNCH on and, when the app is up, off: the boost ends on its own.
             {Mode::LAUNCH,
              {[](::pc::power::Controller& controller, bool enabled) {
