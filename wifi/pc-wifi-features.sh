@@ -9,8 +9,11 @@
 #                 Opt-in: /metadata/pc-wifi-direct or pc.wifi=direct on the kernel command line.
 #   Passpoint     the "frame" command (action frames for GAS/ANQP). Only a vendor Wi-Fi HAL reports Passpoint to the
 #                 framework, so the file is there only on images built with PC_WIFI_HAL=true (device.mk).
-# The results go to vendor.pc.wifi.p2p and vendor.pc.wifi.passpoint. A USB adapter plugged in after boot counts from
-# the next boot.
+#   Wi-Fi Aware   NAN among the interface modes (in kernel 7.2 only Intel BE200/BE201/BE202 with NAN firmware). The
+#                 file is there only on images built with PC_WIFI_HAL=true and PC_WIFI_AWARE=true (device.mk).
+#                 Opt-in: /metadata/pc-wifi-aware or pc.wifi=aware on the kernel command line.
+# Both opt-ins on the command line: pc.wifi=direct,aware. The results go to vendor.pc.wifi.p2p, vendor.pc.wifi.passpoint
+# and vendor.pc.wifi.nan. A USB adapter plugged in after boot counts from the next boot.
 #   pc-wifi-features.sh [SYSFS] [PERMISSIONS]   (defaults /sys and /vendor/etc/permissions)
 
 sysfs=${1:-/sys}
@@ -50,17 +53,28 @@ phy_caps() {
 
 p2p=false
 passpoint=false
+nan=false
 for phy in "$sysfs"/class/ieee80211/*; do
     [ -e "$phy" ] || continue
     caps=$(phy_caps "${phy##*/}")
     case "$caps" in *"mode:P2P-device"*) p2p=true ;; esac
     case "$caps" in *"cmd:frame"*) passpoint=true ;; esac
+    case "$caps" in *"mode:NAN"*) nan=true ;; esac
 done
 
-cmdline=" $(cat /proc/cmdline 2>/dev/null) "
+# The features turned on: pc.wifi=<feature>[,<feature>] on the kernel command line, or /metadata/pc-wifi-<feature>.
+wifi_on=,
+for word in $(cat /proc/cmdline 2>/dev/null); do
+    case "$word" in pc.wifi=*) wifi_on=",${word#pc.wifi=}," ;; esac
+done
+is_on() {
+    case "$wifi_on" in *",$1,"*) return 0 ;; esac
+    [ -e "/metadata/pc-wifi-$1" ]
+}
 direct_on=false
-case "$cmdline" in *" pc.wifi=direct "*) direct_on=true ;; esac
-[ -e /metadata/pc-wifi-direct ] && direct_on=true
+is_on direct && direct_on=true
+aware_on=false
+is_on aware && aware_on=true
 
 # Lays pc-no-wifi-<name>.xml over the feature's file, unless the feature stays.
 keep_or_hide() {
@@ -71,7 +85,9 @@ keep_or_hide() {
 }
 keep_or_hide direct "$([ "$p2p" = true ] && [ "$direct_on" = true ] && echo true)"
 keep_or_hide passpoint "$passpoint"
+keep_or_hide aware "$([ "$nan" = true ] && [ "$aware_on" = true ] && echo true)"
 
 setprop vendor.pc.wifi.p2p "$p2p"
 setprop vendor.pc.wifi.passpoint "$passpoint"
-log "P2P device $p2p (turned on: $direct_on), action frames $passpoint"
+setprop vendor.pc.wifi.nan "$nan"
+log "P2P device $p2p (turned on: $direct_on), action frames $passpoint, NAN $nan (turned on: $aware_on)"

@@ -431,6 +431,29 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.passpoint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.passpoint.xml
 endif
+# Wi-Fi Aware (PC_WIFI_AWARE=true, off by default, needs PC_WIFI_HAL=true): the framework asks the vendor HAL for the
+# Aware interface (HalDeviceManager.createNanIface; the HAL's desktop path names it from wifi.aware.interface) and runs
+# Aware itself through the mainline supplicant of the Wi-Fi APEX, which makes aware0 from its own wlan0. Android 17 then
+# runs the station and Wi-Fi Direct on the mainline supplicant too (PcWifiAwareOverlay), so it is a build of its own:
+# images without it keep the vendor wpa_supplicant. On such an image pc-wifi-features.sh keeps
+# android.hardware.wifi.aware only when it is turned on (/metadata/pc-wifi-aware or pc.wifi=aware) and a radio lists
+# NAN (in kernel 7.2 only Intel BE200/BE201/BE202 with NAN firmware).
+PC_WIFI_AWARE ?= false
+ifeq ($(PC_WIFI_AWARE),true)
+ifeq ($(PC_WIFI_HAL),true)
+PRODUCT_PACKAGES += \
+    PcWifiAwareOverlay
+PRODUCT_VENDOR_PROPERTIES += \
+    wifi.aware.interface=aware0-wlan0
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/wifi/pc-no-wifi-aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/pc-no-wifi-aware.xml \
+    device/pc/pc_x86_64/wifi/wpa_supplicant_mainline_overlay.conf:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/wifi/wpa_supplicant_mainline_overlay.conf \
+    device/pc/pc_x86_64/wifi/p2p_supplicant_mainline_overlay.conf:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/wifi/p2p_supplicant_mainline_overlay.conf \
+    frameworks/native/data/etc/android.hardware.wifi.aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.aware.xml
+else
+$(warning PC_WIFI_AWARE=true needs PC_WIFI_HAL=true: Wi-Fi Aware left out)
+endif
+endif
 # Qualcomm Rome controllers (QCA6174/QCA9377) answer the Android vendor capabilities query as if they did
 # APCF scan filtering; the stack then sends 0xfd57, gets an answer with another opcode and aborts, so
 # Bluetooth crashed in a loop (#146). A PC has no use for the phone-only vendor commands: the stack skips them.

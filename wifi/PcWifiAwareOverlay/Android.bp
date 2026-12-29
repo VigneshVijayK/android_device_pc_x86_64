@@ -1,0 +1,8 @@
+// Wi-Fi Aware (device.mk, PC_WIFI_AWARE with PC_WIFI_HAL): the Wi-Fi module runs the mainline supplicant of its APEX.
+// On a PC that daemon makes the Aware (NAN) interface from wlan0's own supplicant interface, so in Android 17 it takes
+// the station and Wi-Fi Direct as well: SupplicantStaIfaceHal and SupplicantP2pIfaceHal both pick it whenever
+// config_wifiMainlineSupplicantEnabled is true. Images built without PC_WIFI_AWARE keep the vendor wpa_supplicant.
+runtime_resource_overlay {
+    name: "PcWifiAwareOverlay",
+    vendor: true,
+}

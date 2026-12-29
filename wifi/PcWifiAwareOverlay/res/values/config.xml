@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The mainline supplicant (/apex/com.android.wifi/bin/wpa_supplicant_mainline): on a PC, WifiAwareNativeManager
+         runs Aware through it, and the station and Wi-Fi Direct move to it too. config_supplicantAwareEnabled is not
+         overlayable (WifiCustomization) and nothing reads it in this Wi-Fi module; config_wifiAwareUseSupplicant does
+         not exist here. -->
+    <bool name="config_wifiMainlineSupplicantEnabled">true</bool>
+</resources>
