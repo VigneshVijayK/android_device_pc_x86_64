@@ -19,7 +19,7 @@ LOGS=$OUT/logs
 
 mkdir -p "$LOGS"
 dnf -y -q install git meson ninja-build gcc python3 python3-jinja2 python3-pefile unzip curl file binutils \
-	which diffutils gzip xz tar findutils java-21-openjdk-headless gnu-efi-devel >/dev/null
+	which diffutils gzip xz tar findutils hwdata java-21-openjdk-headless gnu-efi-devel >/dev/null
 
 # A download kept in the cache: fetched once, reused by the next builds.
 fetch() {
@@ -73,7 +73,8 @@ build_fwupd() {
 	ln -s "$CACHE/packagecache" /build-src/subprojects/packagecache
 	run_logged fwupd-setup.log meson setup /build /build-src --cross-file /firmware/android_x86_64-pc.ini \
 		--prefix="$PREFIX" --buildtype=release -Dman=false -Dbash_completion=false -Dfish_completion=false \
-		-Dfirmware-packager=false -Dmetainfo=false -Dplugin_uefi_capsule_splash=false -Defi_os_dir=LineageOS
+		-Dfirmware-packager=false -Dmetainfo=false -Dplugin_uefi_capsule_splash=false -Defi_os_dir=LineageOS \
+		-Dvendor_ids_dir="$PREFIX/etc/hwdata"
 	run_logged fwupd-build.log ninja -C /build
 	DESTDIR=/stage meson install -C /build --no-rebuild >"$LOGS/fwupd-install.log"
 }
@@ -110,6 +111,9 @@ install_tree() {
 	copy_tree "$s/usr/share/fwupd" "$v/usr/share/fwupd"
 	copy_tree "$s/libexec/fwupd/efi" "$v/libexec/fwupd/efi"
 	install -D -m 644 /firmware/fwupd.conf "$v/etc/fwupd/fwupd.conf"
+	# The USB and PCI vendor names fwupd shows (-Dvendor_ids_dir), from the build image's hwdata.
+	install -D -m 644 /usr/share/hwdata/usb.ids "$v/etc/hwdata/usb.ids"
+	install -D -m 644 /usr/share/hwdata/pci.ids "$v/etc/hwdata/pci.ids"
 	"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" "$v"/bin/*
 	(cd "$v" && find . -type f -printf '%P\n' | sort) >"$OUT/FILES"
 }
