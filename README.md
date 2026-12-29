@@ -3458,6 +3458,30 @@ it applies after a restart; the algorithm stays zstd. `custom` takes the size fr
 (`rootdir/Android.bp`), so the same `swapon_all` turns it on before zygote. Settings (System > Power > Memory) writes
 them, or `setprop persist.sys.pc.zram_percent 75; setprop persist.sys.pc.zram custom`.
 
+**zram by mmd** (opt-in, `persist.sys.pc.zram_manager` `mmd`; `fstab` or unset keeps the fstab above), as on Googlebooks:
+AOSP's memory daemon (`system/memory/mmd`, in every build through `base_system.mk`, its aconfig flag on in our release)
+sets zram up once the boot completes instead of `swapon_all` at `post-fs-data`, with two things the fstab cannot give:
+
+- writeback: pages that stay idle go to a file on `/data` (`/data/per_boot/zram/zram_swap` on a loop device, 1 GiB, only
+  when 1.5 GiB stay free after it; `CONFIG_ZRAM_WRITEBACK`), so they leave RAM without being dropped;
+- recompression: idle pages are compressed again with zstd (`CONFIG_ZRAM_MULTI_COMP`), while new pages use the faster lz4.
+
+`init.pc.tuning.rc` points `swapon_all` at `/vendor/etc/mmd.zram.<size>`, which does not exist, so the fstab turns
+nothing on (as with `off`), and property triggers set `mmd.zram.enabled`, `.size` (the Memory setting: 50%, 25% or the
+custom percentage; `off` keeps zram off), `.comp_algorithm` `lz4`, `.writeback.enabled`, `.recompression.enabled` and
+`.recompression.algorithm` `zstd`. Swap then exists from the end of the boot, not from `post-fs-data`. The kernel keeps
+the per-page access time mmd's idle marking reads (`CONFIG_ZRAM_TRACK_ENTRY_ACTIME`, `kernel/config.d/zram.config`).
+To check it: `cat /proc/swaps`, `cat /sys/block/zram0/backing_dev` (the loop device), `cat /sys/block/zram0/recomp_algorithm`,
+`logcat -s mmd mmd_setup`. Not tested on hardware yet: mmd reads the queue depth of the block device under `/data`, which on
+an image install is a loop device; if `mmd_setup` logs that it cannot, `mmd.zram.writeback.use_nr_tags_prop` is the way out.
+
+**lmkd** keeps AOSP's defaults, which already match Googlebook's on the points that matter here: it runs on PSI only (this
+lmkd has no `ro.lmk.use_psi` switch), `ro.lmk.psi_partial_stall_ms` is 70 (200 only with `ro.config.low_ram`), and
+`CONFIG_PSI` is on. Googlebook also sets `ro.lmk.swap_compression_ratio` and `ro.lmk.relaxed_available_memory`, which make
+lmkd count compressed anonymous memory as available, so it kills later; they are left out until an A/B on a 4 GB PC shows
+fewer kills without stalls (the way the CachyOS changes were measured, #98). `ro.config.ram_based_swap` does not exist in
+this tree.
+
 **No swap read-ahead** (`vm.page-cluster 0`, as in CachyOS): zram has no seek time, so reading 8 pages for
 every one needed only takes memory. On a Celeron N4100 with 8 GB and 80% of the RAM taken, no app was
 killed in 15 relaunches (3 with the default).
