@@ -270,8 +270,19 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-gms-signature.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/pc-gms-signature.xml
 
-# Boot log: the live log as a terminal instead of the boot animation (bootlog/, pc-bootlog.rc).
+# Boot log: the live log as a terminal instead of the boot animation (bootlog/, pc-bootlog.rc). Off by default
+# (Settings > System > Boot log): pc-bootlog then runs the stock /system/bin/bootanimation.
 PRODUCT_PACKAGES += pc-bootlog pc-prepare
+
+# Boot animation: CapivaOS's (bootanimation/bootanimation.zip) in place of LineageOS's. The stock animation looks for
+# /product/media/<ro.product.bootanim.file> first (frameworks/base BootAnimation.cpp), so it goes there under its own
+# name and LineageOS's bootanimation.zip (vendor/lineage) stays as it is. PRODUCT_COPY_FILES depends on the file, so a
+# new zip under the same name is copied again on the next build. Without the file, LineageOS's animation shows.
+PC_BOOTANIMATION := $(wildcard device/pc/pc_x86_64/bootanimation/bootanimation.zip)
+ifneq ($(PC_BOOTANIMATION),)
+PRODUCT_COPY_FILES += $(PC_BOOTANIMATION):$(TARGET_COPY_OUT_PRODUCT)/media/capivaos-bootanimation.zip
+PRODUCT_PRODUCT_PROPERTIES += ro.product.bootanim.file=capivaos-bootanimation.zip
+endif
 
 # Base HALs (software implementations from AOSP, as on the x86 emulators).
 PRODUCT_PACKAGES += \
