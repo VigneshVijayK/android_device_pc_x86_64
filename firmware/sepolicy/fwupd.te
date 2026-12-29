@@ -1,0 +1,24 @@
+# fwupd (firmware/fwupd-pc.rc): reads sysfs, efivarfs and the ESRT, talks to hidraw, USB, NVMe, I2C, MEI and
+# Thunderbolt devices, writes UEFI capsules to the ESP (/mnt/vendor/pc-esp) and EFI variables, and serves
+# System updates (PcInstaller, system_app) over binder. The domain is permissive (the whole device is permissive for
+# now), so it needs no allow rules yet beyond its own service.
+type fwupd, domain;
+type fwupd_exec, exec_type, vendor_file_type, file_type;
+type fwupd_data_file, file_type, data_file_type;
+type fwupd_service, service_manager_type;
+init_daemon_domain(fwupd)
+permissive fwupd;
+
+binder_use(fwupd)
+add_service(fwupd, fwupd_service)
+allow fwupd fwupd_data_file:dir create_dir_perms;
+allow fwupd fwupd_data_file:file create_file_perms;
+
+# System updates (PcInstaller runs as system_app) finds the service and calls it; fwupd calls back the app's event
+# listener (progress).
+allow system_app fwupd_service:service_manager find;
+binder_call(system_app, fwupd)
+binder_call(fwupd, system_app)
+
+# TODO enforcing: the device rules (sysfs/efivarfs reads, the hidraw, usb, nvme, i2c and mei nodes, vfat on
+# /mnt/vendor/pc-esp and efivarfs writes), written from the denials of a real update.
