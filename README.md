@@ -3673,6 +3673,17 @@ the **Sound** quick settings tile, from **Settings > Sound > Sound output and ap
   that shares a stream with the system output (the speaker and headphones of one sound card, two displays, two USB
   devices): the audio policy would move the system's sound with it, so the app follows the system until the system
   output moves elsewhere. With no app rule, no audio policy is registered.
+- **Microphone**: "Chosen by Android" or one microphone for the whole system (built-in, headset, USB microphones
+  and webcams, Bluetooth for calls, HDMI capture inputs), the preferred device of every capture source apps record
+  with (`setPreferredDeviceForCapturePreset`), applied again by PcSound at boot and when it comes back. A **Test
+  microphone** button shows its level.
+- **Sensitivity**: a slider per microphone, -12 to +24 dB, 0 (unchanged) by default, kept per microphone across
+  restarts and reconnects. PcSound writes the gains of the connected microphones to `sys.pc.audio.mic_gain`
+  (`pc_audio_settings_prop`, "mic:6,headset:-3,usb2_0:12": the built-in one, the sound card's jack, a USB
+  microphone's PCM) and the audio HAL (hardware/interfaces `feature-mic-gain`, `alsa::InputGain`) applies it in
+  software as the last stage of a recording, after the #514 level control and the studio mic, with a peak limiter
+  so a louder microphone never clips. It applies at once to a recording already running. Bluetooth and HDMI inputs
+  have no sensitivity (they are not recorded through the sound card's path).
 - Linux apps play through PcWayland, one Android player per container, so they are one row, "Linux apps".
 
 Details and checks: PcSound's README.
