@@ -86,6 +86,12 @@ A11Y_PATHS = [
 SMART_POINTER_PATHS = [
     "system/system_ext/priv-app/PcSmartPointer",
 ]
+# Quick Share for the microG edition (packages/apps/PcQuickShare): the Google apps edition has Google's own.
+QUICKSHARE_PATHS = [
+    "system/system_ext/app/PcQuickShare",
+    "system/system_ext/etc/default-permissions/default-permissions-pcquickshare.xml",
+    "system/system_ext/etc/sysconfig/preinstalled-packages-pcquickshare.xml",
+]
 
 
 def _same_path(*paths):
@@ -218,7 +224,7 @@ GOOGLE_FILES = [
 
 # What the Google apps edition hides from the system: microG, our Chromium, BackTalk and eSpeak NG, Smart pointer, and the open
 # apps the Googlebook's replace (the AOSP keyboard among them).
-GAPPS_HIDDEN = MICROG_PATHS + CHROMIUM_PATHS + A11Y_PATHS + SMART_POINTER_PATHS + [path for app in GOOGLEBOOK_APPS.values() for path in app["hidden"]]
+GAPPS_HIDDEN = MICROG_PATHS + CHROMIUM_PATHS + A11Y_PATHS + SMART_POINTER_PATHS + QUICKSHARE_PATHS + [path for app in GOOGLEBOOK_APPS.values() for path in app["hidden"]]
 
 TITLES = {"google": "Google apps", "none": "No Google services", "google-apps": "Google apps",
           "webview": "Android System WebView", "gemini": "Gemini"}
