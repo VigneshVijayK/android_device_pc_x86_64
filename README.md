@@ -3814,6 +3814,11 @@ Not started, in rough order:
   other files.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Sound from Steam games** in PcWayland (see its README).
+- **More native proxies for arm64 apps** (#700): libm's math functions (the translator proxies only `expf` and
+  `powf`, so `sinf`, `cosf`, `atan2f` and `logf` run translated), libz, and `memmove` and the pthread mutex
+  functions of libc, built from `frameworks/libs/native_bridge_support` as host `libproxy_arm64_to_x86_64_<lib>.so`
+  libraries with their guest stubs. They must match the ABI of Google's proprietary libndk_translation (the
+  trampolines and the guest state it expects), which is closed, so each one needs checking against 37.2 r08.
 
 ## Tree
 
@@ -3935,6 +3940,22 @@ reported as not responding. The translator maps all of its code with `MAP_32BIT`
 `mmap_posix.cc:128: CHECK failed`). `kernel/patches/0103` starts that window at 256 MB, so the translator gets
 1.75 GB and its code still lands below 2 GB. To try another mode until the next restart:
 `su -c 'setprop berberis.mode heavy-optimize'` and restart the app (an unknown mode name aborts every ARM app).
+
+**Optimized inter-region ABI** (#700, off by default). The arm64 translator can keep the guest's `X0`, `X1`,
+`X8`, `X19`, `LR` and `SP` in host registers when translated code jumps from one region to another; by default
+they go through the thread state at every such jump. Google ships it off (`ro.berberis.flags=opt-inter-region-abi`),
+so it stays an opt-in until it proves stable in games. To turn it on:
+
+```
+adb root
+adb shell setprop persist.sys.pc.arm.inter_region_abi true
+```
+
+and restart the PC. `false` turns it off again, also from the next start on. The translator reads its flags
+once, when zygote loads it, so `pc-arm-cpuinfo.rc` sets `ro.berberis.flags` at `load-bpf-programs`, after init
+loaded the persist properties and before zygote starts (SELinux type `pc_arm_settings_prop`, which Settings may
+set). `adb shell getprop ro.berberis.flags` shows `opt-inter-region-abi` when it is on. If a build.prop ever sets
+`ro.berberis.flags` again, that line has to carry both flags, since a read-only property is set only once.
 
 **Fixes to libndk_translation 37.2 r08** (`ndk-translation-fixes/`). The folder holds byte patches for six
 bugs in the translator. The first two crashed WordCraft at start, the third aborted Where Winds Meet after
