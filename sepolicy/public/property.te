@@ -8,6 +8,7 @@ system_restricted_prop(pc_modem_settings_prop)
 system_restricted_prop(pc_display_settings_prop)
 
 # Settings > Sound > Bit-perfect USB audio (persist.sys.pc.audio.usb_bitperfect): set by Settings, read by audioserver (the audio policy).
+# The desktop effects' Studio mic (persist.sys.pc.audio.studio_mic): set by system_server, read by the audio HAL (vendor).
 system_restricted_prop(pc_audio_settings_prop)
 
 # Settings > System > KernelSU (persist.sys.pc.ksu): set by Settings; init (pc-ksu.rc) keeps /metadata/pc-ksu.off for
