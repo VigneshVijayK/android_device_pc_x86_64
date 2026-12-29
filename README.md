@@ -5263,6 +5263,12 @@ phone, a tablet or a Googlebook. The system and the other apps keep seeing this 
   own process environment; Mesa (`external/mesa3d`, `MESA_VK_*_OVERRIDE`, `MESA_GL_VERSION_INFO_OVERRIDE`) and ANGLE
   read them. The default is an Adreno 740 and the SoC a Snapdragon 8 Gen 2; a profile can set its own with the
   `GPU.*` and `SoC.*` keys. Details in `frameworks/base` `docs/pc-mobile-mode.md`.
+- **Adding to the ARM or phone GPU list** (#561): "Add app" under either list offers every app that can get the
+  device in the current mode (any app with "Selected apps", the apps the person installed with "All apps"; never the
+  Play packages). Both options only apply to an app that gets the device, so picking one that does not gives it the
+  device first: with "Selected apps" it joins that list, with "All apps" it leaves the exclusions. Before, the
+  picker offered only the apps that already got the device, with "Selected apps" just the selected list
+  (`packages/apps/Settings`, `MobileModeFragment.kt`).
 - **ARM phone without emulator traces** (#653, same list and switch as the ARM processor, nothing new to turn on):
   the ABI lists and SoC now also reach native code (`__system_property_get`, `getprop`, ARM code) through a second
   property file the zygote uses for these apps (`/data/system/pc-mobile-mode/<user>.arm.props`). The translator's
