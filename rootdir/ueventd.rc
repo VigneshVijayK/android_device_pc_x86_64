@@ -24,6 +24,13 @@ modalias_handling enabled
 # system) copies it into the logs zip (#387).
 /sys/class/drm/card*      error         0440   root       system
 
+# USB-C ports: the USB HAL (usb/hal, user system) changes a port's data role, power role and dual-role mode when the
+# person picks one in Settings. The kernel leaves them writable by root only; the HAL writes a role only when the port
+# lists both choices and the partner speaks USB Power Delivery, and port_type only on a dual-role port.
+/sys/class/typec/port[0-9]    data_role     0664   system     system
+/sys/class/typec/port[0-9]    power_role    0664   system     system
+/sys/class/typec/port[0-9]    port_type     0664   system     system
+
 # WWAN modems' control channel (MBIM/QMI, /dev/cdc-wdmN), which pc-modemd (root) opens for mobile data and GPS.
 # Its class is usbmisc, and ueventd makes no node for a usb* class it is not told about (#94).
 subsystem usbmisc
