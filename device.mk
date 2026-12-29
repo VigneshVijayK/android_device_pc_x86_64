@@ -604,8 +604,8 @@ PRODUCT_PACKAGES += \
     PcNetwork
 
 # Smart pointer (packages/apps/PcSmartPointer): shake the pointer or press Meta+G and act on what is under it (copy,
-# search, translate, share, save, an optional assistant). Off until switched on in Settings > System > Mouse and
-# touchpad. microG edition only: its overlay makes it the contextual search app (editions/overlay-config.xml), and
+# search, translate, share, save, an optional assistant). Off until switched on in the Mouse and the Touchpad
+# settings. microG edition only: its overlay makes it the contextual search app (editions/overlay-config.xml), and
 # the Google apps edition hides the app (addons/make_addon.py SMART_POINTER_PATHS) for Google's Magic Pointer.
 # The overlay is always built: both overlay-config files name it. The app only while its repo is not in the
 # manifest yet.

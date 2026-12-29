@@ -3550,7 +3550,7 @@ only KernelSU asks for root; with the switch off, Root access is back after the 
 
 ## Smart pointer
 
-Off by default (microG edition). Settings > System > Mouse and touchpad > Smart pointer turns it on; then shake the
+Off by default (microG edition). Smart pointer in the Mouse and the Touchpad settings turns it on; then shake the
 pointer, or press Meta+G (or any key bound to "Contextual cursor" in the keyboard shortcuts), and the screen freezes
 and dims. Click what you want, or drag over an area, and pick an action: copy, search, translate, define, share and
 the text apps for text; open, copy or share a link; copy, save (Pictures/Smart pointer), share or read the text of an
