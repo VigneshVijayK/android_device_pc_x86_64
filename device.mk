@@ -313,6 +313,14 @@ PRODUCT_PACKAGES += android.hardware.lights-service.pc
 # them lists no sensors, as before.
 PRODUCT_PACKAGES += android.hardware.sensors-service.pc
 
+# USB protection while the screen is locked (usblock/, off unless Settings > Security turns it on): PcUsbLock
+# publishes the lock screen's state, init runs pc-usb-lock.sh, which keeps USB devices plugged in while locked off
+# (keyboards, mice, Bluetooth adapters and hubs excepted) and lets them in on unlock.
+PRODUCT_PACKAGES += PcUsbLock
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/usblock/pc-usb-lock.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-usb-lock.sh \
+    device/pc/pc_x86_64/usblock/pc-usb-lock.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/pc-usb-lock.rc
+
 # Mobile data and GPS of a laptop's built-in WWAN modem (modem/): pc-modemd owns the modem (MBIM data session,
 # GNSS engine), the GNSS HAL turns its NMEA into locations, PcModem gives Android the network on wwan0.
 # The GPS feature is declared for every PC: the HAL answers with no fix when there is no modem.
