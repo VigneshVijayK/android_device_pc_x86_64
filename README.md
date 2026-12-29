@@ -140,6 +140,7 @@ two that live outside the Android tree).
 | [PcKeyMapper](https://github.com/mateusseiboth/android_packages_apps_PcKeyMapper) | **Key Mapper**: turns keys and the mouse into touches on the screen, per game. `Ctrl+Shift+K` places the controls over the game: taps, a joystick on WASD or the arrows, and aiming with the mouse. |
 | [PcGames](https://github.com/mateusseiboth/android_packages_apps_PcGames) | **Games**: one full-screen place for the Android and Linux games, made for the controller, and the instant replay, which keeps the last minutes of the screen and the sound and saves them to Movies/Replays (off until switched on in the hub). |
 | [PcClipboard](https://github.com/mateusseiboth/android_packages_apps_PcClipboard) | Clipboard history: texts, images and links copied recently, one click away in the status bar. |
+| [PcSound](https://github.com/mateusseiboth/android_packages_apps_PcSound) | **Sound**: where the sound plays (speakers, headphones, each monitor, USB, Bluetooth), for the whole system and for each app, and each app's volume and mute. Quick settings tile and Settings > Sound. See [Sound output and app volume](#sound-output-and-app-volume). |
 | [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, a way to end an app, and the wakelocks that keep the PC awake. |
 | [PcDiagnostics](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics) | **Diagnostics**: live CPU, memory, storage, GPU (Intel and AMD), CPU idle states, battery (power and temperature) and network readings, and testers for the keyboard, touchpad, speakers, microphone, camera and more. In the Google apps edition it also has a Google certification page with the device ID (GSF) to register for the Play Store. |
 | [PcTextEditor](https://github.com/mateusseiboth/android_packages_apps_PcTextEditor) | **Text editor** for plain text files. |
@@ -1250,7 +1251,9 @@ for each display output (on the HD Audio card on Intel and SOF, on the GPU's car
 that takes sound is connected, but no switch or extcon, so Android never heard of it. `HdmiAudioJackObserver` in
 `frameworks/base` (started by `WiredAccessoryManager`, its jack reads in JNI) watches those controls on every card and
 connects `AUDIO_DEVICE_OUT_HDMI` while one is on, with the jack's PCM as its address (`CARD_0_DEV_3`) and the monitor name
-from the display's ELD as its name; with several on, the display connected last plays. A change counts once it has held
+from the display's ELD as its name. Every display with sound is an output of its own (frameworks/base
+`feature-audio-outputs`; before it only the display connected last was), so each monitor can be picked by name; the
+display connected last plays unless another one is picked, and of the displays on at boot the first card's first one. A change counts once it has held
 1.5 s, so a mode change (resolution, refresh rate) does not stop the media playing on the display. The policy's primary
 module has an `HDMI Out` device port and a dynamic `hdmi output` mix port, and the audio HAL (`hardware/interfaces` fork) gives it the
 display's formats from the ELD control of that PCM: 16-bit LPCM, stereo plus 5.1 and 7.1 when the display takes them, its
@@ -3479,10 +3482,32 @@ that does not mount on the larger block size (pc-init tries again the old way). 
 loop device got (`pc-init: loop0: /mnt/src/lineage/system.img, direct I/O on, 512-byte blocks`), and
 `/sys/block/loop0/loop/dio` reads `1`.
 
+## Sound output and app volume
+
+The **Sound** panel (`packages/apps/PcSound`) shows where the sound goes and how loud each app is. It opens from
+the **Sound** quick settings tile, from **Settings > Sound > Sound output and app volume** and from the intent
+`org.lineageos.pcsound.action.SOUND_PANEL`. Nothing changes until the person picks something.
+
+- **Output**: the output of the whole system, from Android's system media routes (the same list and the same
+  choice as the output switcher): speakers, headphones, each display by its monitor name, USB audio and Bluetooth.
+  A pick is kept as described in "Last audio output" below.
+- **Apps**: each app that plays, with its volume, mute (click its icon) and its output, "Same as the system" or one
+  of its own. The volume is AudioService's per-app level (#654), the same one the volume panel's app sliders set.
+  An app's own output is a render mix (`AudioMix`, `ROUTE_FLAG_RENDER`) in one dynamic audio policy that PcSound's
+  persistent process registers in the system user: it matches the app's uid and the media, game and unknown
+  usages. The rules are kept in that process's device protected storage, so they apply from boot and whenever the
+  output comes back; while the output is missing the app plays with the system. An app is not sent to an output
+  that shares a stream with the system output (the speaker and headphones of one sound card, two displays, two USB
+  devices): the audio policy would move the system's sound with it, so the app follows the system until the system
+  output moves elsewhere. With no app rule, no audio policy is registered.
+- Linux apps play through PcWayland, one Android player per container, so they are one row, "Linux apps".
+
+Details and checks: PcSound's README.
+
 ## Last audio output
 
-The output you pick for media (Settings output switcher, quick settings) is remembered across restarts (#317).
-`AudioManagerRouteController` (frameworks/base, `services/core/.../media/`) keeps the wired or USB device, by
+The output you pick for media (Settings output switcher, quick settings, the Sound panel) is remembered across restarts (#317).
+`AudioManagerRouteController` (frameworks/base, `services/core/.../media/`) keeps the wired, USB or display device, by
 type and address, in `persist.sys.pc.audio.last_output` (`LastMediaOutput`), and when that device is connected,
 at boot (the device callback replays what is already there) or when it is plugged in again, it sets it as the
 media strategy's preferred device (`setPreferredDeviceForStrategy`), ahead of the other devices of the same
