@@ -1,11 +1,14 @@
 #!/bin/bash
 # Runs inside the Fedora build container (build_fwupd.sh): fwupd at /src and fwupd-efi at /efi-src (both read-only),
 # this folder at /firmware, downloads kept in /cache. Writes what runs on the device to /out/vendor (the paths it
-# takes under /vendor) and the build logs to /out/logs.
-set -euo pipefail
+# takes under /vendor) and the build logs to /out/logs (<tree>/out/pc-fwupd.tmp/logs on the host when it fails).
+set -Eeuo pipefail
+# No step may end the build without saying which one: the failed command and its line go to stderr.
+trap 'rc=$?; echo "build_in_container.sh: line $LINENO failed (exit $rc): $BASH_COMMAND" >&2' ERR
 NDK_VERSION=r27d
 NDK=/opt/android/android-ndk-$NDK_VERSION
 # The SDK's command line tools fwupd's CI uses (contrib/ci/android.py); sdkmanager fetches aidl with build-tools.
+# sdkmanager looks for java with which(1), which the Fedora image does not have: the which package is installed below.
 CMDLINE_TOOLS=commandlinetools-linux-11076708_latest.zip
 BUILD_TOOLS=35.0.0
 CACHE=/cache
@@ -16,7 +19,7 @@ LOGS=$OUT/logs
 
 mkdir -p "$LOGS"
 dnf -y -q install git meson ninja-build gcc python3 python3-jinja2 python3-pefile unzip curl file binutils \
-	java-21-openjdk-headless gnu-efi-devel >/dev/null
+	which java-21-openjdk-headless gnu-efi-devel >/dev/null
 
 # A download kept in the cache: fetched once, reused by the next builds.
 fetch() {
@@ -39,7 +42,10 @@ install_aidl() {
 	rm -rf /opt/cmdline-tools
 	unzip -q "$CACHE/$CMDLINE_TOOLS" -d /opt
 	mkdir -p "$SDK"
-	printf 'y\n%.0s' {1..50} | /opt/cmdline-tools/bin/sdkmanager --sdk_root="$SDK" "build-tools;$BUILD_TOOLS" >"$LOGS/sdkmanager.log"
+	# The licenses are accepted from yes(1) through a process substitution: in a pipe, yes dies of SIGPIPE when
+	# sdkmanager is done and pipefail would fail the step.
+	run_logged sdkmanager.log /opt/cmdline-tools/bin/sdkmanager --sdk_root="$SDK" "build-tools;$BUILD_TOOLS" < <(yes)
+	[[ -x $SDK/build-tools/$BUILD_TOOLS/aidl ]] || { echo "build_fwupd: no aidl in $SDK/build-tools/$BUILD_TOOLS" >&2; return 1; }
 }
 
 # fwupd has Rust parts (rust/, generated parsers): rustup with the Android target, kept in the cache.
@@ -55,7 +61,7 @@ install_rust() {
 run_logged() {
 	local log=$1
 	shift
-	"$@" >"$LOGS/$log" 2>&1 || { tail -80 "$LOGS/$log" >&2; return 1; }
+	"$@" >"$LOGS/$log" 2>&1 || { tail -80 "$LOGS/$log" >&2; echo "build_fwupd: $1 failed, log: $LOGS/$log" >&2; return 1; }
 }
 
 # /src is read-only and meson writes the wraps' sources into subprojects/: built from a copy. The wraps' tarballs

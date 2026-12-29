@@ -8,7 +8,8 @@
 # libxmlb, liblzma, frameworks/native's binder headers). Downloads are kept in PC_FWUPD_CACHE between builds.
 # fwupdx64.efi is signed on the host with the builder's Secure Boot key (PC_SECUREBOOT_KEYS, the key GRUB and the kernel
 # are signed with) as fwupdx64.efi.signed, which shim starts with Secure Boot on (README, "Firmware updates").
-set -euo pipefail
+set -Eeuo pipefail
+trap 'rc=$?; echo "build_fwupd.sh: line $LINENO failed (exit $rc): $BASH_COMMAND" >&2' ERR
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$HERE/../../../.." && pwd)
 SRC=${PC_FWUPD_SRC:-$TOP/external/fwupd}
