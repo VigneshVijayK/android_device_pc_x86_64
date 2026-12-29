@@ -582,6 +582,16 @@ Limits: after a power cut, a forced power-off or `adb reboot` right after changi
 the next start reads the RTC in the old mode; and a DST change while the PC was off moves the clock by an hour.
 Network time corrects both as soon as the PC is online (Windows has the same DST limit).
 
+## Dual boot with Windows: restart to Windows
+
+**Restart to Windows** restarts the PC and starts Windows once; the starts after that go back to the usual entry of
+the startup menu. It works where the startup menu shows a Windows entry and its GRUB can write `grubenv` (ESP on
+UEFI; ext4/vfat for BIOS). pc-installd then puts `androidboot.pc.windows=<entry id>` on the LineageOS entries, so
+`ro.boot.pc.windows` tells the power menu and Settings that the item can show; the item opens System updates'
+`RestartToWindowsActivity`, which asks, sets GRUB's `next_entry` (`SET_NEXT_BOOT`) and restarts. Details in the
+PcInstaller README, "Restart to Windows". The power menu and Settings items are still to be added; the startup menu
+page's "Restart to this system" does the same for any entry.
+
 ## Data encryption
 
 Data encryption is **off by default**. A person who wants it turns on **Encrypt data** in the installer when
