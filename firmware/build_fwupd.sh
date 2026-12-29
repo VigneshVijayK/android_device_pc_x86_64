@@ -27,7 +27,7 @@ KEYS=${PC_SECUREBOOT_KEYS:-$(dirname "$TOP")/keys}
 
 # Without the key or sbsign the UEFI capsule updates still work with Secure Boot off.
 sign_efi() {
-	local efi=$OUT.tmp/vendor/libexec/fwupd/efi/fwupdx64.efi
+	local efi=$OUT.tmp/vendor/etc/fwupd/efi/fwupdx64.efi
 	[[ -f $efi ]] || return 0
 	if [[ ! -f $KEYS/pc-secureboot.key ]] || ! command -v sbsign >/dev/null; then
 		echo "build_fwupd: fwupdx64.efi left unsigned (no $KEYS/pc-secureboot.key or no sbsign)" >&2

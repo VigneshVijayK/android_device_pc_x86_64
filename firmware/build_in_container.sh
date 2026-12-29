@@ -77,7 +77,7 @@ build_fwupd() {
 	run_logged fwupd-setup.log meson setup /build /build-src --cross-file /firmware/android_x86_64-pc.ini \
 		--prefix="$PREFIX" --buildtype=release -Dman=false -Dbash_completion=false -Dfish_completion=false \
 		-Dfirmware-packager=false -Dmetainfo=false -Dplugin_uefi_capsule_splash=false -Defi_os_dir=LineageOS \
-		-Dvendor_ids_dir="$PREFIX/etc/hwdata" -Dtests=false -Ddocs=disabled -Dintrospection=disabled
+		-Dvendor_ids_dir="$PREFIX/etc/hwdata" -Defi_app_location="$PREFIX/etc/fwupd/efi" -Dtests=false -Ddocs=disabled -Dintrospection=disabled
 	run_logged fwupd-build.log ninja -C /build
 	DESTDIR=/stage meson install -C /build --no-rebuild >"$LOGS/fwupd-install.log"
 }
@@ -112,7 +112,9 @@ install_tree() {
 	copy_tree "$s/etc/fwupd" "$v/etc/fwupd"
 	copy_tree "$s/etc/pki" "$v/etc/pki"
 	copy_tree "$s/usr/share/fwupd" "$v/usr/share/fwupd"
-	copy_tree "$s/libexec/fwupd/efi" "$v/libexec/fwupd/efi"
+	# Soong's filesystem creator only places PRODUCT_COPY_FILES in the partition's known dirs, and libexec is not one, so
+	# the EFI program goes to etc/fwupd/efi, where -Defi_app_location points the daemon.
+	copy_tree "$s/libexec/fwupd/efi" "$v/etc/fwupd/efi"
 	install -D -m 644 /firmware/fwupd.conf "$v/etc/fwupd/fwupd.conf"
 	# The USB and PCI vendor names fwupd shows (-Dvendor_ids_dir), from the build image's hwdata.
 	install -D -m 644 /usr/share/hwdata/usb.ids "$v/etc/hwdata/usb.ids"
