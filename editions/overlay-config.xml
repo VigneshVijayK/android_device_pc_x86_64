@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- /system_ext/overlay/config/config.xml of the microG edition: PcViewer is the image editor and the quick viewer.
-     BackTalk is the accessibility shortcut's target.
+     BackTalk is the accessibility shortcut's target. Smart pointer is the contextual search app.
      The Google apps edition puts overlay-config-google.xml here instead (addons/make_addon.py).
      This partition (system_ext) has a config, so an overlay in it is off unless listed here, static or not:
-     list android.overlay.lineage (Lineage's static overlay) and the six of the editions, in both files.
+     list android.overlay.lineage (Lineage's static overlay) and every overlay of the editions, in both files.
      The editions' overlays are system_ext_specific, the partition of this file: a config only governs the
      overlays of its own partition. -->
 <config>
@@ -14,4 +14,5 @@
     <overlay package="org.lineageos.pc.overlay.googleviewer.documentsui" enabled="false" mutable="false" />
     <overlay package="org.lineageos.pc.overlay.backtalk.framework" enabled="true" mutable="false" />
     <overlay package="org.lineageos.pc.overlay.talkback.framework" enabled="false" mutable="false" />
+    <overlay package="org.lineageos.pc.overlay.smartpointer.framework" enabled="true" mutable="false" />
 </config>

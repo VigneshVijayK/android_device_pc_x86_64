@@ -74,6 +74,12 @@ A11Y_PATHS = [
     "system/product/app/PcEspeak",
 ]
 
+# Smart pointer, the microG edition's pointer actions: the Google apps edition has Google's Magic Pointer (Gemini
+# add-on) on the same shake and Meta+G, and two pointers must not answer one gesture.
+SMART_POINTER_PATHS = [
+    "system/system_ext/priv-app/PcSmartPointer",
+]
+
 
 def _same_path(*paths):
     """(path in the Google image, path in the add-on) of files the add-on keeps where the image has them."""
@@ -203,9 +209,9 @@ GOOGLE_FILES = [
      "system/product/etc/default-permissions/default-permissions-google.xml"),
 ]
 
-# What the Google apps edition hides from the system: microG, our Chromium, BackTalk and eSpeak NG, and the open
+# What the Google apps edition hides from the system: microG, our Chromium, BackTalk and eSpeak NG, Smart pointer, and the open
 # apps the Googlebook's replace (the AOSP keyboard among them).
-GAPPS_HIDDEN = MICROG_PATHS + CHROMIUM_PATHS + A11Y_PATHS + [path for app in GOOGLEBOOK_APPS.values() for path in app["hidden"]]
+GAPPS_HIDDEN = MICROG_PATHS + CHROMIUM_PATHS + A11Y_PATHS + SMART_POINTER_PATHS + [path for app in GOOGLEBOOK_APPS.values() for path in app["hidden"]]
 
 TITLES = {"google": "Google apps", "none": "No Google services", "google-apps": "Google apps",
           "webview": "Android System WebView"}
