@@ -19,7 +19,7 @@ LOGS=$OUT/logs
 
 mkdir -p "$LOGS"
 dnf -y -q install git meson ninja-build gcc python3 python3-jinja2 python3-pefile unzip curl file binutils \
-	which java-21-openjdk-headless gnu-efi-devel >/dev/null
+	which diffutils gzip xz tar findutils java-21-openjdk-headless gnu-efi-devel >/dev/null
 
 # A download kept in the cache: fetched once, reused by the next builds.
 fetch() {
