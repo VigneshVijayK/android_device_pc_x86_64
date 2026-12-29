@@ -12,9 +12,10 @@
      Gemini, as on a Googlebook (FrameworkDesktopOverlay and GoogleConfigOverlay there): the Google app, which holds
      Gemini, is the default assistant and the Circle to Search app, and AICore the on-device model service. Only the
      gemini add-on brings those apps (addons/make_addon.py); without them the role stays empty, the contextual search
-     service has no app to start and nothing binds AICore, so the values only take effect with the add-on. The
-     notification assistant stays Android's own (the Googlebook names Android System Intelligence, which the add-on
-     does not bring). -->
+     service has no app to start and nothing binds AICore, so the values only take effect with the add-on. Android
+     System Intelligence (also in the add-on) is the system UI intelligence and the on-device speech recognition
+     service. The notification assistant stays Android's own: the Googlebook names Android System Intelligence, but
+     without the add-on that would leave the Google apps edition with none. -->
 <resources>
     <string name="config_preferredSystemImageEditor" translatable="false">com.google.android.desktop.backpack.client/com.google.android.desktop.backpack.client.app.gateway</string>
     <string name="config_systemImageEditor" translatable="false">com.google.android.desktop.backpack.client/com.google.android.desktop.backpack.client.app.gateway</string>
@@ -29,6 +30,8 @@
     <string name="config_defaultOnDeviceIntelligenceService" translatable="false">com.google.android.aicore/com.google.android.apps.aicore.service.isolated.AiCoreIntelligenceService</string>
     <string name="config_defaultOnDeviceSandboxedInferenceService" translatable="false">com.google.android.aicore/com.google.android.apps.aicore.service.isolated.AiCoreIsolatedService</string>
     <string name="config_defaultOnDeviceIntelligenceDeviceConfigNamespace" translatable="false">aicore</string>
+    <string name="config_systemUiIntelligence" translatable="false">com.google.android.as</string>
+    <string name="config_defaultOnDeviceSpeechRecognitionService" translatable="false">com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService</string>
     <string-array name="config_forceQueryablePackages" translatable="false">
         <item>com.android.settings</item>
         <item>com.android.providers.settings</item>
