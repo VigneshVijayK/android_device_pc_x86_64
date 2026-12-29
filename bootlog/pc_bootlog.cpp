@@ -2,8 +2,8 @@
  * SPDX-FileCopyrightText: 2026 Mateus Seiboth
  * SPDX-License-Identifier: Apache-2.0
  *
- * pc-bootlog: the boot animation of LineageOS for PCs. Shows the live log (logcat -b all) as a
- * terminal: colors by priority, time since boot, the current stage, a progress bar driven by the
+ * pc-bootlog: the boot log of LineageOS for PCs, in place of the boot animation. Shows the live log
+ * (logcat -b all) as a terminal: colors by priority, time since boot, the current stage, a progress bar driven by the
  * boot_progress_* events and the logo in the corner. Drawn on the CPU into a SurfaceFlinger layer
  * (libgui), so it starts with SurfaceFlinger, without ART.
  *
@@ -12,9 +12,13 @@
  * /system/bin/bootanimation (same pid, so SurfaceFlinger and WindowManager see no difference).
  * Leaves on service.bootanim.exit 0 -> 1 or boot_progress_enable_screen; never holds the boot.
  *
+ * Off by default: the stock animation (CapivaOS's, bootanimation/ of this repo) runs unless
+ * Settings > System > Boot log (persist.sys.pc.bootlog=1) turned the log on. The kernel command line
+ * wins for that boot: androidboot.pc.bootlog=1 shows the log, androidboot.pc.bootlog=0 does not.
+ * The logs of the boot are saved either way (pc_bootlog in init.pc.rc, not this program).
+ *
  * Usage: pc-bootlog            (from init)
  *        pc-bootlog --test     (draws for 15 s over the running system, for adb shell)
- *        androidboot.pc.bootlog=0 on the kernel command line runs the stock animation.
  *
  * Ported from the projector version: https://github.com/mateusseiboth/hy300-rk3566/tree/main/android/bootlog
  */
@@ -63,8 +67,9 @@ constexpr char kLogoFile[] = "logo.png";
 constexpr char kStockAnimation[] = "/system/bin/bootanimation";
 constexpr char kLogcat[] = "/system/bin/logcat";
 constexpr char kExitProp[] = "service.bootanim.exit";
-constexpr char kEnabledProp[] = "ro.boot.pc.bootlog";
-// Settings > System > Boot log.
+// androidboot.pc.bootlog: 1 or 0 for this boot, over the user's choice.
+constexpr char kBootProp[] = "ro.boot.pc.bootlog";
+// Settings > System > Boot log: off unless set to 1.
 constexpr char kUserProp[] = "persist.sys.pc.bootlog";
 constexpr auto kFramePeriod = 66ms;
 constexpr auto kTestTime = 15s;
@@ -294,9 +299,14 @@ RendererEnd waitForRenderer(pid_t child) {
 // Indexed by NextStep.
 constexpr int (*kNextSteps[])() = {done, runStockAnimation};
 
+bool isLogWanted() {
+    const std::string boot = android::base::GetProperty(kBootProp, "");
+    if (!boot.empty()) return boot == "1";
+    return android::base::GetProperty(kUserProp, "0") == "1";
+}
+
 int supervise() {
-    if (android::base::GetProperty(kEnabledProp, "1") == "0") return runStockAnimation();
-    if (android::base::GetProperty(kUserProp, "1") == "0") return runStockAnimation();
+    if (!isLogWanted()) return runStockAnimation();
     // Fork before anything touches binder: the child owns the SurfaceFlinger connection.
     const pid_t child = fork();
     if (child == 0) _exit(runRenderer(false));

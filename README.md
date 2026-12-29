@@ -35,7 +35,8 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | Remote desktop | CapivaRDP ([rdp-client-android](https://github.com/mateusseiboth/rdp-client-android), `br.com.capivapp.rdpclient`), the owner's signed APK from the local `vendor/capivapp` (never pushed), in the official images; builds without it lack the app |
 | Surface | linux-surface kernel patches, touch screen and pen (iptsd), sensors, Type Cover keyboard, Pro 7 microphones |
 | Updates | **System updates** applies one-file updates and patches to an installed system ([docs/UPDATES.md](docs/UPDATES.md)) |
-| Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation; runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder |
+| Boot animation | CapivaOS's animation (`bootanimation/`), played by the stock `bootanimation` |
+| Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation, off by default (Settings > System > Boot log); runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder either way |
 | Power | our Power HAL (`power/`): profiles, boosts and ADPF hint sessions, device power saving on battery, charge limit, turbo, idle states, power limits (PL1/PL2), fan speed (curves, modes); touchpads and wired network cards do not wake the PC; lid and power button behaviors; on laptops, a screen timeout on battery and another when plugged in (Settings.Secure `pc_screen_off_timeout_battery` and `pc_screen_off_timeout_charger`, applied by the power manager; unset follows the single screen timeout) |
 
 ## Sources
@@ -936,9 +937,25 @@ the end of the `linux` line and press Ctrl+X. The live ISO never counts or clean
 Not covered: the seconds before it (GRUB loading the kernel and initrd, finding the install folder and
 mounting the system). The update screen has its own picture.
 
+## Boot animation
+
+The boot animation is CapivaOS's, `bootanimation/bootanimation.zip` (the default from the 2026-12-29 OTA; before it,
+the live log below was). `device.mk` copies it to `/product/media/capivaos-bootanimation.zip` and sets
+`ro.product.bootanim.file=capivaos-bootanimation.zip` in the product's properties: the stock
+`/system/bin/bootanimation` looks for `/product/media/<ro.product.bootanim.file>` before anything else
+(frameworks/base `BootAnimation.cpp`), so LineageOS's `bootanimation.zip` (`vendor/lineage/bootanimation`) stays
+installed but no longer shows. LineageOS's own switch, `TARGET_BOOTANIMATION`, is not used: its genrule copies the
+file without depending on it, so a new zip under the same name would not reach an incremental build.
+
+- The file is guarded with `$(wildcard)`: without it the build goes on and LineageOS's animation shows.
+- To replace it, copy the new zip over `bootanimation/bootanimation.zip` (see `bootanimation/README.md`). Its entries
+  must be stored, not compressed (`zip -0`), with `desc.txt` at the top.
+- `pc-bootlog` is still the `bootanim` service: with the boot log off it runs `/system/bin/bootanimation` at once,
+  which plays this file.
+
 ## Boot log
 
-The boot animation is a terminal showing the live log (`logcat -b all`: kernel, main, system, events),
+Off by default. Turned on, the boot animation is a terminal showing the live log (`logcat -b all`: kernel, main, system, events),
 colored by priority, with the time since boot, the current stage, a progress bar driven by the
 `boot_progress_*` events and the logo in the corner. It is the native version of the boot log of the
 [HY300 projector build](https://github.com/mateusseiboth/hy300-rk3566/tree/main/android/bootlog), with the same
@@ -966,8 +983,10 @@ as SurfaceFlinger is up, with no Java VM competing with zygote.
   before the user picks one).
 - Logo: `bootlog/logo.png`, scaled once at boot to a fifth of the short side; the terminal's purple and
   orange come from it.
-- Settings > System > **Boot log** (`persist.sys.pc.bootlog`) turns it off: the stock animation runs instead. So does
-  `androidboot.pc.bootlog=0` on the kernel command line. The logs are saved either way.
+- Settings > System > **Boot log** (`persist.sys.pc.bootlog`, off unless `1`) turns it on; off, the stock animation
+  (CapivaOS's, see "Boot animation") runs instead. The kernel command line wins for that boot:
+  `androidboot.pc.bootlog=1` shows the log, `androidboot.pc.bootlog=0` shows the animation. The logs of every boot are
+  saved either way (`pc_bootlog` in `init.pc.rc`, see "Logs and panics").
 - `adb shell /system_ext/bin/pc-bootlog --test` draws for 15 s over the running system.
 
 The model and the drawing (`bootlog_model.*`, `bootlog_render.*`) have no Android dependencies:
@@ -4430,7 +4449,8 @@ Not started, in rough order:
 | `patches/` | fixes for projects we do not fork, applied by `apply.sh` |
 | `addons/` | `make_addon.py`, the add-on zips (no Google services, Google's apps, Gemini) |
 | `docs/` | `UPDATES.md` (update and patch format) and the screenshots |
-| `bootlog/` | `pc-bootlog`, the boot animation that shows the live log |
+| `bootlog/` | `pc-bootlog`, the boot screen that shows the live log (off by default) |
+| `bootanimation/` | `bootanimation.zip`, CapivaOS's boot animation |
 | `power/` | `android.hardware.power-service.pc`, the Power HAL (profiles, battery tuning, charge limit) |
 | `modem/` | `pc-modemd` (the WWAN modem's daemon: MBIM data session, GNSS strategies), `android.hardware.gnss-service.pc` (the GNSS HAL) and `PcModem` (the app that gives Android the modem's network) |
 | `kernel/build_wl.sh` | builds Broadcom's `wl` against the kernel and installs it, signed, with the in-tree modules |
