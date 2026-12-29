@@ -109,6 +109,14 @@ and the key classes of its tunnel library, Apache-2.0), each with an `Android.bp
 (`external/wireguard-tools`, `external/wireguard-android`). The tunnel itself is the kernel's WireGuard
 (`kernel/config.d/wireguard.config`).
 
+Forks for sharing folders on the network (Files > Sharing): [ksmbd-tools](https://github.com/mateusseiboth/android_external_ksmbd-tools)
+(the user space of the kernel's SMB3 server, tag `3.5.7`, only upstream's CI workflow removed) and
+[GLib](https://github.com/mateusseiboth/android_external_glib) (tag `2.76.6`) with its meson subprojects
+[gvdb](https://github.com/mateusseiboth/android_external_glib_subprojects_gvdb) and
+[proxy-libintl](https://github.com/mateusseiboth/android_external_glib_subprojects_proxy-libintl) (the revisions
+GLib's wrap files pin), all on branch `lineage-24.0`. aospext builds both (`meson_glib.mk`, `meson_ksmbdtools.mk`)
+into the vendor partition; `BoardConfig.mk` turns them on only when the projects are synced.
+
 Forks: [minigbm](https://github.com/mateusseiboth/android_external_minigbm) keeps GloDroid's sources
 (from android-generic) with Android 17's build files plus AIDL/stable-C `gbm_mesa` variants;
 [aospext](https://github.com/mateusseiboth/android_glodroid_aospext) builds radeonsi without LLVM, links
@@ -131,7 +139,7 @@ two that live outside the Android tree).
 | Project | What it is |
 | --- | --- |
 | [PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller) | Installs the system from the live USB stick, and once installed it is **System updates**: updates and patches, from a file or online. |
-| [PcFiles](https://github.com/mateusseiboth/android_packages_apps_PcFiles) | **Files**, the file manager (it replaces the stock Files app; partitions mounted by Disks show there too). Network shares (Windows/SMB, NFS, SFTP, FTP, WebDAV) are mounted as folders under `~/mnt` for every app and the Terminal, by its root service `pc-sharesd` (SMB and NFS in the kernel, the rest served by Files over FUSE). |
+| [PcFiles](https://github.com/mateusseiboth/android_packages_apps_PcFiles) | **Files**, the file manager (it replaces the stock Files app; partitions mounted by Disks show there too). Network shares (Windows/SMB, NFS, SFTP, FTP, WebDAV) are mounted as folders under `~/mnt` for every app and the Terminal, by its root service `pc-sharesd` (SMB and NFS in the kernel, the rest served by Files over FUSE). It also shares chosen folders on the network (SMB server, off until switched on). |
 | [PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal) | **Terminal** and Linux containers (Debian, Ubuntu, Fedora, Arch...), with its root service pc-containerd; also an Android shell (`adb shell`-like, root with Rooted debugging on), Android's external drives under `/media` in the containers, and a USB devices and drives page that shares a whole USB device with a container or gives it a USB drive as a whole disk. Its second launcher entry, **Linux App Store**, browses Flathub and installs, updates and removes Flatpak apps in a container. |
 | [PcWayland](https://github.com/mateusseiboth/android_packages_apps_PcWayland) | Runs Linux apps as windows of their own (Wayland and X11 with GPU acceleration, sound). |
 | [PcPrint](https://github.com/mateusseiboth/android_packages_apps_PcPrint) | **Printers and scanners**: prints to network and USB printers without drivers, scans with eSCL scanners, and with older WS-Scan ("WSD") network scanners when that search is switched on (off by default). Scans are saved as PDF, JPEG or PNG in the Scans folders or in Downloads. **Share this printer** (off by default, on the printer's page) shares a USB printer, a printer with a driver or one added by address with the phones, tablets and computers on the same network as an AirPrint / IPP Everywhere printer (iPhone, Android's default print service, Mopria, macOS, Windows, Linux); new devices ask first. |
@@ -3877,6 +3885,33 @@ reads it; on Google's devices a closed-source part does the work. Here the audio
 The log (`logcat -s AHAL_NoiseSuppressor`) says when it turns on or off and, when the recording stops, how many
 seconds were denoised. To try it without the switch: `adb shell su -c setprop persist.sys.pc.audio.studio_mic 1`.
 
+## Sharing folders on the network
+
+Off by default. In Files, right-click a folder and choose **Share on the network**, or open **Share folders on the
+network** in the sidebar's Network section. Phones, TVs and other computers then open the folder over SMB 2 or 3
+(Windows Explorer, macOS Finder, Android file managers, Kodi, VLC): `\\NAME\<share>` or `\\<address>\<share>`, both
+shown on the page. Each folder has a name on the network and is open either to the user name and password (read
+only, or read and write) or to anyone on the network (read only). The server runs only on wired networks and on
+Wi-Fi with a password, and pauses on open Wi-Fi; a notification says what it is doing.
+
+How it is built:
+
+- The kernel's SMB3 server, `ksmbd`, built in (`kernel/config.d/smbserver.config`, no Kerberos). It listens on port 445
+  only while its user space runs.
+- [ksmbd-tools](https://github.com/cifsd-team/ksmbd-tools) (`external/ksmbd-tools`, GPL-2.0), built with GLib by aospext
+  into `/vendor/bin/ksmbd.tools`, which acts by the name it is started as. Its configuration lives in
+  `/data/misc/pc_smb/ksmbd` (meson `sysconfdir`), its lock in `/mnt/pc_smb` (tmpfs, `rundir`).
+- Files' root service `pc-sharesd` (packages/apps/PcFiles/daemon) keeps each user's shares and the account (the NT
+  hash only), writes `ksmbd.conf` and `ksmbdpwd.db`, starts `ksmbd.mountd` and stops it with `ksmbd.control -s`, and
+  stops the server when that user logs out. The shares are the folders on `/data/media/<user>`, served as `media_rw`
+  like the storage service does, so the files the other devices write show in every app at once.
+- Files' `SharingService` follows the networks, binds the server to the private ones' interfaces and announces the
+  PC: mDNS (`_smb._tcp`) for Android, macOS and Linux, WS-Discovery and LLMNR for Windows (it lists the PC under
+  Network and opens `\\NAME`).
+
+Windows 10 and 11 refuse guest access by default: use a folder with a password there. Details, the protocol and the
+limits: packages/apps/PcFiles/README.md, "Sharing folders".
+
 ## Ad blocking
 
 Settings > Network & internet > Ad blocking blocks ad and tracker domains in every app, from the block lists you
@@ -5043,6 +5078,7 @@ license (see Credits).
 - [fwupd](https://github.com/fwupd/fwupd) by Richard Hughes and contributors (LGPL-2.1-or-later): the firmware updates daemon, its plugins and its Android binder build, used from our fork [mateusseiboth/fwupd](https://github.com/mateusseiboth/fwupd) (branch `lineage-24.0`); [fwupd-efi](https://github.com/fwupd/fwupd-efi) (LGPL-2.1-or-later): the UEFI capsule loader, from our fork [mateusseiboth/fwupd-efi](https://github.com/mateusseiboth/fwupd-efi). Firmware files come from the [LVFS](https://fwupd.org), downloaded on request, never shipped.
 - [Android-x86](https://www.android-x86.org): the original Android-on-PC work, including installing into a folder and booting through GRUB.
 - [GloDroid](https://github.com/GloDroid): aospext (Mesa built inside the Android build) and minigbm's gbm_mesa backend.
+- [ksmbd-tools](https://github.com/cifsd-team/ksmbd-tools) by Namjae Jeon and contributors (GPL-2.0): the user space of the kernel's SMB server behind Files' folder sharing, from our fork; [GLib](https://gitlab.gnome.org/GNOME/glib) (LGPL-2.1-or-later), with [gvdb](https://gitlab.gnome.org/GNOME/gvdb) and [proxy-libintl](https://github.com/frida/proxy-libintl), which it needs.
 - The [Android Virtualization Framework](https://source.android.com/docs/core/virtualization) and [crosvm](https://crosvm.dev): the Linux terminal and its VM.
 - AOSP Cuttlefish: `audio/primary_audio_policy_configuration.xml` comes from [device/google/cuttlefish](https://android.googlesource.com/device/google/cuttlefish).
 - [shim](https://github.com/rhboot/shim): the first-stage loader signed by Microsoft and its MokManager; the ISO and installs use [Fedora](https://src.fedoraproject.org/rpms/shim)'s signed `shim-x64` build as distributions do. Its SBAT format and revocation levels define our GRUB's `.sbat`.

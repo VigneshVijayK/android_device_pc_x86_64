@@ -121,6 +121,29 @@ BOARD_LIBCAMERA_EXTRA_TARGETS := \
     bin:libcamera/ipu3_ipa_proxy:libcamera:ipu3_ipa_proxy:
 endif
 
+# Sharing folders on the network (Files > Sharing, off until switched on): the kernel's SMB3 server (ksmbd,
+# kernel/config.d/smbserver.config) needs its user space, ksmbd-tools, which needs GLib. Both are built by aospext.
+# pc-sharesd (packages/apps/PcFiles/daemon) writes the configuration and starts ksmbd.mountd. Its files live in
+# /data/misc/pc_smb/ksmbd (sysconfdir); the lock and FIFOs in /mnt/pc_smb (tmpfs, so no lock survives a restart).
+# Left out while the projects are not synced.
+ifneq ($(and $(wildcard external/ksmbd-tools/meson.build),$(wildcard external/glib/meson.build)),)
+BOARD_BUILD_AOSPEXT_GLIB := true
+BOARD_GLIB_SRC_DIR := external/glib
+BOARD_GLIB_MESON_ARGS := \
+    -Dtests=false \
+    -Dinstalled_tests=false \
+    -Dlibmount=disabled \
+    -Dselinux=disabled \
+    -Dlibelf=disabled \
+    -Dman=false \
+    -Dgtk_doc=false
+BOARD_BUILD_AOSPEXT_KSMBDTOOLS := true
+BOARD_KSMBDTOOLS_SRC_DIR := external/ksmbd-tools
+BOARD_KSMBDTOOLS_MESON_ARGS := \
+    -Dsysconfdir=/data/misc/pc_smb \
+    -Drundir=/mnt/pc_smb
+endif
+
 BOARD_VENDOR_SEPOLICY_DIRS += device/pc/pc_x86_64/sepolicy/vendor
 BOARD_VENDOR_SEPOLICY_DIRS += device/pc/pc_x86_64/codec2/service/sepolicy
 # Firmware updates: the fwupd daemon's domain, data folder and binder service (firmware/).
