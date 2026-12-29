@@ -356,7 +356,7 @@ PRODUCT_PACKAGES += android.hardware.sensors-service.pc
 # USB protection while the screen is locked (usblock/, off unless Settings > Security turns it on): PcUsbLock
 # publishes the lock screen's state, init runs pc-usb-lock.sh, which keeps USB devices plugged in while locked off
 # (keyboards, mice, Bluetooth adapters and hubs excepted) and lets them in on unlock.
-PRODUCT_PACKAGES += PcUsbLock
+PRODUCT_PACKAGES += PcUsbLock privapp-permissions-pc-system-uid.xml
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/usblock/pc-usb-lock.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-usb-lock.sh \
     device/pc/pc_x86_64/usblock/pc-usb-lock.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/pc-usb-lock.rc

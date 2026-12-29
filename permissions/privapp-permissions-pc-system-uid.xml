@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privileged permissions that LineageParts and PcWayland (sharedUserId android.uid.system, system_ext priv-app)
+     use without a line of their own: they booted only because another package of the system uid is listed for the
+     same permission and happened to be checked first. -->
+<permissions>
+    <privapp-permissions package="org.lineageos.lineageparts">
+        <permission name="android.permission.BLUETOOTH_PRIVILEGED" />
+    </privapp-permissions>
+    <privapp-permissions package="org.lineageos.pcwayland">
+        <permission name="android.permission.SUBSTITUTE_NOTIFICATION_APP_NAME" />
+    </privapp-permissions>
+</permissions>

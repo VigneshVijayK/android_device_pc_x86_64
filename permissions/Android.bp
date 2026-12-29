@@ -1,0 +1,9 @@
+// Privileged permissions of system_ext apps that share the system uid and had no entry of their own. Each
+// privileged app needs its own line: when a shared uid has one listed and one unlisted package, the boot check
+// depends on scan order (20261229-1057 boot-looped on PcUsbLock).
+prebuilt_etc {
+    name: "privapp-permissions-pc-system-uid.xml",
+    src: "privapp-permissions-pc-system-uid.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}
