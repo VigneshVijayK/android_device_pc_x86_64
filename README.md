@@ -1601,9 +1601,15 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   for Android (`kopper_stubs.c` returns no screen). gbm fell back to `kms_swrast`, which cannot make buffers on a
   render node, every allocation failed and SurfaceFlinger aborted on "output buffer not gpu writeable" every five
   seconds. Our Mesa (`external/mesa3d`, `src/gbm/backends/dri/gbm_dri.c`) gives Zink a DRI3 screen on Android, as
-  EGL's Android platform does. `pc-gles-probe` (EGL's device platform at post-fs) still asks for kopper with Zink and
+  EGL's Android platform does. With Zink running there, the allocator process itself then aborted on "gralloc-mapper
+  is missing": NVK asks Mesa's `u_gralloc` for a gralloc while it enumerates its GPUs, the IMapper 5 backend builds
+  libui's `GraphicBufferMapper`, and libui, looking up the allocator from inside the allocator, gets the process's
+  own binder with another class ("Class descriptor collision?") and finds no mapper. The allocator service
+  (`external/minigbm`, `cros_gralloc/aidl/Main.cpp`) sets `MESA_GRALLOC_NO_IMAPPER=1` at startup and our Mesa
+  (`src/util/u_gralloc/u_gralloc.c`) then leaves the IMapper backend out in that process only; it allocates and never
+  imports a buffer, so nothing is lost. `pc-gles-probe` (EGL's device platform at post-fs) still asks for kopper with Zink and
   reports llvmpipe there; its OpenGL ES version is 3.2 either way. Check: `logcat -d | grep GBM-MESA` shows no
-  `Unable to create BO`, and `dumpsys SurfaceFlinger` names `zink` with `NVK` as the renderer. To try Zink on Turing to Ada until the next boot: `setprop
+  `Unable to create BO`, `logcat -d | grep "gralloc-mapper is missing"` shows nothing, and `dumpsys SurfaceFlinger` names `zink` with `NVK` as the renderer. To try Zink on Turing to Ada until the next boot: `setprop
   debug.mesa.nouveau.use.zink true` (Mesa reads `debug.mesa.*` before `vendor.mesa.*`), then `stop; start`. Check: `dmesg | grep -i gsp` shows `RM version: 570.144`, and
   `cmd gpu vkjson` names the card with `NVK` in its `deviceName`. Before Volta the display reads the pitch of a
   linear buffer in units of 256 bytes, and Mesa gave linear scanout buffers the 128 byte alignment of any texture
