@@ -3923,8 +3923,10 @@ while `pc_smart_pointer_enabled` is 1; the app asks the contextual search servic
 for the screenshot and the text of the windows on screen, and the service starts it with them because
 `editions/PcSmartPointerFrameworkOverlay` names it the contextual search app. The Google apps edition leaves that
 overlay off and hides the app (`addons/make_addon.py` SMART_POINTER_PATHS); its Magic Pointer is Google's, and
-SystemUI opens Google's pointer first when it is installed, so one gesture never opens two pointers. Details:
-packages/apps/PcSmartPointer/README.md.
+SystemUI opens Google's pointer first when it is installed, so one gesture never opens two pointers. With Google's
+Magic Pointer installed (Gemini add-on) and `use_contextual_cursor` on, a shake opens it even with the Smart pointer
+switch off. A shake over a maximized game is ignored for both pointers (as on a Googlebook); Meta+G and the status bar
+chip still work there. Details: packages/apps/PcSmartPointer/README.md.
 
 ## Desktop
 
