@@ -4521,9 +4521,11 @@ Magic Pointer reads the screen through a display capture service a Googlebook ha
 (`IDisplayCaptureService`/`IDisplayCaptureCallback`), answering only Magic Pointer signed by Google. It is in every
 system but installed for nobody (its sysconfig names only the demo user type, which these PCs never create) until
 `pc-gemini.xml` adds the full users. SystemUI opens Google's pointer first when it is installed (Meta+G and shaking the
-pointer, see Smart pointer). Still missing: SystemUI's status service
-(`com.google.android.systemui.contextualcursor.aidl.IContextualCursorService`), which Magic Pointer uses for its chip
-in the status bar.
+pointer, see Smart pointer), with Google's launch extras (`extra_entry_point`, `extra_display_id`,
+`extra_cursor_x/y`). SystemUI also has the status service Magic Pointer reports to
+(`com.google.android.systemui.contextualcursor.ui.app.ContextualCursorService`, interface
+`IContextualCursorService`, permission `BIND_STATUS_SERVICE`), which accepts only Magic Pointer signed by Google and
+shows its chip in the status bar (frameworks/base `pc`).
 
 **Removing the Google apps brings microG back clean.** microG and Google's apps share three package names
 (`com.google.android.gms`, `com.google.android.gsf`, `com.android.vending`), and the add-on only switches which copy the
