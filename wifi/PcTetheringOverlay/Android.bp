@@ -1,0 +1,6 @@
+// Tethering through a Wi-Fi Direct group: the groups this image's supplicant makes are named p2p-wlan0-N, which
+// Tethering's default list (p2p-p2pN-*, p2pN) does not match, so a device joined to the PC's group got no address.
+runtime_resource_overlay {
+    name: "PcTetheringOverlay",
+    vendor: true,
+}

@@ -1,0 +1,25 @@
+// Generic legacy Wi-Fi HAL for any nl80211 driver (wifi_hal_pc.cpp). AOSP's android.hardware.wifi-service dlopens it
+// through pc.xml in /vendor/etc/wifi/vendor_hals (device.mk adds both when PC_WIFI_HAL is true).
+cc_library_shared {
+    name: "libwifi-hal-pc",
+    vendor: true,
+    srcs: ["wifi_hal_pc.cpp"],
+    header_libs: ["wifi_legacy_headers"],
+    shared_libs: [
+        "liblog",
+        "libnl",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
+
+prebuilt_etc {
+    name: "pc-wifi-vendor-hal.xml",
+    vendor: true,
+    src: "pc.xml",
+    filename: "pc.xml",
+    sub_dir: "wifi/vendor_hals",
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laid over android.hardware.wifi.passpoint.xml by pc-wifi-features.sh when no adapter can send action frames. -->
+<permissions>
+    <unavailable-feature name="android.hardware.wifi.passpoint" />
+</permissions>
