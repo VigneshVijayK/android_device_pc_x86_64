@@ -21,6 +21,7 @@ cc_binary {
         "Profiles.cpp",
         "SavedKnob.cpp",
         "Sysfs.cpp",
+        "UsbWakeup.cpp",
         "Watchers.cpp",
         "main.cpp",
     ],
