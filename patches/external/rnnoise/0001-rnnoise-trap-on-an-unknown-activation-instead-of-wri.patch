@@ -1,0 +1,42 @@
+From 32c10ac7487a230226f2c7f0ac4d8b111f42c3f1 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Tue, 29 Dec 2026 08:17:37 -0400
+Subject: [PATCH 1/2] rnnoise: trap on an unknown activation instead of writing
+ to NULL
+
+compute_dense() and compute_gru() crashed on purpose on an activation
+they do not know by writing to address 0. Clang deletes that store
+instead of trapping (-Wnull-dereference), and Android builds every
+module with -Werror=null-dereference, so the denoiser could not be
+built. __builtin_trap() does what the store meant to do.
+
+Change-Id: I304de93ce4fc3f726289119513aaec68d6a4a383
+---
+ src/rnn.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/rnn.c b/src/rnn.c
+index c54958e..435a019 100644
+--- a/src/rnn.c
++++ b/src/rnn.c
+@@ -102,7 +102,7 @@ void compute_dense(const DenseLayer *layer, float *output, const float *input)
+       for (i=0;i<N;i++)
+          output[i] = relu(output[i]);
+    } else {
+-     *(int*)0=0;
++     __builtin_trap();
+    }
+ }
+ 
+@@ -148,7 +148,7 @@ void compute_gru(const GRULayer *gru, float *state, const float *input)
+       if (gru->activation == ACTIVATION_SIGMOID) sum = sigmoid_approx(WEIGHTS_SCALE*sum);
+       else if (gru->activation == ACTIVATION_TANH) sum = tansig_approx(WEIGHTS_SCALE*sum);
+       else if (gru->activation == ACTIVATION_RELU) sum = relu(WEIGHTS_SCALE*sum);
+-      else *(int*)0=0;
++      else __builtin_trap();
+       h[i] = z[i]*state[i] + (1-z[i])*sum;
+    }
+    for (i=0;i<N;i++)
+-- 
+2.56.1
+

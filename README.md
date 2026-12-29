@@ -3509,6 +3509,36 @@ audio policy refused the DAC (`APM failed to make available device ... error=1`)
 card never holds card 0; and when `pc-audio.sh` binds a USB microphone's card again (#141) it unbinds every interface
 the driver holds first, so the new probe takes the streaming ones too.
 
+## Studio mic (microphone noise cancellation)
+
+The desktop effects' **Studio mic** (the camera and microphone chip's panel in SystemUI, also **Mic noise
+cancellation** in the volume panel) takes the background noise off recordings: keyboard, fans, street noise. It is
+off by default and is turned on per user from those switches. AOSP only has the switch: SystemUI writes
+`Settings.Secure` `desktop-effects-studio-mic` (`1`/`0`) for the current user (user 10 on a PC) and nothing in AOSP
+reads it; on Google's devices a closed-source part does the work. Here the audio HAL does it.
+
+- **The engine.** Our hardware/interfaces (`feature-studio-mic`, `audio/aidl/default/alsa/NoiseSuppressor.cpp`) runs
+  RNNoise (Xiph.Org, BSD-3-Clause, AOSP's own copy in `external/rnnoise`) on every recording from the primary module
+  (built-in microphone, headset microphone, a USB webcam standing for the built-in one) and from the USB module (USB
+  microphones and webcams). The channels are mixed to mono, denoised in 10 ms frames at 48 kHz and the result goes to
+  every channel; a stream at another rate is resampled to 48 kHz and back. On the built-in microphone it runs after
+  the hum filter and level control (#514), so it gets speech at its level. Reads of whole 10 ms frames at 48 kHz add
+  no delay; other sizes add 10 ms once. One RNNoise instance per recording, a few percent of one core.
+- **Raw recordings are left alone**: `UNPROCESSED` and `VOICE_RECOGNITION` (the CDD wants no noise reduction there),
+  as for the #514 processing. Calls (`VOICE_COMMUNICATION`) are denoised.
+- **The switch.** The HAL cannot read `Settings.Secure`, so it reads `persist.sys.pc.audio.studio_mic` (`pc_audio_settings_prop`,
+  readable by the HAL, set by system_server) on every buffer: turning it on or off applies to a recording that is
+  already running. system_server copies the current user's `desktop-effects-studio-mic` into that property when it
+  changes and on each user switch (AudioService, frameworks/base). Turning it on in the middle of a recording gives one
+  10 ms gap.
+- **Building.** `patches/external/rnnoise` adds `librnnoise` to AOSP's `external/rnnoise` (AOSP only built the
+  weights WebRTC's voice detector uses) and fixes a deliberate NULL write that `-Werror=null-dereference` refuses. Only
+  the `rnnoise_*` calls are exported: the rest has libopus' function names, which another library of the audio HAL's
+  process exports.
+
+The log (`logcat -s AHAL_NoiseSuppressor`) says when it turns on or off and, when the recording stops, how many
+seconds were denoised. To try it without the switch: `adb shell su -c setprop persist.sys.pc.audio.studio_mic 1`.
+
 ## Ad blocking
 
 Settings > Network & internet > Ad blocking blocks ad and tracker domains in every app, from the block lists you

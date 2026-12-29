@@ -1,0 +1,60 @@
+From fb6edabc0561392b406a8d60ceadc9d2b1fea6ec Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Tue, 29 Dec 2026 08:18:28 -0400
+Subject: [PATCH 2/2] rnnoise: build the denoiser as a library for the audio
+ HAL
+
+Android only built the weights WebRTC's voice activity detector takes
+from this project. librnnoise is the denoiser itself (rnnoise_create,
+rnnoise_process_frame), for the audio HAL of LineageOS for PCs, which
+runs it on recordings while the desktop effects' Studio mic is on.
+
+Only the rnnoise_* calls keep default visibility. The other functions
+(opus_fft_*, celt_*, pitch_*) have the names of libopus' own, and
+another library of the audio HAL's process links libopus and exports
+them: a call would have gone to libopus' function.
+
+Change-Id: I0b24685b0045ec8dad0c1abfe3783b4742520d97
+---
+ Android.bp | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/Android.bp b/Android.bp
+index 6c67368..210aaff 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -28,3 +28,31 @@ cc_library_static {
+     host_supported: true,
+     visibility: ["//external/webrtc:__subpackages__"],
+ }
++
++// The RNNoise denoiser, for the audio HAL of LineageOS for PCs: the desktop effects' Studio mic
++// (microphone noise cancellation) runs it on recordings while it is on. Only the rnnoise_* calls
++// keep default visibility: the rest (opus_fft_*, celt_*, pitch_*) has the names of libopus' own
++// functions, which other libraries in the audio HAL's process export.
++cc_library_static {
++    name: "librnnoise",
++    vendor: true,
++    host_supported: true,
++    srcs: [
++        "src/celt_lpc.c",
++        "src/denoise.c",
++        "src/kiss_fft.c",
++        "src/pitch.c",
++        "src/rnn.c",
++        "src/rnn_data.c",
++        "src/rnn_reader.c",
++    ],
++    local_include_dirs: ["src"],
++    export_include_dirs: ["include"],
++    cflags: [
++        "-DRNNOISE_BUILD",
++        "-fvisibility=hidden",
++        "-Wall",
++        "-Werror",
++    ],
++    visibility: ["//hardware/interfaces/audio/aidl/default:__subpackages__"],
++}
+-- 
+2.56.1
+
