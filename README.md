@@ -1901,6 +1901,17 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   (`bluetooth/pc-bt-suspend.rc` sets the `bluetooth.power.suspend.*` properties; the
   `adapter_suspend_mgmt` flag comes from `vendor/pc/ui`). It is off by default because a Bluetooth
   mouse or headphones disconnect at every screen off.
+  **Bluetooth speaker** (opt-in, off at every start): the Sound panel (PcSound) has a "Bluetooth speaker"
+  switch, and quick settings a "Bluetooth speaker" tile. Turned on, Bluetooth restarts with A2DP sink and
+  AVRCP controller in place of A2DP source and AVRCP target, the PC shows as a loudspeaker (class of device
+  36,4,20) and stays visible for 5 minutes. A phone, tablet or laptop (Android, iPhone, Windows, macOS, Linux)
+  pairs with it from its own Bluetooth settings and plays through the PC's output; a notification shows
+  "Playing from <device>" with the track title and previous, play or pause and next. Headphones and speakers
+  paired to the PC do not play while the mode is on and come back when it is turned off (Bluetooth restarts
+  again). AOSP 17 can run source and sink together (both properties true), but a device that is both (a
+  Linux laptop with PipeWire, another PC) could then connect in either direction, so the mode swaps the role.
+  `bluetooth/pc-bt-speaker.rc` sets the `bluetooth.profile.*` properties on `sys.pc.bt.speaker`. Calls
+  (HFP hands-free) are not part of it.
   On the legacy Intel ROM (Wireless 7260, USB 8087:07dc) the discovery LE scan runs at half the duty cycle:
   at 100% the controller never ran the Classic inquiry, which ended after 12.8 s with no result while LE
   devices showed ([#167](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/167), confirmed there:

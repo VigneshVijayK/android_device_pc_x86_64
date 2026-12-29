@@ -514,6 +514,12 @@ PRODUCT_VENDOR_PROPERTIES += \
 # system_ext init file sets them.
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/bluetooth/pc-bt-suspend.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-bt-suspend.rc
+# Bluetooth speaker mode (#612), opt-in and off at every boot: PcSound's "Bluetooth speaker" switch sets
+# sys.pc.bt.speaker and restarts Bluetooth; pc-bt-speaker.rc swaps A2DP source and AVRCP target for A2DP sink
+# and AVRCP controller and shows the PC as a loudspeaker, so a phone, tablet or laptop plays its sound through
+# it. Turning it off restores the values above (keep the .rc in step with PRODUCT_VENDOR_PROPERTIES).
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/bluetooth/pc-bt-speaker.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-bt-speaker.rc
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
     device/pc/pc_x86_64/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
