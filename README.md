@@ -3362,6 +3362,9 @@ rise at once and a fall only after 3 degrees (no hunting around a point). Safety
   `vendor.pc.power.fan_manual` = 1 tells the new run to give them back first. A driver with no automatic setting gets
   `pwmN_enable` = 0, full speed.
 - Resume: the loop writes the enable file again on every tick, so a firmware that reset it is overridden.
+- Screen off (`Mode::INTERACTIVE` off, which comes before every sleep): the fans go back to the firmware until the screen
+  is on again. The loop cannot follow the temperature while the PC sleeps, and a fan left in manual through s2idle
+  could keep the duty it had when the loop stopped.
 - A driver that refuses manual control drops the mode to `auto`; a file the driver shows read only is not offered.
 
 | Driver (hwmon name) | What it allows | Here |

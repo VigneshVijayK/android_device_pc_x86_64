@@ -81,9 +81,9 @@ void Controller::setLowPower(bool enabled) {
 }
 
 void Controller::setInteractive(bool interactive) {
-    if (interactive) return;
     std::lock_guard<std::mutex> lock(mutex_);
-    updateUsbWakeup();
+    fans_.setScreenOn(interactive);
+    if (!interactive) updateUsbWakeup();
 }
 
 void Controller::restore() {

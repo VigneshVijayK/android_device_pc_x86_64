@@ -89,7 +89,8 @@ class Controller {
     void setLowPower(bool enabled);
 
     // The screen turned on or off. Off comes before the PC may sleep: the USB controllers' wakeup is
-    // checked once more then (UsbWakeup.h), so a switch changed since the last device change counts.
+    // checked once more then (UsbWakeup.h), so a switch changed since the last device change counts,
+    // and the fans go back to the firmware until the screen is on again.
     void setInteractive(bool interactive);
 
     // On the HAL's stop: puts back what was changed on the way, the GPU's maximum frequency.
