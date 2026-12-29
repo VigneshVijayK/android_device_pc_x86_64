@@ -269,6 +269,10 @@ WEBVIEW_DESCRIPTION = {
 # editions/PcGoogleViewerFrameworkOverlay); the Gemini app is a small launcher that opens Gemini in the Google app.
 # Magic Pointer reads the screen under the pointer and asks Gemini or AICore about it. AICore here is Google's stub: the
 # Play Store replaces it with the real one on a system that declares the AICore features (editions/pc-gemini.xml).
+# The Googlebook's on-device intelligence apps come along (owner, 2026-12-29): Android System Intelligence (the system
+# UI intelligence: smart text selection, on-device speech recognition), Private Compute Services (its network
+# component) and Desktop System Intelligence. Magic Pointer reads the screen through PcDisplayCapture
+# (packages/apps/PcDisplayCapture), which is in the system and installed only for the users pc-gemini.xml names.
 GEMINI_APPS = {
     "com.google.android.googlequicksearchbox": "product/priv-app/Satin/Satin.apk",
     "com.google.android.apps.bard": "product/priv-app/GeminiShell_305/GeminiShell_305.apk",
@@ -276,13 +280,19 @@ GEMINI_APPS = {
         "product/priv-app/ContextualCursorPrebuilt/ContextualCursorPrebuilt.apk",
     "com.google.android.aicore":
         "product/priv-app/AICorePrebuilt-aicore_20260302.01_RC00/AICorePrebuilt-aicore_20260302.01_RC00.apk",
+    "com.google.android.as":
+        "product/priv-app/DevicePersonalizationAiAiPrebuiltPixel2025/DevicePersonalizationAiAiPrebuiltPixel2025.apk",
+    "com.google.android.as.oss":
+        "product/priv-app/DeviceIntelligenceNetworkPrebuiltAstrea/DeviceIntelligenceNetworkPrebuiltAstrea.apk",
+    "com.google.android.desktop.alai": "product/priv-app/ALAIPrebuiltRelease/ALAIPrebuiltRelease.apk",
 }
 
 # The Gemini app asks for no privileged permission; every other app above has an entry in the allowlists below.
 GEMINI_WITHOUT_PRIVILEGES = {"com.google.android.apps.bard"}
 
-# The Googlebook's privileged allowlists that name the apps above: the Google app and AICore in
-# privapp-permissions-google-p.xml (also in google-apps) and velvet_app-privapp-permissions.xml, Magic Pointer in
+# The Googlebook's privileged allowlists that name the apps above: the Google app, AICore, Android System Intelligence
+# and Private Compute Services in privapp-permissions-google-p.xml (also in google-apps), the Google app's last two in
+# velvet_app-privapp-permissions.xml, Magic Pointer and Desktop System Intelligence in
 # privapp-permissions-android-desktop-common.xml. The add-on carries its own file with those entries (gemini_texts),
 # so a gemini add-on without google-apps, or left behind when google-apps goes, still starts: with
 # ro.control_privapp_permissions=enforce a priv-app missing one stops system_server at boot (the 20261209-1019 boot loop).

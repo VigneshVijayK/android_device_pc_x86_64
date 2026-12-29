@@ -19,7 +19,8 @@
     <feature name="com.google.desktop.AICORE_CROS_GPU" />
 
     <!-- The users each app is installed for, as on a Googlebook (preinstalled-packages.xml there). The headless
-         user 0 (SYSTEM) gets Magic Pointer and AICore only. -->
+         user 0 (SYSTEM) gets Magic Pointer, AICore and Desktop System Intelligence; Android System Intelligence and
+         Private Compute Services have no entry there either, so every user gets them. -->
     <install-in-user-type package="com.google.android.googlequicksearchbox">
         <install-in user-type="FULL" />
         <install-in user-type="android.os.usertype.profile.MANAGED" />
@@ -35,5 +36,16 @@
         <install-in user-type="FULL" />
         <install-in user-type="SYSTEM" />
         <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+    <install-in-user-type package="com.google.android.desktop.alai">
+        <install-in user-type="FULL" />
+        <install-in user-type="SYSTEM" />
+        <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+    <!-- Our display capture service for Magic Pointer (packages/apps/PcDisplayCapture): in every system, installed
+         for nobody until this file adds the full users (its own pc-display-capture.xml names only the demo user
+         type). -->
+    <install-in-user-type package="com.google.android.desktop.display_capture_service">
+        <install-in user-type="FULL" />
     </install-in-user-type>
 </config>
