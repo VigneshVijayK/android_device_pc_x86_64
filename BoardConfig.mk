@@ -160,6 +160,10 @@ WPA_SUPPLICANT_VERSION := VER_0_8_X
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211
 # The hotspot (SoftAp) needs hostapd and its AIDL service; this turns on its Soong build.
 BOARD_HOSTAPD_DRIVER := NL80211
+# Vendor Wi-Fi HAL (PC_WIFI_HAL in device.mk): one chip mode, id kV3, the id the driver's own interface combinations
+# get once wifi/hal's legacy HAL reports them (WifiChip::retrieveDynamicIfaceCombination). Before Wi-Fi first starts
+# the chip offers this: a station with Wi-Fi Direct, or a hotspot.
+WIFI_HAL_INTERFACE_COMBINATIONS := {{{STA}, 1}, {{P2P}, 1}}, {{{AP}, 1}}
 
 # Local-only board additions for personal test builds; skipped when absent.
 -include vendor/gbos-local/BoardConfigLocal.mk

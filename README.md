@@ -1892,6 +1892,35 @@ from the RTC until it syncs, as does the next boot (its clock comes from the RTC
   P2P is off on `wlan0` (`wifi/wpa_supplicant_overlay.conf`): on adapters without a dedicated P2P device
   (ath9k, mwifiex, most USB adapters) the supplicant would otherwise register `wlan0` as its P2P interface
   and the framework could not add the station.
+  **Wi-Fi Direct** (off by default; turned on by `/metadata/pc-wifi-direct` or `pc.wifi=direct` on the kernel
+  command line, then a restart) does not touch `wlan0`: Android runs it on the supplicant's `p2p-dev-wlan0`
+  (`wifi.direct.interface`), which the supplicant creates as an nl80211 P2P device, with its own config
+  (`/data/vendor/wifi/wpa/p2p_supplicant.conf` plus `wifi/p2p_supplicant_overlay.conf`: a PC to other devices, each
+  group on its own `p2p-wlan0-N` so the Wi-Fi connection stays up). `wifi/pc-wifi-features.sh`, run by
+  `pc-drivers.sh` before the framework reads the feature list, keeps `android.hardware.wifi.direct` only when it is
+  turned on and some radio lists a P2P device in `iw_vendor phy <phy> info` ("Supported interface modes"); otherwise
+  it lays `wifi/pc-no-wifi-direct.xml` (unavailable-feature) over the file, as for Vulkan, and WifiP2pService never
+  starts. Radios with a P2P device: iwlwifi, ath9k/ath10k/ath11k/ath12k, mt76 (MT7921, MT7922, MT7925), brcmfmac.
+  Without one: rtw88/rtw89, mwifiex and most USB dongles. It waits up to 5 s for the radio of a PCI Wi-Fi card; a USB
+  adapter plugged in later counts from the next boot. Results in `vendor.pc.wifi.p2p` and the kernel log
+  (`pc-wifi-features:`). `wifi/PcTetheringOverlay` adds `p2p-wlan\d-.*` to Tethering's Wi-Fi Direct interfaces, the
+  name of the supplicant's groups, so a device joined to the PC's group gets an address.
+  **Vendor Wi-Fi HAL** (`PC_WIFI_HAL=true` at build time, off by default until it has passed the VM and real
+  adapters): AOSP's `android.hardware.wifi-service` over `wifi/hal/` (`libwifi-hal-pc`), a generic nl80211 legacy
+  HAL. `libwifi-hal` links AOSP's fallback table, whose init returns "not supported", so the service loads the
+  library named in `/vendor/etc/wifi/vendor_hals/pc.xml`: no fork of `frameworks/opt/net/wifi`. From the radio
+  behind `wlan0` (`NL80211_CMD_GET_WIPHY`) it reports the feature set (5 GHz, Passpoint when the driver sends action
+  frames, Wi-Fi Direct, hotspot, NAN, TDLS, scan MAC randomization, hotspot with Wi-Fi on) and the interface
+  concurrency matrix from the driver's interface combinations, with P2P only on a radio that has a P2P device. It
+  adds and deletes extra interfaces (a hotspot on `wlan1` while `wlan0` stays connected, when the driver allows it),
+  sets the regulatory domain from the framework's country code and reports the driver and firmware versions
+  (ethtool). `WIFI_HAL_INTERFACE_COMBINATIONS` (BoardConfig) gives the chip mode the id the driver's matrix gets, so
+  the chip never sits in a mode that no longer exists. With the HAL, `android.hardware.wifi.passpoint` ships too
+  (masked by `pc-wifi-features.sh` when no radio has the `frame` command): only a vendor HAL reports Passpoint to
+  the framework. MAC randomization of the connection stays off (`config_wifi_connected_mac_randomization_supported`
+  is false in AOSP and not overlaid). Wi-Fi Aware needs the HAL plus the mainline supplicant of the Wi-Fi APEX
+  (`config_wifiMainlineSupplicantEnabled`, `config_supplicantAwareEnabled`, `wifi.aware.interface=aware0-wlan0`) and
+  a radio with NAN (in kernel 7.2 only Intel BE200/BE201 with NAN firmware): not done yet.
   `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hard block (Android does
   not follow rfkill) and restarts the supplicant. `rootdir/pc-drivers.sh` unblocks radios another system left
   blocked and loads the modules drivers ask for by name (`pc-modprobe.sh`).
