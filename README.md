@@ -3297,6 +3297,20 @@ adb logcat -d | grep -E "boost (on|off)|epp boost"            # one line per boo
 cat /sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference   # performance while boosted
 ```
 
+**Googlebook's display and hint options**, each opt-in (`rootdir/init.pc.tuning.rc`, applied at the next start, since
+SurfaceFlinger reads them once; property triggers, as the persist properties load before SurfaceFlinger starts):
+
+| Property (`true` turns it on) | Sets | What it does | Risk on our hardware |
+|---|---|---|---|
+| `persist.sys.pc.display.layer_caching` | `debug.sf.enable_layer_caching` 1 | Layers unchanged for 150 ms are merged once by RenderEngine into one buffer (a cached set), so a still screen costs one layer | Our display HAL runs without overlay planes (`ro.vendor.hwc.use_overlay_planes` 0), so most frames are composed by the GPU anyway: the gain is reading one buffer instead of several. drm_hwcomposer also flattens on its own when idle. Untried on every GPU; a cached set rendered in a wrong color space would show as a flash or a tint (`debug.sf.layer_caching_color_inversion_flickering_fix`) |
+| `persist.sys.pc.display.idle_timer` | `debug.sf.set_idle_timer_ms` 1000 | After 1 s without updates the screen drops to the lowest refresh rate of its current mode group | Does nothing on a screen with one rate. On a 120/60 Hz panel each drop and return is a mode change; where modes are not seamless (several i915 and amdgpu eDP panels) that is a black flash, the reason `ro.surface_flinger.set_touch_timer_ms` is 0 (#174). Our HWC has no kernel idle timer (`setIdleTimerEnabled` unsupported) |
+| `persist.sys.pc.power.adpf` | `debug.sf.enable_adpf_cpu_hint` true, `debug.hwui.use_hint_manager` true | SurfaceFlinger's main and RenderEngine threads and every app's render thread open hint sessions and report each frame's work; a late frame boosts the CPU (see the boosts above) | Works over binder (no session channel, one call per frame). More boosts on battery: before #466 hint sessions alone kept a Surface Pro 6 boosted 55% of the time. Same on every GPU: it moves the CPU, not the GPU |
+
+`com.android.server.power.optimization.x86_cpu_energy_attribution` (battery usage per app from RAPL and an eBPF program)
+stays off: the program is `tp_btf/sched_switch` and our kernel has no BTF (`# CONFIG_DEBUG_INFO_BTF is not set` in
+`kernel/pc.config`), RAPL is a module, `/sys/class/powercap` has no SELinux label of its own (system_server may not read
+plain `sysfs`), and `energy_uj` is root only. All four are needed before the flag does anything.
+
 **On battery** (no Mains supply online; a PC without a battery is always on AC), checked at start and on
 every `power_supply` uevent:
 
