@@ -3745,8 +3745,11 @@ loop device got (`pc-init: loop0: /mnt/src/lineage/system.img, direct I/O on, 51
 ## Sound output and app volume
 
 The **Sound** panel (`packages/apps/PcSound`) shows where the sound goes and how loud each app is. It opens from
-the **Sound** quick settings tile, from **Settings > Sound > Sound output and app volume** and from the intent
-`org.lineageos.pcsound.action.SOUND_PANEL`. Nothing changes until the person picks something.
+the speaker icon on the desktop status bar (both bar layouts, next to the clipboard button: left or right click or a
+long press opens the panel, the mouse wheel steps the volume, a middle click mutes, and the click never opens Quick
+Settings), from the **Sound** quick settings tile (offered, no longer in the default tiles), from **Settings > Sound >
+Sound output and app volume** and from the intent `org.lineageos.pcsound.action.SOUND_PANEL`. On the desktop layout
+Quick Settings no longer shows the volume slider when PcSound is installed. Nothing changes until the person picks something.
 
 - **Output**: the output of the whole system, from Android's system media routes (the same list and the same
   choice as the output switcher): speakers, headphones, each display by its monitor name, USB audio and Bluetooth.
