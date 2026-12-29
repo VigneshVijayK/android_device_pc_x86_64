@@ -591,6 +591,11 @@ PRODUCT_PACKAGES += \
 # partitions with it, to free space for LineageOS (#574).
 PRODUCT_PACKAGES += ntfsresize
 
+# Sound panel (packages/apps/PcSound): the output of the whole system and of each app, and each app's volume.
+# Opened from the Sound quick settings tile and Settings > Sound; routing is unchanged until the person picks.
+PRODUCT_PACKAGES += \
+    PcSound
+
 # Games (packages/apps/PcGames): the game hub for the controller, with the Android and Linux games, and the
 # instant replay (off until switched on in the hub; needs the GPU's H.264 encoder).
 PRODUCT_PACKAGES += \

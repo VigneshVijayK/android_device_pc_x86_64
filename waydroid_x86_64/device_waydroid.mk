@@ -151,7 +151,8 @@ PRODUCT_PACKAGES += \
     PcFiles \
     PcAdBlock \
     PcRoot \
-    PcNetwork
+    PcNetwork \
+    PcSound
 
 # Audio policy configs.
 $(call soong_config_set_bool,frameworks_av,use_aosp_audio_effects_config,true)

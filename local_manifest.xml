@@ -53,6 +53,7 @@
   <!-- Desktop apps and the login screen. -->
   <project path="packages/apps/PcClocks" name="android_packages_apps_PcClocks" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcTaskManager" name="android_packages_apps_PcTaskManager" remote="pc" revision="lineage-24.0" />
+  <project path="packages/apps/PcSound" name="android_packages_apps_PcSound" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcDiagnostics" name="android_packages_apps_PcDiagnostics" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcKeyMapper" name="android_packages_apps_PcKeyMapper" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcTextEditor" name="android_packages_apps_PcTextEditor" remote="pc" revision="lineage-24.0" />
