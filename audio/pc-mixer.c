@@ -31,6 +31,7 @@
  * or the paths of a Xiaomi Mi Pad 2's RT5659 and its two TFA9890 speaker amplifiers (#579).
  * "pc-mixer CARD digital" sets only those switches, for the cards that have no analog output.
  * "pc-mixer CARD jacks" follows the microphone jacks of a codec whose capture has one source at a time (#342, #387),
+ * and keeps such a codec on its internal microphone while no followed jack is in (#701),
  * the headphone jack of an RT5645 or RT5650, whose speaker goes off while headphones are in (#431), and the headset
  * jack of a Steam Deck, of an RT5645 or RT5650 or of a Mi Pad 2's RT5659, whose internal microphone goes off while a
  * headset is in (#548, #579).
@@ -882,15 +883,26 @@ static void set_sst(struct mixer *mixer)
  * "<item> Jack" control, read on the card's control events (as HdmiAudioJackObserver does for the HDMI
  * jacks); every source enum of that name gets the item (one per capture converter). It runs until the card
  * goes away, and starts over when the card's controls are made again (a codec driver bound late). A card
- * with no such enum, or none of whose microphone items has a jack control, returns at once untouched.
+ * with no such enum, or with neither an internal microphone item nor a microphone item that has a jack control,
+ * returns at once untouched.
  *
  * A microphone jack can have no presence detection (an ALC662's front one: Misc = NO_PRESENCE in its pin's default,
  * so the kernel makes no "Front Mic Jack"). Such an item is not followed, and the source stayed on the rear
  * microphone, which is known to be out, while a microphone in the front jack recorded silence. On a card with no
  * internal microphone, while no followed jack is in, the source becomes that item (the front one when there are
- * several). On a card with an internal microphone item ("Internal Mic") nothing changes: a jack that cannot say it
- * is in never takes the place of a microphone that is always there. "Headset Mic" is never such an item (the Realtek
- * headset mode follows it).
+ * several). A jack that cannot say it is in never takes the place of a microphone that is always there: on a card
+ * with an internal microphone item ("Internal Mic") that item is the source while no followed jack is in.
+ *
+ * The kernel starts the enum on its first item, and the internal microphone is seldom first: the parser orders the
+ * microphones by pin, headset before headphone, and one with a boost before one without (compare_input_type), so a
+ * Realtek headset jack on pin 0x19 comes before an internal microphone on 0x1b or a DMIC on 0x12. Its auto-mic,
+ * which would pick the internal microphone, is off as soon as one microphone jack has no presence detection
+ * (check_auto_mic_availability), and a Realtek headset microphone pin seldom has any (ALC256_FIXUP_ASUS_MIC_NO_PRESENCE
+ * and the other headset fixups mark it NO_PRESENCE: "Headset Mic Phantom Jack", no "Headset Mic Jack"). With no
+ * followed jack the source stayed on "Headset Mic" with nothing plugged in, and Android's built-in microphone
+ * recorded a click and then static (#701: an ASUS VivoBook 15's ALC256). On Linux alsactl's init (init/default) and
+ * the sound server's internal microphone port select "Internal Mic" the same way. "Headset Mic" is never selected
+ * without a followed jack (the Realtek headset mode follows it).
  *
  * "Headphone Mic" is not a microphone jack (#387: a Dell's ALC3235, a Realtek ALC293 with a headset jack). It is
  * the headphone pin used as an input, and "Headphone Mic Jack" is the headphone jack's own detection (the kernel
@@ -917,6 +929,7 @@ struct mic_jacks {
 	struct mic mics[MAX_MICS];
 	unsigned num_mics;
 	const char *undetected;	/* the microphone item without presence detection, selected while no jack is in */
+	const char *internal;	/* the internal microphone item, selected while no jack is in */
 };
 
 /* The source selected when pc-mixer started, for when no microphone is left. */
@@ -971,7 +984,7 @@ static int is_followed(const struct mic_jacks *jacks, const char *item)
 
 /*
  * The microphone item that has no jack control: the front one when there are several. None on a card with an
- * internal microphone, which stays the source while no jack is in.
+ * internal microphone, whose item (jacks->internal) is the source while no jack is in.
  */
 static void find_undetected_mic(struct mic_jacks *jacks)
 {
@@ -981,6 +994,7 @@ static void find_undetected_mic(struct mic_jacks *jacks)
 			continue;
 		if (is_internal(item)) {
 			jacks->undetected = NULL;
+			jacks->internal = item;
 			return;
 		}
 		if (!strcmp(item, HEADPHONE_MIC) || !strcmp(item, HEADSET_MIC) || is_followed(jacks, item))
@@ -1017,7 +1031,7 @@ static int find_mic_jacks(struct mixer *mixer, struct mic_jacks *jacks)
 	for (unsigned i = 0; i < mixer_ctl_get_num_enums(jacks->selects[0]); i++)
 		add_mic(mixer, jacks, mixer_ctl_get_enum_string(jacks->selects[0], i));
 	find_undetected_mic(jacks);
-	return jacks->num_mics > 0;
+	return jacks->num_mics > 0 || jacks->internal;
 }
 
 static const char *selected_source(const struct mic_jacks *jacks)
@@ -1061,9 +1075,17 @@ static int is_plugged_item(const struct mic_jacks *jacks, const char *item)
 	return 0;
 }
 
-/* With no followed jack in, the microphone item without presence detection is selected, if the card has one. */
-static void select_undetected(const struct mic_jacks *jacks)
+/*
+ * With no followed jack in, the internal microphone item is selected, or else the microphone item without presence
+ * detection, if the card has one.
+ */
+static void select_idle_source(const struct mic_jacks *jacks)
 {
+	if (jacks->internal) {
+		printf("no microphone jack is in: %s\n", jacks->internal);
+		select_source(jacks, jacks->internal);
+		return;
+	}
 	if (!jacks->undetected)
 		return;
 	printf("no microphone jack is in: %s, which has no presence detection\n", jacks->undetected);
@@ -1071,9 +1093,9 @@ static void select_undetected(const struct mic_jacks *jacks)
 }
 
 /*
- * The first time, a plugged-in microphone is selected (the front one when both are in), or else the microphone
- * without presence detection. After the card's controls were made again, a microphone that is still selected and
- * plugged in stays.
+ * The first time, a plugged-in microphone is selected (the front one when both are in), or else the internal
+ * microphone, or else the microphone without presence detection. After the card's controls were made again, a
+ * microphone that is still selected and plugged in stays.
  */
 static void select_at_start(const struct mic_jacks *jacks)
 {
@@ -1094,13 +1116,13 @@ static void select_at_start(const struct mic_jacks *jacks)
 	if (mic)
 		select_source(jacks, mic->source);
 	else
-		select_undetected(jacks);
+		select_idle_source(jacks);
 }
 
 /*
  * Reads the jacks again after a control event. A microphone just plugged in is selected; when the one in use
- * was pulled out, another one still in is, or else the microphone without presence detection, or else the source
- * found at the start.
+ * was pulled out, another one still in is, or else the internal microphone, or else the microphone without presence
+ * detection, or else the source found at the start.
  */
 static void follow_jacks(struct mic_jacks *jacks)
 {
@@ -1123,8 +1145,8 @@ static void follow_jacks(struct mic_jacks *jacks)
 		newest = plugged_mic(jacks);
 	if (newest)
 		select_source(jacks, newest->source);
-	else if (pulled && jacks->undetected)
-		select_undetected(jacks);
+	else if (pulled && (jacks->internal || jacks->undetected))
+		select_idle_source(jacks);
 	else if (pulled)
 		select_source(jacks, first_source);
 }
@@ -1241,7 +1263,7 @@ static int follow_card_jacks(unsigned card)
 			mixer_close(mixer);
 			return 0;
 		}
-		if (jacks.num_mics)
+		if (jacks.num_mics || jacks.internal)
 			select_at_start(&jacks);
 		follow_output_jacks(&output_jacks);
 		changed = wait_for_jacks(mixer, &jacks, &output_jacks);
