@@ -38,6 +38,9 @@ class Canvas {
     int height() const { return height_; }
     void fill(Rect rect, Rgb color);
     void blend(int x, int y, Rgb color, uint8_t alpha);
+    // Copies pixels stored as this canvas stores them (at.width() x at.height(), no padding) to "at",
+    // only where it falls inside "clip" and the canvas.
+    void copy(const uint32_t* source, const Rect& at, const Rect& clip);
     Rgb at(int x, int y) const;
 
   private:
@@ -55,6 +58,10 @@ struct Image {
 // pixels do not darken the edges.
 Image scaleToFit(const Image& source, int size);
 void drawImage(Canvas& canvas, const Image& image, int x, int y);
+
+// Pixels as libpng's PNG_FORMAT_RGBA writes them, read as 32-bit words, turned into the canvas's opaque
+// pixels by drawing them over "background" (pixels already opaque stay as they are).
+void flattenOnto(std::vector<uint32_t>& pixels, Rgb background);
 
 struct GrayImage {
     int width = 0, height = 0;
@@ -121,6 +128,17 @@ struct FrameText {
     std::string title;
     std::string clock;
 };
+
+// "amount" of the way from one color to the other (0: from, 255: to).
+Rgb mixColor(Rgb from, Rgb to, uint8_t amount);
+
+struct HeaderColors {
+    Rgb title, clock, rule;
+};
+
+// The top line: the title on the left, the clock on the right and the rule under it (no background).
+void drawHeader(Canvas& canvas, const Rect& header, const Rect& rule, const Font& font, const FrameText& text,
+                const HeaderColors& colors);
 
 // The whole frame: header with the title and the clock, the newest log lines that fit, the logo in
 // the bottom-right corner and the progress bar (0..100).

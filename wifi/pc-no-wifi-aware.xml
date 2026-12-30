@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laid over android.hardware.wifi.aware.xml by pc-wifi-features.sh when no adapter lists NAN, or Wi-Fi Aware is not
+     turned on. -->
+<permissions>
+    <unavailable-feature name="android.hardware.wifi.aware" />
+</permissions>

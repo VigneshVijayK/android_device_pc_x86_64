@@ -3,6 +3,7 @@
 // from the binder thread, the property watcher and the uevent watcher.
 #pragma once
 
+#include "AdaptiveCharging.h"
 #include "Boost.h"
 #include "ChargeLimit.h"
 #include "CpuTuning.h"
@@ -29,6 +30,9 @@ namespace pc::power {
 
 // Set by Settings (system_ext policy: pc_power_settings_prop), read here.
 constexpr char kProfileProp[] = "persist.sys.pc.power.profile";
+// The profile while on battery; unset keeps kProfileProp's on battery too. Plugging in or unplugging
+// switches between the two.
+constexpr char kProfileBatteryProp[] = "persist.sys.pc.power.profile_battery";
 constexpr char kChargeLimitProp[] = "persist.sys.pc.power.charge_limit";
 // 1 or 0; unset leaves the firmware's turbo as it is.
 constexpr char kTurboProp[] = "persist.sys.pc.power.turbo";
@@ -41,11 +45,12 @@ constexpr char kBoostAcProp[] = "persist.sys.pc.power.pl2_ac";
 constexpr char kBoostBatteryProp[] = "persist.sys.pc.power.pl2_battery";
 
 // Every choice above: a change to any of them runs the Controller.
-constexpr std::array<const char*, 11> kSettingsProps = {
-        kProfileProp,          kChargeLimitProp,  kTurboProp,
-        kCStatesProp,          kFanCurveProp,     kSustainedAcProp,
-        kSustainedBatteryProp, kBoostAcProp,      kBoostBatteryProp,
-        kFanModeProp,          kFanPointsProp,
+constexpr std::array<const char*, 13> kSettingsProps = {
+        kProfileProp,          kChargeLimitProp,      kTurboProp,
+        kCStatesProp,          kFanCurveProp,         kSustainedAcProp,
+        kSustainedBatteryProp, kBoostAcProp,          kBoostBatteryProp,
+        kFanModeProp,          kFanPointsProp,        kProfileBatteryProp,
+        kAdaptiveChargingProp,
 };
 
 // Set here (vendor policy: vendor_pc_power_prop), read by Settings.
@@ -88,6 +93,15 @@ class Controller {
 
     void setLowPower(bool enabled);
 
+    // The charge limit again, with adaptive charging's plan for this moment: the clock moves it from
+    // holding to finishing without any event (Watchers.h runs it every few minutes).
+    void updateCharging();
+
+    // The screen turned on or off. Off comes before the PC may sleep: the USB controllers' wakeup is
+    // checked once more then (UsbWakeup.h), so a switch changed since the last device change counts,
+    // and the fans go back to the firmware until the screen is on again.
+    void setInteractive(bool interactive);
+
     // On the HAL's stop: puts back what was changed on the way, the GPU's maximum frequency.
     void restore();
 
@@ -112,6 +126,7 @@ class Controller {
     bool updateProfile(bool force);
     void updateDeviceTuning(bool force);
     void updateChargeLimit();
+    std::optional<int> chargeTarget();
     void updateTurbo();
     void updateCStates();
     void updateCpuSavings();
@@ -136,6 +151,7 @@ class Controller {
     std::optional<bool> onBattery_;
     bool unboundPciApplied_ = false;
     std::string appliedChargeLimit_;
+    AdaptiveCharging adaptive_{"/data/vendor/pc_power/charge_sessions"};
     std::string appliedTurbo_;
     std::optional<CStates> appliedCStates_;
     std::optional<FanCurve> appliedFanCurve_;

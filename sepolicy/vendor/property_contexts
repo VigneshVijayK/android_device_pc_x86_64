@@ -7,6 +7,11 @@ vendor.pc.power.profiles u:object_r:vendor_pc_power_prop:s0 exact string
 vendor.pc.power.charge_limit u:object_r:vendor_pc_power_prop:s0 exact bool
 vendor.pc.power.charge_limit_fixed u:object_r:vendor_pc_power_prop:s0 exact int
 vendor.pc.power.battery_tuned u:object_r:vendor_pc_power_prop:s0 exact bool
+# Adaptive charging: its state for Settings ("off", "learning", "idle", "holding <epoch>", "finishing <epoch>", the
+# epoch being when the battery should be full), the HAL's note that it holds the battery, and when the charger came in.
+vendor.pc.power.adaptive_charging u:object_r:vendor_pc_power_prop:s0 exact string
+vendor.pc.power.adaptive_held u:object_r:vendor_pc_power_prop:s0 exact bool
+vendor.pc.power.plugged_at u:object_r:vendor_pc_power_prop:s0 exact string
 # Turbo, C-states and fan curves this PC can change (1 or 0), its power limits' range ("min,max" in
 # watts, empty without a control) and the firmware's limits found at boot.
 # The Intel GPU cap in effect ("card0:i915:75", percent of its original maximum frequency).
@@ -69,6 +74,10 @@ vendor.pc.modem.mtu u:object_r:vendor_pc_modem_prop:s0 exact int
 # The FaceTime HD camera's firmware (rootdir/pc-facetimehd-firmware.sh): state tells how the download is going.
 vendor.pc.facetimehd.state u:object_r:vendor_pc_facetimehd_prop:s0 exact string
 vendor.pc.facetimehd.reason u:object_r:vendor_pc_facetimehd_prop:s0 exact string
+# The Xbox Wireless Adapters' firmware (rootdir/pc-xone-firmware.sh): plugged starts the download service, state tells how
+# it is going.
+vendor.pc.xone.plugged u:object_r:vendor_pc_xone_prop:s0 exact bool
+vendor.pc.xone.state u:object_r:vendor_pc_xone_prop:s0 exact string
 
 # Set by pc-crypto.sh (rootdir/): whether /data is encrypted on this boot (encrypted or unsupported; file or none).
 vendor.pc.crypto.state u:object_r:vendor_pc_crypto_prop:s0 exact string

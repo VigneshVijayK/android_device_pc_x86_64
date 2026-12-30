@@ -565,7 +565,10 @@ apply_digital() {
 # A desktop codec that records from one jack at a time, picked by an "Input Source" enum (Rear Mic, Front Mic,
 # Line: a Realtek ALC897, #342), stayed on the rear microphone, and one in the front jack recorded silence.
 # A front microphone jack without presence detection (an ALC662's, Misc = NO_PRESENCE: no "Front Mic Jack")
-# becomes the source while no detected jack is in, on a card with no internal microphone; "Internal Mic" stays.
+# becomes the source while no detected jack is in, on a card with no internal microphone. A laptop whose headset
+# microphone has no presence detection (a Realtek headset jack, #701: an ASUS VivoBook 15's ALC256) started on
+# "Headset Mic", the kernel's first item, and the built-in microphone recorded static: "Internal Mic" becomes the
+# source while no detected jack is in.
 # A Chromebook's RT5650 (#431) kept its speaker on with headphones in. "pc-mixer 0 jacks" follows the microphone
 # jacks and selects the one plugged in, turns the RT5645 or RT5650 speaker off while the headphone jack is in, and
 # the internal microphone of a Steam Deck or an RT5645 or RT5650 off while a headset is in (#434, #548, pc-mixer.c);

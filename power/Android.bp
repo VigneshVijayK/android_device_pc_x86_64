@@ -5,6 +5,7 @@ cc_binary {
     relative_install_path: "hw",
     vendor: true,
     srcs: [
+        "AdaptiveCharging.cpp",
         "Boost.cpp",
         "ChargeLimit.cpp",
         "Controller.cpp",
@@ -21,6 +22,7 @@ cc_binary {
         "Profiles.cpp",
         "SavedKnob.cpp",
         "Sysfs.cpp",
+        "UsbWakeup.cpp",
         "Watchers.cpp",
         "main.cpp",
     ],

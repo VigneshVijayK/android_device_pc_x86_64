@@ -1,0 +1,124 @@
+From: LineageOS for PCs (issue #703)
+Subject: [PATCH] Input: alps - keep semi-mt fingers across a packet without bitmap
+
+On v3 (Pinnacle and Rushmore) and v5 touchpads a touch of two or more
+fingers comes as pairs of a position packet, with bit 6 of byte 4 set,
+followed by a bitmap packet. Every now and then, while the fingers stay on
+the pad, the position packet comes without that bit, or the bitmap that
+follows has an empty axis or a finger count of one.
+alps_process_touchpad_packet_v3_v5() then reports the frame as a single
+touch: slot 1 is released and second_touch reset, and when the next pair
+arrives a packet or two later the second contact comes back with a new
+tracking id and, as the corner is chosen again, possibly on another corner
+of the bounding box.
+
+Userspace sees the second finger lifted and put down again in the middle
+of the gesture. On an ALPS GlidePoint 0x0300 (Dell Inspiron N5110) an
+event capture of 19 seconds of two finger scrolling shows the second
+contact ended and restarted 11 times with full pressure (126) all along,
+nine of them for one or two frames. The gesture library ends the scroll,
+moves the pointer with the finger that is left, flings, and takes the
+returning contact for a tap.
+
+Keep the last multi-finger state for up to three position packets without
+a usable bitmap as long as the pad reports pressure: slot 0 follows the
+position packet, slot 1 stays on the last corner, the finger count is
+repeated and the chosen corner is kept. A real release (pressure 0) or a
+longer run of single position packets reports fewer fingers as before.
+The hold is kept short so that a finger really lifted is not reported
+for more than three packets (about 20 ms each).
+Only the v3/v5 path is touched, so v4 and the true multitouch protocols
+(v7, SS4) are unchanged.
+
+Reported by the owner of a Dell Inspiron N5110 in issue #703 of
+android_device_pc_x86_64 (getevent capture of the scroll attached there).
+
+---
+--- a/drivers/input/mouse/alps.c
++++ b/drivers/input/mouse/alps.c
+@@ -723,6 +723,54 @@ static int alps_decode_dolphin(struct al
+ 	return 0;
+ }
+ 
++/*
++ * Number of position packets that may arrive without a usable bitmap in
++ * the middle of a two or three finger touch before we believe that the
++ * extra fingers are really gone.
++ */
++#define ALPS_SEMI_MT_HOLD_PACKETS	3
++
++/*
++ * During a multi-finger touch v3 and v5 touchpads send position/bitmap
++ * pairs, but every now and then a position packet comes without its
++ * bitmap, or with a bitmap that has an empty axis or a finger count of
++ * one, while the fingers have not moved off the pad. Reporting such a
++ * packet as a single touch ends the second contact and starts a new one
++ * (with a new tracking id, and possibly another corner of the bounding
++ * box) a packet or two later, which userspace sees as a finger lifted and
++ * put down again: a two finger scroll turns into pointer motion, a fling
++ * and a tap.
++ *
++ * Keep the last multi-finger state for a few such packets, as long as the
++ * pad still reports pressure. The first touch keeps following the
++ * position packets; the second one stays on the last corner. A real
++ * release (no pressure) or more than ALPS_SEMI_MT_HOLD_PACKETS packets in
++ * a row without a bitmap report fewer fingers as before.
++ */
++static int alps_hold_semi_mt_fingers(struct alps_data *priv, int fingers)
++{
++	struct alps_fields *f = &priv->f;
++
++	if (fingers >= 2) {
++		priv->mt_last = f->mt[1];
++		priv->mt_last_fingers = fingers;
++		priv->mt_hold = 0;
++		return fingers;
++	}
++
++	if (!priv->mt_last_fingers || !f->pressure ||
++	    priv->mt_hold >= ALPS_SEMI_MT_HOLD_PACKETS) {
++		priv->mt_last_fingers = 0;
++		return fingers;
++	}
++
++	priv->mt_hold++;
++	f->mt[0] = f->st;
++	f->mt[1] = priv->mt_last;
++
++	return priv->mt_last_fingers;
++}
++
+ static void alps_process_touchpad_packet_v3_v5(struct psmouse *psmouse)
+ {
+ 	struct alps_data *priv = psmouse->private;
+@@ -790,6 +838,7 @@ static void alps_process_touchpad_packet
+ 	if (f->st.x && f->st.y && !f->pressure)
+ 		return;
+ 
++	fingers = alps_hold_semi_mt_fingers(priv, fingers);
+ 	alps_report_semi_mt_data(psmouse, fingers);
+ 
+ 	if ((priv->flags & ALPS_DUALPOINT) &&
+--- a/drivers/input/mouse/alps.h
++++ b/drivers/input/mouse/alps.h
+@@ -279,6 +279,10 @@ struct alps_fields {
+  * @prev_fin: Finger bit from previous packet.
+  * @multi_packet: Multi-packet data in progress.
+  * @multi_data: Saved multi-packet data.
++ * @mt_last: Second touch of the last multi-finger report (semi-mt).
++ * @mt_last_fingers: Finger count of the last multi-finger report, 0 when
++ *   there is none to hold (semi-mt).
++ * @mt_hold: Position packets reported with @mt_last since then (semi-mt).
+  * @f: Decoded packet data fields.
+  * @quirks: Bitmap of ALPS_QUIRK_*.
+  * @timer: Timer for flushing out the final report packet in the stream.
+@@ -315,6 +319,9 @@ struct alps_data {
+ 	int prev_fin;
+ 	int multi_packet;
+ 	int second_touch;
++	struct input_mt_pos mt_last;
++	int mt_last_fingers;
++	int mt_hold;
+ 	unsigned char multi_data[6];
+ 	struct alps_fields f;
+ 	u8 quirks;

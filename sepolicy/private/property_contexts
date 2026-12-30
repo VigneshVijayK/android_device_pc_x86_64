@@ -1,5 +1,9 @@
 # Power settings, set by Settings and read by the Power HAL (device/pc/pc_x86_64/power).
 persist.sys.pc.power.profile u:object_r:pc_power_settings_prop:s0 exact enum balanced saving performance
+# The profile on battery; unset keeps the one above on battery too (plugging in or unplugging switches between them).
+persist.sys.pc.power.profile_battery u:object_r:pc_power_settings_prop:s0 exact enum balanced saving performance
+# Adaptive charging (AdaptiveCharging.h): hold at 80% and finish before the usual unplug. Off unless true.
+persist.sys.pc.power.adaptive_charging u:object_r:pc_power_settings_prop:s0 exact bool
 persist.sys.pc.power.charge_limit u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.turbo u:object_r:pc_power_settings_prop:s0 exact bool
 persist.sys.pc.power.cstates u:object_r:pc_power_settings_prop:s0 exact enum all light shallow
@@ -11,10 +15,15 @@ persist.sys.pc.power.pl1_ac u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.pl1_battery u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.pl2_ac u:object_r:pc_power_settings_prop:s0 exact int
 persist.sys.pc.power.pl2_battery u:object_r:pc_power_settings_prop:s0 exact int
+# ADPF hints from SurfaceFlinger and HWUI to the Power HAL's hint sessions (rootdir/init.pc.tuning.rc), opt-in, at the next start.
+persist.sys.pc.power.adpf u:object_r:pc_power_settings_prop:s0 exact bool
 # Settings > System > Power > Memory, the zram swap size at the next boot (rootdir/init.pc.tuning.rc, #326).
 persist.sys.pc.zram u:object_r:pc_power_settings_prop:s0 exact enum auto off 25 50 custom
 # With zram=custom: the size in percent of the RAM.
 persist.sys.pc.zram_percent u:object_r:pc_power_settings_prop:s0 exact int
+# Who sets up zram (rootdir/init.pc.tuning.rc): fstab (also when unset) at post-fs-data, or AOSP's mmd after the boot, with
+# writeback to /data and recompression of idle pages. Applies after a restart.
+persist.sys.pc.zram_manager u:object_r:pc_power_settings_prop:s0 exact enum fstab mmd
 
 # Mobile data settings, set by Settings and read by pc-modemd (device/pc/pc_x86_64/modem).
 persist.sys.pc.modem.enabled u:object_r:pc_modem_settings_prop:s0 exact bool
@@ -37,10 +46,18 @@ ctl.start$pc-facetimehd-fw u:object_r:ctl_pc_facetimehd_fw_prop:s0
 persist.sys.pc.display.external_only u:object_r:pc_display_settings_prop:s0 exact bool
 # Settings > Display > Variable refresh rate (#351): off stops drm_hwcomposer from setting VRR_ENABLED.
 persist.sys.pc.display.vrr u:object_r:pc_display_settings_prop:s0 exact bool
+# SurfaceFlinger's layer caching and idle timer (rootdir/init.pc.tuning.rc), opt-in, at the next start.
+persist.sys.pc.display.layer_caching u:object_r:pc_display_settings_prop:s0 exact bool
+persist.sys.pc.display.idle_timer u:object_r:pc_display_settings_prop:s0 exact bool
 
 # Audio settings, set by Settings and read by the audio policy (frameworks/av patches/).
 persist.sys.pc.audio.usb_bitperfect u:object_r:pc_audio_settings_prop:s0 exact bool
 persist.sys.pc.audio.last_output u:object_r:pc_audio_settings_prop:s0 exact string
+# Studio mic (desktop effects): set by system_server from the current user's setting, read by the audio HAL.
+persist.sys.pc.audio.studio_mic u:object_r:pc_audio_settings_prop:s0 exact bool
+# Microphone sensitivity (Sound panel): set by PcSound (system_app) for the connected microphones at boot and on every
+# change, read by the audio HAL. Not persistent: PcSound keeps the gains and writes the current card numbers.
+sys.pc.audio.mic_gain u:object_r:pc_audio_settings_prop:s0 exact string
 
 # Written by pc-init (initrd/pc_init.c) into the ramdisk properties when KernelSU was loaded (every start unless the
 # entry has pc.ksu=0 or Settings turned it off); Settings hides pc_rootd's Root access then.
@@ -58,3 +75,12 @@ persist.sys.pc.gpu.zink u:object_r:pc_gpu_settings_prop:s0 exact bool
 # Settings > System > Graphics: Vulkan (hasvk) on Intel Gen7 GPUs (pc-gpu.rc keeps it as /metadata/pc-hasvk-gen7 for
 # pc-drivers.sh).
 persist.sys.pc.gpu.hasvk_gen7 u:object_r:pc_gpu_settings_prop:s0 exact bool
+# The arm64 translator's optimized inter-region ABI (#700, off unless set to true): init turns it into
+# ro.berberis.flags=opt-inter-region-abi at the next start (rootdir/pc-arm-cpuinfo.rc).
+persist.sys.pc.arm.inter_region_abi u:object_r:pc_arm_settings_prop:s0 exact bool
+# Wi-Fi Direct from the next start (rootdir/pc-wifi-direct.rc, off unless set to true).
+persist.sys.pc.wifi_direct u:object_r:pc_wifi_settings_prop:s0 exact bool
+# USB protection while locked (usblock/pc-usb-lock.rc): the switch in Settings > Security, and the lock screen's state
+# PcUsbLock publishes.
+persist.sys.pc.usb_lock.enabled u:object_r:pc_usb_lock_prop:s0 exact bool
+sys.pc.usb_lock.locked u:object_r:pc_usb_lock_prop:s0 exact enum 0 1

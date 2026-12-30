@@ -115,14 +115,41 @@ mirror_of() {
     echo "https://cdn.jsdelivr.net/gh/$owner/$repo@$commit/${rest#*/}"
 }
 
+# zip_trim ARCHIVE: cuts what follows the end record of ARCHIVE's central directory and its comment. Android's unzip
+# (libziparchive) refuses an archive with anything there ("Invalid file", it writes nothing), and ASUS's driver ZIPs end
+# with 256 more bytes, a signature (#665); Info-ZIP's unzip skips them. The record is the last "PK\5\6" of the archive's
+# last 128 KB whose central directory ends where the record starts. An archive without such a record is left as it is,
+# and unzip says why it cannot read it.
+zip_trim() {
+    size=$(stat -c %s "$1") || return 1
+    scan=$((size < 131072 ? size : 131072))
+    end=$(tail -c "$scan" "$1" | od -An -v -tu1 | awk -v base=$((size - scan)) '
+        function u16(p) { return b[p] + b[p + 1] * 256 }
+        function u32(p) { return u16(p) + u16(p + 2) * 65536 }
+        { for (i = 1; i <= NF; i++) b[n++] = $i }
+        END {
+            for (p = n - 22; p >= 0; p--)
+                if (b[p] == 80 && b[p + 1] == 75 && b[p + 2] == 5 && b[p + 3] == 6 &&
+                    u32(p + 16) + u32(p + 12) == base + p && p + 22 + u16(p + 20) <= n) {
+                    print base + p + 22 + u16(p + 20)
+                    exit
+                }
+        }')
+    [ -n "$end" ] && [ "$end" -lt "$size" ] || return 0
+    truncate -s "$end" "$1"
+}
+
 # unpack FROM ARCHIVE OUT: the file a "zip:MEMBER:OFFSET:LENGTH" line takes out of the downloaded ARCHIVE, written to OUT.
+# 1, with unzip's message in OUT.err, when OUT does not have LENGTH bytes.
 unpack() {
     spec=${1#zip:}
     member=${spec%%:*}
     spec=${spec#*:}
     offset=${spec%%:*}
     length=${spec#*:}
-    unzip -p "$2" "$member" | head -c "$((offset + length))" | tail -c "$length" > "$3"
+    zip_trim "$2" || echo "cannot cut the end of the archive" > "$3.err"
+    unzip -p "$2" "$member" 2>> "$3.err" | head -c "$((offset + length))" | tail -c "$length" > "$3"
+    [ "$(stat -c %s "$3" 2> /dev/null)" = "$length" ]
 }
 
 # One try: $1 (name), $2 (URL), $3 (sha256), $4 (from, may be empty). 0 when the file is stored. A ZIP archive is
@@ -144,8 +171,8 @@ fetch() {
     rm -f "$tmp.err"
     [ -n "$got" ] || { rm -f "$tmp" "$download_to"; return 1; }
     if [ -n "$4" ]; then
-        unpack "$4" "$download_to" "$tmp" || note "$1: cannot unpack it"
-        rm -f "$download_to"
+        unpack "$4" "$download_to" "$tmp" || note "$1: cannot unpack it: $(cat "$tmp.err" 2> /dev/null)"
+        rm -f "$download_to" "$tmp.err"
     fi
     is_valid "$tmp" "$3" || { note "$1: checksum does not match, not installed"; rm -f "$tmp"; return 1; }
     chmod 0644 "$tmp" && mv "$tmp" "$store/$1" || { note "$1: cannot store it"; rm -f "$tmp"; return 1; }
@@ -202,7 +229,7 @@ printf '%s\n' "$TABLE" | {
         is_valid "$store/$name" "$hash" || rm -f "$store/$name"
         if [ ! -f "$store/$name" ]; then
             [ "$mode" = download ] || continue
-            for tool in curl sha256sum mktemp cut unzip head tail; do command -v "$tool" > /dev/null 2>&1 || { note "$tool is missing from this system"; exit 1; }; done
+            for tool in curl sha256sum mktemp cut unzip head tail stat od awk truncate; do command -v "$tool" > /dev/null 2>&1 || { note "$tool is missing from this system"; exit 1; }; done
             download "$name" "$url" "$hash" "$from" || continue
         fi
         install "$name" "$ids" "$path" || status=1

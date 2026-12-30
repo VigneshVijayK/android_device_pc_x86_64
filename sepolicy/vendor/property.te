@@ -11,6 +11,8 @@ vendor_internal_prop(vendor_iptsd_prop)
 # The PCM of the built-in microphone ("CARD_0_DEV_6"), set by pc-audio.sh; the audio HAL opens it.
 vendor_internal_prop(vendor_pc_audio_prop)
 get_prop(hal_audio_default, vendor_pc_audio_prop)
+# The desktop effects' Studio mic (persist.sys.pc.audio.studio_mic): the audio HAL denoises recordings while it is on.
+get_prop(hal_audio_default, pc_audio_settings_prop)
 
 # The accelerometer's mount matrix for PCs whose driver or ACPI tables give none or a wrong one,
 # set by hand (setprop as root); the sensors HAL reads it.
@@ -30,6 +32,10 @@ get_prop(system_app, vendor_pc_modem_prop)
 # service sets state (downloading, installed or failed), and reason when it failed, and Diagnostics reads them.
 vendor_restricted_prop(vendor_pc_facetimehd_prop)
 get_prop(system_app, vendor_pc_facetimehd_prop)
+
+# The Xbox Wireless Adapters' firmware (rootdir/pc-xone-firmware.sh, #704): pc-usb-modeswitch sets plugged when an adapter
+# is plugged in, init starts the download service on it, and the service sets state (downloading, installed or failed).
+vendor_internal_prop(vendor_pc_xone_prop)
 
 # Whether /data is encrypted on this boot, set by pc-crypto.sh; init.pc.rc turns it into ro.crypto.state and ro.crypto.type.
 vendor_internal_prop(vendor_pc_crypto_prop)

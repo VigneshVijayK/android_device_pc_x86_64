@@ -211,11 +211,11 @@ void DeviceTuning::addPanels(std::vector<Knob>& knobs) {
 // through (a Galaxy Book 12 kept "charging" without charging after a replug); the SMBus host and the PMC
 // (0x0c05, 0x0580) are of the same kind. With s2idle every one of them goes to D3: S0ix needs it.
 static constexpr std::array<const char*, 4> kAwakePciClasses = {"0x06", "0x1180", "0x0c05", "0x0580"};
-// A USB controller that sleeps must still be able to wake the PC for the keyboard behind it. Whether it
-// sleeps at runtime is xhci-pci's choice: it allows it on controllers known to handle it (xHCI 1.2 and
-// later, Ice Lake, Tiger Lake and a few AMD ones) and leaves it "on" for the others, such as the Raven
-// and Picasso controllers (1022:15e0, 15e1), whose suspend is broken. Forcing "auto" over that choice
-// was one of the two things that changed on battery when an HP 245 G8 froze (#410).
+// Whether a USB controller sleeps at runtime is xhci-pci's choice: it allows it on controllers known to
+// handle it (xHCI 1.2 and later, Ice Lake, Tiger Lake and a few AMD ones) and leaves it "on" for the
+// others, such as the Raven and Picasso controllers (1022:15e0, 15e1), whose suspend is broken. Forcing
+// "auto" over that choice was one of the two things that changed on battery when an HP 245 G8 froze
+// (#410).
 static constexpr char kUsbControllerClass[] = "0x0c03";
 // GPUs (display class 0x03) are left to their driver too: i915, xe, nouveau and amdgpu allow runtime PM
 // themselves where it works, and keep it "on" where it does not (i915's discrete cards, amdgpu without
@@ -254,7 +254,7 @@ void DeviceTuning::addPciDevices(std::vector<Knob>& knobs) {
         if (pciClass.rfind(kEthernetControllerClass, 0) == 0) continue;
         if (pciClass.rfind(kDisplayControllerClass, 0) == 0) continue;
         if (pciClass.rfind(kUsbControllerClass, 0) == 0) {
-            knobs.push_back({base + "/power/wakeup", {"enabled"}, "enabled"});
+            // power/wakeup is UsbWakeup's: armed only while a device behind may wake the PC (#696).
             // D3hot only: D3cold cuts the dock's port power and the dock re-enumerates (#294).
             if (isFlex10A()) knobs.push_back({base + "/d3cold_allowed", {"0"}, "1"});
             continue;

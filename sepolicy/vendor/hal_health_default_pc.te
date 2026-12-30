@@ -5,5 +5,9 @@
 r_dir_file(hal_health_default, sysfs)
 r_dir_file(hal_health_default, sysfs_batteryinfo)
 
+# The battery's temperature from a thermal zone named for it, where its power_supply has no temp file
+# (battery_pack.h: findBatteryTemperature). hwmon inputs labeled Battery are plain sysfs, covered above.
+r_dir_file(hal_health_default, sysfs_thermal)
+
 # Publish individual battery readings for Settings.
 set_prop(hal_health_default, vendor_pc_battery_prop)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laid over android.hardware.wifi.direct.xml by pc-wifi-features.sh when no adapter has a P2P device, or Wi-Fi
+     Direct is not turned on. -->
+<permissions>
+    <unavailable-feature name="android.hardware.wifi.direct" />
+</permissions>

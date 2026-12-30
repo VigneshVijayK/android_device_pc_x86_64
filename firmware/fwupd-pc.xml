@@ -1,0 +1,9 @@
+<!-- VINTF manifest fragment of the fwupd daemon (firmware/fwupd-pc.rc): upstream's binder service, IFwupd.aidl
+     (@VintfStability), registered as org.freedesktop.fwupd.IFwupd/default. device.mk installs it (the vintf_fragment module of firmware/Android.bp) with the daemon. -->
+<manifest version="1.0" type="device">
+    <hal format="aidl">
+        <name>org.freedesktop.fwupd</name>
+        <version>1</version>
+        <fqname>IFwupd/default</fqname>
+    </hal>
+</manifest>

@@ -121,8 +121,33 @@ BOARD_LIBCAMERA_EXTRA_TARGETS := \
     bin:libcamera/ipu3_ipa_proxy:libcamera:ipu3_ipa_proxy:
 endif
 
+# Sharing folders on the network (Files > Sharing, off until switched on): the kernel's SMB3 server (ksmbd,
+# kernel/config.d/smbserver.config) needs its user space, ksmbd-tools, which needs GLib. Both are built by aospext.
+# pc-sharesd (packages/apps/PcFiles/daemon) writes the configuration and starts ksmbd.mountd. Its files live in
+# /data/misc/pc_smb/ksmbd (sysconfdir); the lock and FIFOs in /mnt/pc_smb (tmpfs, so no lock survives a restart).
+# Left out while the projects are not synced.
+ifneq ($(and $(wildcard external/ksmbd-tools/meson.build),$(wildcard external/glib/meson.build)),)
+BOARD_BUILD_AOSPEXT_GLIB := true
+BOARD_GLIB_SRC_DIR := external/glib
+BOARD_GLIB_MESON_ARGS := \
+    -Dtests=false \
+    -Dinstalled_tests=false \
+    -Dlibmount=disabled \
+    -Dselinux=disabled \
+    -Dlibelf=disabled \
+    -Dman=false \
+    -Dgtk_doc=false
+BOARD_BUILD_AOSPEXT_KSMBDTOOLS := true
+BOARD_KSMBDTOOLS_SRC_DIR := external/ksmbd-tools
+BOARD_KSMBDTOOLS_MESON_ARGS := \
+    -Dsysconfdir=/data/misc/pc_smb \
+    -Drundir=/mnt/pc_smb
+endif
+
 BOARD_VENDOR_SEPOLICY_DIRS += device/pc/pc_x86_64/sepolicy/vendor
 BOARD_VENDOR_SEPOLICY_DIRS += device/pc/pc_x86_64/codec2/service/sepolicy
+# Firmware updates: the fwupd daemon's domain, data folder and binder service (firmware/).
+BOARD_VENDOR_SEPOLICY_DIRS += device/pc/pc_x86_64/firmware/sepolicy
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcInstaller/installd/sepolicy/private
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcTerminal/containerd/sepolicy/private
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcDisks/daemon/sepolicy/private
@@ -160,6 +185,10 @@ WPA_SUPPLICANT_VERSION := VER_0_8_X
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211
 # The hotspot (SoftAp) needs hostapd and its AIDL service; this turns on its Soong build.
 BOARD_HOSTAPD_DRIVER := NL80211
+# Vendor Wi-Fi HAL (PC_WIFI_HAL in device.mk): one chip mode, id kV3, the id the driver's own interface combinations
+# get once wifi/hal's legacy HAL reports them (WifiChip::retrieveDynamicIfaceCombination). Before Wi-Fi first starts
+# the chip offers this: a station with Wi-Fi Direct, or a hotspot.
+WIFI_HAL_INTERFACE_COMBINATIONS := {{{STA}, 1}, {{P2P}, 1}}, {{{AP}, 1}}
 
 # Local-only board additions for personal test builds; skipped when absent.
 -include vendor/gbos-local/BoardConfigLocal.mk

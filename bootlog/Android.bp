@@ -1,5 +1,6 @@
-// Boot log: the boot animation shows the live log (logcat -b all) as a terminal. Ported from
-// https://github.com/mateusseiboth/hy300-rk3566/tree/main/android/bootlog (native version).
+// pc-bootlog, the boot animation program: plays the boot animation zip with a progress bar and the boot stage
+// under it (the default), or shows the live log (logcat -b all) as a terminal (Settings > System > Boot log).
+// The log is ported from https://github.com/mateusseiboth/hy300-rk3566/tree/main/android/bootlog (native version).
 // On system_ext: it uses libgui's platform API and its init file overrides frameworks/base's
 // "bootanim" service, which a vendor init file cannot (init refuses overrides across the Treble
 // boundary).
@@ -14,12 +15,14 @@ cc_defaults {
     ],
 }
 
-// Log model and CPU drawing, without Android dependencies (also built for the host tests).
+// Log model, animation model and CPU drawing, without Android dependencies (also built for the host tests and
+// host_preview.sh).
 cc_library_static {
     name: "libpc_bootlog",
     host_supported: true,
     defaults: ["pc_bootlog_defaults"],
     srcs: [
+        "bootanim_model.cpp",
         "bootlog_model.cpp",
         "bootlog_render.cpp",
     ],
@@ -30,7 +33,11 @@ cc_binary {
     name: "pc-bootlog",
     system_ext_specific: true,
     defaults: ["pc_bootlog_defaults"],
-    srcs: ["pc_bootlog.cpp"],
+    srcs: [
+        "bootanim_player.cpp",
+        "bootanim_zip.cpp",
+        "pc_bootlog.cpp",
+    ],
     static_libs: ["libpc_bootlog"],
     shared_libs: [
         "libbase",
@@ -41,6 +48,7 @@ cc_binary {
         "libpng",
         "libui",
         "libutils",
+        "libziparchive",
     ],
     init_rc: ["pc-bootlog.rc"],
     required: [

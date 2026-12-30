@@ -1,0 +1,16 @@
+// Firmware updates (fwupd, README "Firmware updates"): the framework compatibility matrix fragment for the vendor's
+// fwupd service, as LineageOS adds its own HALs (hardware/lineage/interfaces/compatibility_matrices).
+vintf_compatibility_matrix {
+    name: "framework_compatibility_matrix.pc_fwupd.xml",
+    stem: "compatibility_matrix.pc_fwupd.xml",
+    srcs: ["compatibility_matrix.pc_fwupd.xml"],
+    product_specific: true,
+}
+
+// The vendor manifest fragment of the fwupd daemon (fwupd-pc.xml). A VINTF file may not go in PRODUCT_COPY_FILES
+// (build/make/core/Makefile refuses it), so device.mk installs this module with the daemon.
+vintf_fragment {
+    name: "fwupd-pc.xml",
+    src: "fwupd-pc.xml",
+    vendor: true,
+}

@@ -1,5 +1,5 @@
 # pc-init mounts the system, /data and /metadata itself (initrd/pc_init.c), so this fstab only tells vold
-# which removable disks to mount as public volumes: USB sticks and drives, and memory card readers, and
+# which removable disks to mount as public volumes: USB sticks and drives, memory card readers and optical drives, and
 # with what encryption /data holds its files. The /data line is never mounted from here: vold reads its
 # fileencryption options when pc-crypto.sh says /data is encrypted (ro.crypto.type=file).
 # The /misc line at the end is the bootloader message, for the factory reset (#531).
@@ -8,6 +8,9 @@
 
 /devices/*/usb*/*       auto    auto    defaults    voldmanaged=usb:auto
 /devices/*/mmc_host/*   auto    auto    defaults    voldmanaged=sdcard1:auto
+# Optical drives (#707): a USB one is already covered by the usb line; an internal SATA one is listed by its sr
+# block device only, so the SATA hard disks stay out. vold mounts data discs (ISO 9660 and UDF) read-only.
+/devices/*/ata*/*/block/sr*   auto    auto    defaults    voldmanaged=cdrom:auto
 
 # aes-256-xts for the files' contents, aes-256-cts for their names, fscrypt policy version 2 (Android's default).
 # No metadata_encryption: the kernel has no dm-default-key (it is only in Android's common kernels), so sizes and

@@ -3,11 +3,39 @@
      share sheet's "Edit"), Digital Wellbeing holds the system wellbeing role (Settings shows its entry, #357), and
      Google's supervision app holds the system supervision role with Play services' Kids receiver as the supervision
      profile owner, so Family Link can supervise a child account (#445). The microG edition leaves the last two empty,
-     as AOSP does: it has no supervision app. -->
+     as AOSP does: it has no supervision app.
+     Play services and the Play Store are visible to every app, as in the Googlebook's GoogleConfigOverlay (#683):
+     Google's own apps (Passwords, ConfigUpdater) declare no <queries> for them and, without this, their
+     GooglePlayServicesUtil check reports "Google Play services ... missing" and they stop. The list replaces the
+     framework's, so it keeps the AOSP entries. It only applies to system packages, and microG is already
+     queryable through its own manifest (AppsFilterImpl, isMicrogSigned).
+     Gemini, as on a Googlebook (FrameworkDesktopOverlay and GoogleConfigOverlay there): the Google app, which holds
+     Gemini, is the default assistant and the Circle to Search app, and AICore the on-device model service. Only the
+     gemini add-on brings those apps (addons/make_addon.py); without them the role stays empty, the contextual search
+     service has no app to start and nothing binds AICore, so the values only take effect with the add-on. Android
+     System Intelligence (also in the add-on) is the system UI intelligence and the on-device speech recognition
+     service. The notification assistant stays Android's own: the Googlebook names Android System Intelligence, but
+     without the add-on that would leave the Google apps edition with none. -->
 <resources>
     <string name="config_preferredSystemImageEditor" translatable="false">com.google.android.desktop.backpack.client/com.google.android.desktop.backpack.client.app.gateway</string>
     <string name="config_systemImageEditor" translatable="false">com.google.android.desktop.backpack.client/com.google.android.desktop.backpack.client.app.gateway</string>
     <string name="config_systemWellbeing" translatable="false">com.google.android.apps.wellbeing</string>
     <string name="config_systemSupervision" translatable="false">com.google.android.gms.supervision</string>
     <string name="config_defaultSupervisionProfileOwnerComponent" translatable="false">com.google.android.gms/.kids.account.receiver.ProfileOwnerReceiver</string>
+    <string name="config_defaultAssistant" translatable="false">com.google.android.googlequicksearchbox</string>
+    <string name="config_defaultContextualSearchPackageName" translatable="false">com.google.android.googlequicksearchbox</string>
+    <string-array name="config_defaultAppFunctionAgentAllowlist" translatable="false">
+        <item>com.google.android.googlequicksearchbox</item>
+    </string-array>
+    <string name="config_defaultOnDeviceIntelligenceService" translatable="false">com.google.android.aicore/com.google.android.apps.aicore.service.isolated.AiCoreIntelligenceService</string>
+    <string name="config_defaultOnDeviceSandboxedInferenceService" translatable="false">com.google.android.aicore/com.google.android.apps.aicore.service.isolated.AiCoreIsolatedService</string>
+    <string name="config_defaultOnDeviceIntelligenceDeviceConfigNamespace" translatable="false">aicore</string>
+    <string name="config_systemUiIntelligence" translatable="false">com.google.android.as</string>
+    <string name="config_defaultOnDeviceSpeechRecognitionService" translatable="false">com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService</string>
+    <string-array name="config_forceQueryablePackages" translatable="false">
+        <item>com.android.settings</item>
+        <item>com.android.providers.settings</item>
+        <item>com.google.android.gms</item>
+        <item>com.android.vending</item>
+    </string-array>
 </resources>

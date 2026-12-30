@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- /product/etc/sysconfig/pc-gemini.xml of the gemini add-on (addons/make_addon.py, GEMINI_EDITION_FILES): Gemini and
+     Magic Pointer as on a Googlebook, whose system features.xml and gemini_intelligence_device.xml declare these.
+     Only the add-on brings this file, so a system without Gemini declares none of them. -->
+<config>
+    <!-- The Google app makes Gemini the assistant. -->
+    <feature name="com.google.android.feature.GEMINI_EXPERIENCE" />
+    <!-- Magic Pointer and the Google app turn their Gemini features on. -->
+    <feature name="com.google.android.feature.GEMINI_INTELLIGENCE_EXPERIENCE" />
+    <!-- The Play Store updates the Google app with its Pixel build ("Satin"), the one the add-on brings. -->
+    <feature name="com.google.android.feature.NEXT_GENERATION_ASSISTANT" />
+    <!-- The Play Store updates Magic Pointer, which it offers only to devices with this feature. -->
+    <feature name="com.google.android.feature.contextual_cursor" />
+    <!-- Circle to Search in the Google app (config_defaultContextualSearchPackageName). -->
+    <feature name="com.google.android.feature.CONTEXTUAL_SEARCH" />
+    <feature name="com.google.android.feature.CONTEXTUAL_SEARCH_LIVE_TRANSLATE" />
+    <!-- AICore's GPU implementation: the Play Store replaces Google's AICore stub with it. A Googlebook's Intel NPU
+         variant (AICORE_INTEL, android.hardware.npu) needs Google's NPU HAL, which this system does not have. -->
+    <feature name="com.google.desktop.AICORE_CROS_GPU" />
+
+    <!-- The users each app is installed for, as on a Googlebook (preinstalled-packages.xml there). The headless
+         user 0 (SYSTEM) gets Magic Pointer, AICore and Desktop System Intelligence; Android System Intelligence and
+         Private Compute Services have no entry there either, so every user gets them. -->
+    <install-in-user-type package="com.google.android.googlequicksearchbox">
+        <install-in user-type="FULL" />
+        <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+    <install-in-user-type package="com.google.android.apps.bard">
+        <install-in user-type="FULL" />
+    </install-in-user-type>
+    <install-in-user-type package="com.google.android.desktop.gpointer.app">
+        <install-in user-type="FULL" />
+        <install-in user-type="SYSTEM" />
+    </install-in-user-type>
+    <install-in-user-type package="com.google.android.aicore">
+        <install-in user-type="FULL" />
+        <install-in user-type="SYSTEM" />
+        <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+    <install-in-user-type package="com.google.android.desktop.alai">
+        <install-in user-type="FULL" />
+        <install-in user-type="SYSTEM" />
+        <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+    <!-- Our display capture service for Magic Pointer (packages/apps/PcDisplayCapture): in every system, installed
+         for nobody until this file adds the full users (its own pc-display-capture.xml names only the demo user
+         type). -->
+    <install-in-user-type package="com.google.android.desktop.display_capture_service">
+        <install-in user-type="FULL" />
+    </install-in-user-type>
+</config>

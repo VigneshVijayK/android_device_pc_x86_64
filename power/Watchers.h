@@ -12,4 +12,7 @@ void watchSettings(Controller& controller);
 // Kernel uevents: AC plugged or unplugged (power_supply), and devices or drivers coming up.
 void watchUevents(Controller& controller);
 
+// The clock, for adaptive charging: every few minutes the charge limit is checked against its plan.
+void watchClock(Controller& controller);
+
 }  // namespace pc::power

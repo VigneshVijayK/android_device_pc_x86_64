@@ -38,6 +38,7 @@
 /(vendor|system/vendor)/bin/iptsd u:object_r:iptsd_exec:s0
 /(vendor|system/vendor)/bin/iptsd-check-device u:object_r:iptsd_exec:s0
 /data/vendor/iptsd(/.*)? u:object_r:iptsd_data_file:s0
+/data/vendor/pc_power(/.*)? u:object_r:pc_power_data_file:s0
 
 # The Surface Go 2's Type Cover touchpad (touch/pc-typecover.sh).
 /(vendor|system/vendor)/bin/pc-typecover\.sh u:object_r:pc_typecover_exec:s0
@@ -70,3 +71,6 @@
 # The bootloader message (fstab.pc's /misc): pc-init makes this node for the loop device of misc.img before Android
 # starts, and init's restorecon of /dev/block labels it, so uncrypt, init and vold reach it as on a phone (#531).
 /dev/block/pc-misc u:object_r:misc_block_device:s0
+
+# USB HAL (usb/hal), in AOSP's domain for the USB HAL (rw on sysfs_typec, uevents).
+/(vendor|system/vendor)/bin/hw/android\.hardware\.usb-service\.pc u:object_r:hal_usb_default_exec:s0

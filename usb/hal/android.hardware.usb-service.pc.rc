@@ -1,0 +1,6 @@
+# USB HAL (usb/hal): the USB-C ports of /sys/class/typec. ueventd.rc gives group system the role nodes.
+service vendor.usb_default /vendor/bin/hw/android.hardware.usb-service.pc
+    interface aidl android.hardware.usb.IUsb/default
+    class hal
+    user system
+    group system

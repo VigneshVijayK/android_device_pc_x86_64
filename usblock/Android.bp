@@ -1,0 +1,22 @@
+// USB protection while the screen is locked (README, "USB protection while locked"), off by default:
+//   PcUsbLock          persistent system app that publishes the lock screen's state (sys.pc.usb_lock.locked)
+//   pc-usb-lock.sh     keeps USB devices plugged in while locked off, except keyboards, mice, Bluetooth and hubs,
+//                      and lets them in on unlock (installed by device.mk with pc-usb-lock.rc)
+android_app {
+    name: "PcUsbLock",
+    srcs: ["app/src/**/*.java"],
+    resource_dirs: ["app/res"],
+    manifest: "app/AndroidManifest.xml",
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    required: ["privapp-permissions-pcusblock.xml"],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-pcusblock.xml",
+    src: "app/privapp-permissions-pcusblock.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}

@@ -130,6 +130,7 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-slow-modules.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-slow-modules.sh \
     device/pc/pc_x86_64/rootdir/pc-tablet.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-tablet.sh \
     device/pc/pc_x86_64/rootdir/pc-camera.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-camera.sh \
+    device/pc/pc_x86_64/rootdir/pc-audio-policy.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-audio-policy.sh \
     device/pc/pc_x86_64/rootdir/pc-crypto.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-crypto.sh \
     device/pc/pc_x86_64/rootdir/pc-facetimehd.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-facetimehd.sh \
     device/pc/pc_x86_64/rootdir/pc-facetimehd-firmware.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-facetimehd-firmware.sh \
@@ -148,7 +149,8 @@ PRODUCT_COPY_FILES += \
 # Settings > System > Graphics, NVK for NVIDIA cards older than Turing and hasvk for Intel Gen7: init keeps
 # /metadata/pc-nvk-older and /metadata/pc-hasvk-gen7 for pc-drivers.sh, which reads it before /data may be decrypted (a system rc file, as pc-ksu.rc).
 PRODUCT_COPY_FILES += \
-    device/pc/pc_x86_64/rootdir/pc-gpu.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-gpu.rc
+    device/pc/pc_x86_64/rootdir/pc-gpu.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-gpu.rc \
+    device/pc/pc_x86_64/rootdir/pc-wifi-direct.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-wifi-direct.rc
 
 # /vendor/etc/fstab.zram.custom -> /data/vendor/fstab.zram.custom, the size picked in Settings (#326,
 # rootdir/Android.bp, init.pc.tuning.rc).
@@ -160,6 +162,22 @@ PC_X11_BUNDLE ?= out/pc-x11
 PC_X11_FILES := $(shell cd $(PC_X11_BUNDLE) 2>/dev/null && find . -type f -printf '%P\n' | grep -v '[: ]')
 PRODUCT_COPY_FILES += \
     $(foreach f,$(PC_X11_FILES),$(PC_X11_BUNDLE)/$(f):$(TARGET_COPY_OUT_SYSTEM_EXT)/pc-x11/$(f))
+
+# Firmware updates (README, "Firmware updates"): upstream fwupd's binder daemon, its tools, quirks, LVFS remote and
+# certificates, and fwupdx64.efi, built by firmware/build_fwupd.sh into out/pc-fwupd/vendor (the buildkit's fwupd step)
+# and copied into vendor with the init script and the VINTF fragment. A tree without that folder builds without them,
+# and System updates shows no Firmware card. Off by default: System updates > Firmware turns persist.sys.pc.firmware on.
+PC_FWUPD_BUNDLE ?= out/pc-fwupd
+PC_FWUPD_FILES := $(if $(wildcard $(PC_FWUPD_BUNDLE)/vendor/bin/fwupd-binder),\
+    $(shell cd $(PC_FWUPD_BUNDLE)/vendor && find . -type f -printf '%P\n' | grep -v '[: ]'))
+PRODUCT_COPY_FILES += \
+    $(foreach f,$(PC_FWUPD_FILES),$(PC_FWUPD_BUNDLE)/vendor/$(f):$(TARGET_COPY_OUT_VENDOR)/$(f)) \
+    $(if $(PC_FWUPD_FILES),\
+        device/pc/pc_x86_64/firmware/fwupd-pc.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/fwupd-pc.rc)
+# Its VINTF fragment is a module (firmware/Android.bp): build/make refuses VINTF files in PRODUCT_COPY_FILES.
+PRODUCT_PACKAGES += $(if $(PC_FWUPD_FILES),fwupd-pc.xml)
+# The system side's half of that VINTF entry; harmless without the daemon.
+PRODUCT_PACKAGES += framework_compatibility_matrix.pc_fwupd.xml
 
 # Firmware for GPUs, Wi-Fi, Bluetooth and the rest (the kernel loads the .xz/.zst files as they are).
 # PC_FIRMWARE_DIR: a linux-firmware tree inside the source tree (kernel/stage_firmware.sh copies the host's).
@@ -199,6 +217,16 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2-0a5c-6420.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2-0a5c-6420.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM43142A0-0a5c-216d.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM43142A0-0a5c-216d.hcd \
     device/pc/pc_x86_64/bluetooth/firmware/placeholder/BCM4356A2.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2.hcd
+# The firmware of the Xbox Wireless Adapters (#704) is Microsoft's: pc-xone-firmware.sh takes it from Windows Update when an
+# adapter is plugged in, unpacks it with pc-cabextract (external/libmspack) and binds it over an empty placeholder here, one
+# per line of the script's table.
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/rootdir/pc-xone-firmware.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-xone-firmware.sh \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_02e6.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_02e6.bin \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_02fe.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_02fe.bin \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_02f9.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_02f9.bin \
+    device/pc/pc_x86_64/xone/firmware/placeholder/xone_dongle_091e.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/xone_dongle_091e.bin
+PRODUCT_PACKAGES += pc-cabextract
 # The MT7927's (MT6639) Bluetooth firmware (#665): MediaTek has not released it for redistribution, so linux-firmware has
 # only the chip's Wi-Fi files and pc-bt-firmware.sh takes it from ASUS's Windows driver. The placeholder goes in only
 # while the linux-firmware tree has no such file: an empty file where the kernel looks first would hide a .xz of it.
@@ -254,8 +282,20 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-gms-signature.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/pc-gms-signature.xml
 
-# Boot log: the live log as a terminal instead of the boot animation (bootlog/, pc-bootlog.rc).
+# pc-bootlog is the boot animation program (bootlog/, pc-bootlog.rc): it plays the boot animation below with the
+# progress bar and the boot stage (persist.sys.pc.bootprogress=0 leaves them out), or shows the live log as a terminal
+# (Settings > System > Boot log). The stock /system/bin/bootanimation only runs when it cannot draw.
 PRODUCT_PACKAGES += pc-bootlog pc-prepare
+
+# Boot animation: CapivaOS's (bootanimation/bootanimation.zip) in place of LineageOS's. pc-bootlog and the stock
+# animation look for /product/media/<ro.product.bootanim.file> first (frameworks/base BootAnimation.cpp), so it goes there under its own
+# name and LineageOS's bootanimation.zip (vendor/lineage) stays as it is. PRODUCT_COPY_FILES depends on the file, so a
+# new zip under the same name is copied again on the next build. Without the file, LineageOS's animation shows.
+PC_BOOTANIMATION := $(wildcard device/pc/pc_x86_64/bootanimation/bootanimation.zip)
+ifneq ($(PC_BOOTANIMATION),)
+PRODUCT_COPY_FILES += $(PC_BOOTANIMATION):$(TARGET_COPY_OUT_PRODUCT)/media/capivaos-bootanimation.zip
+PRODUCT_PRODUCT_PROPERTIES += ro.product.bootanim.file=capivaos-bootanimation.zip
+endif
 
 # Base HALs (software implementations from AOSP, as on the x86 emulators).
 PRODUCT_PACKAGES += \
@@ -312,6 +352,14 @@ PRODUCT_PACKAGES += android.hardware.lights-service.pc
 # Auto-rotate on tablets and convertibles, the light sensor feeds adaptive brightness. A PC without
 # them lists no sensors, as before.
 PRODUCT_PACKAGES += android.hardware.sensors-service.pc
+
+# USB protection while the screen is locked (usblock/, off unless Settings > Security turns it on): PcUsbLock
+# publishes the lock screen's state, init runs pc-usb-lock.sh, which keeps USB devices plugged in while locked off
+# (keyboards, mice, Bluetooth adapters and hubs excepted) and lets them in on unlock.
+PRODUCT_PACKAGES += PcUsbLock privapp-permissions-pc-system-uid.xml
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/usblock/pc-usb-lock.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-usb-lock.sh \
+    device/pc/pc_x86_64/usblock/pc-usb-lock.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/pc-usb-lock.rc
 
 # Mobile data and GPS of a laptop's built-in WWAN modem (modem/): pc-modemd owns the modem (MBIM data session,
 # GNSS engine), the GNSS HAL turns its NMEA into locations, PcModem gives Android the network on wwan0.
@@ -371,8 +419,15 @@ $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
     device/pc/pc_x86_64/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml \
+    device/pc/pc_x86_64/audio/primary_audio_policy_configuration_44k1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration_44k1.xml \
     device/pc/pc_x86_64/audio/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/bluetooth_with_le_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_audio_policy_configuration_7_0.xml
+
+# USB HAL (usb/hal): the USB-C ports of /sys/class/typec with their roles and partners, so Settings > Connected
+# devices > USB shows a docked or plugged USB-C device, can change its role, and holds the PCI tunnels switch of
+# Thunderbolt and USB4 docks (vendor/pc/ui turns on the framework's USB4 flags; the authorization itself is AOSP's
+# Usb4Manager and libusb4_policies).
+PRODUCT_PACKAGES += android.hardware.usb-service.pc
 
 # Wi-Fi (nl80211, no vendor HAL) and Bluetooth (HCI user channel on any controller).
 PRODUCT_PACKAGES += \
@@ -391,13 +446,71 @@ endif
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.interface=wlan0 \
     wifi.direct.interface=p2p-dev-wlan0
+# Wi-Fi Direct (opt-in) and Passpoint: wifi/pc-wifi-features.sh, run by pc-drivers.sh before the framework reads the
+# features, keeps each one only on a PC whose adapter can do it (iw_vendor lists the radio's modes and commands) and
+# lays pc-no-wifi-<feature>.xml over the others. Wi-Fi Direct runs on the supplicant's p2p-dev-wlan0 with
+# p2p_supplicant_overlay.conf; PcTetheringOverlay lets a device joined to the PC's group get an address.
+PRODUCT_PACKAGES += \
+    iw_vendor \
+    PcTetheringOverlay
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/wifi/pc-wifi-features.sh:$(TARGET_COPY_OUT_VENDOR)/bin/pc-wifi-features.sh \
+    device/pc/pc_x86_64/wifi/pc-no-wifi-direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/pc-no-wifi-direct.xml \
+    device/pc/pc_x86_64/wifi/pc-no-wifi-passpoint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/pc-no-wifi-passpoint.xml \
+    device/pc/pc_x86_64/wifi/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf \
+    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml
+# Vendor Wi-Fi HAL (AOSP's android.hardware.wifi-service over wifi/hal's generic nl80211 legacy HAL): Passpoint, the
+# driver's interface combinations (hotspot on wlan1 while wlan0 stays connected), the regulatory domain. It changes
+# how Wi-Fi starts on every PC, so it stays out until it has passed the VM and two real adapters: build with
+# PC_WIFI_HAL=true to try it. Passpoint needs it (only a vendor HAL reports Passpoint to the framework).
+PC_WIFI_HAL ?= false
+ifeq ($(PC_WIFI_HAL),true)
+PRODUCT_PACKAGES += \
+    android.hardware.wifi-service \
+    libwifi-hal-pc \
+    pc-wifi-vendor-hal.xml
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.wifi.passpoint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.passpoint.xml
+endif
+# Wi-Fi Aware (PC_WIFI_AWARE=true, off by default, needs PC_WIFI_HAL=true): the framework asks the vendor HAL for the
+# Aware interface (HalDeviceManager.createNanIface; the HAL's desktop path names it from wifi.aware.interface) and runs
+# Aware itself through the mainline supplicant of the Wi-Fi APEX, which makes aware0 from its own wlan0. Android 17 then
+# runs the station and Wi-Fi Direct on the mainline supplicant too (PcWifiAwareOverlay), so it is a build of its own:
+# images without it keep the vendor wpa_supplicant. On such an image pc-wifi-features.sh keeps
+# android.hardware.wifi.aware only when it is turned on (/metadata/pc-wifi-aware or pc.wifi=aware) and a radio lists
+# NAN (in kernel 7.2 only Intel BE200/BE201/BE202 with NAN firmware).
+PC_WIFI_AWARE ?= false
+ifeq ($(PC_WIFI_AWARE),true)
+ifeq ($(PC_WIFI_HAL),true)
+PRODUCT_PACKAGES += \
+    PcWifiAwareOverlay
+PRODUCT_VENDOR_PROPERTIES += \
+    wifi.aware.interface=aware0-wlan0
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/wifi/pc-no-wifi-aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/pc-no-wifi-aware.xml \
+    device/pc/pc_x86_64/wifi/wpa_supplicant_mainline_overlay.conf:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/wifi/wpa_supplicant_mainline_overlay.conf \
+    device/pc/pc_x86_64/wifi/p2p_supplicant_mainline_overlay.conf:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/wifi/p2p_supplicant_mainline_overlay.conf \
+    frameworks/native/data/etc/android.hardware.wifi.aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.aware.xml
+else
+$(warning PC_WIFI_AWARE=true needs PC_WIFI_HAL=true: Wi-Fi Aware left out)
+endif
+endif
 # Qualcomm Rome controllers (QCA6174/QCA9377) answer the Android vendor capabilities query as if they did
 # APCF scan filtering; the stack then sends 0xfd57, gets an answer with another opcode and aborts, so
 # Bluetooth crashed in a loop (#146). A PC has no use for the phone-only vendor commands: the stack skips them.
 # Bluetooth starts only the profiles a device turns on: with none set it ran GATT and hearing aids
 # only, so headphones paired but never played (no A2DP or HFP) and keyboards and mice never connected
-# (no HID host). A PC's profiles; LE Audio stays off, as no controller here does it reliably. Class of
-# device: a laptop computer with networking, capturing, object transfer and audio.
+# (no HID host). A PC's profiles. Class of device: a laptop computer with networking, capturing, object
+# transfer and audio.
+# LE Audio and hearing aids as on Googlebook (lapis, Android 17): BAP unicast client (LE Audio
+# headphones), CSIP set coordinator (earbuds pairs), VCP volume, HAP (LE hearing aids), ASHA (older
+# hearing aids, set explicitly), BAS (battery of LE headsets), MCP and CCP servers (media and call
+# controls). The stack turns the LE Audio unicast profiles off by itself when the controller does not
+# report Connected Isochronous Stream (Central) support (AdapterService.updateLeAudioProfileServiceState),
+# so older controllers keep A2DP and HFP as before; the audio goes through the software path of the
+# Bluetooth audio HAL (no offload). Settings shows an "LE Audio" switch in each device's details
+# (persist.bluetooth.leaudio.toggle_visible defaults to true) to go back to A2DP for one device.
+# Broadcast (Auracast) stays off, as on Googlebook.
 PRODUCT_VENDOR_PROPERTIES += \
     bluetooth.device.class_of_device=58,1,12 \
     bluetooth.core.le.vendor_capabilities.enabled=false \
@@ -410,12 +523,28 @@ PRODUCT_VENDOR_PROPERTIES += \
     bluetooth.profile.pan.panu.enabled=true \
     bluetooth.profile.pan.nap.enabled=true \
     bluetooth.profile.bap.broadcast.assist.enabled=false \
-    bluetooth.profile.bap.unicast.client.enabled=false \
-    bluetooth.profile.bas.client.enabled=false \
-    bluetooth.profile.ccp.server.enabled=false \
-    bluetooth.profile.csip.set_coordinator.enabled=false \
-    bluetooth.profile.hap.client.enabled=false \
-    bluetooth.profile.vcp.controller.enabled=false
+    bluetooth.profile.bap.unicast.client.enabled=true \
+    bluetooth.profile.bas.client.enabled=true \
+    bluetooth.profile.ccp.server.enabled=true \
+    bluetooth.profile.csip.set_coordinator.enabled=true \
+    bluetooth.profile.hap.client.enabled=true \
+    bluetooth.profile.mcp.server.enabled=true \
+    bluetooth.profile.vcp.controller.enabled=true \
+    bluetooth.profile.asha.central.enabled=true
+# Bluetooth in suspend as on Googlebook, opt-in (persist.sys.pc.bt.suspend=1, then restart Bluetooth):
+# when the screen turns off or the lid closes, the stack disconnects every device, stops scanning and
+# advertising and lets only keyboards and mice wake the PC (AdapterSuspend, flag adapter_suspend_mgmt in
+# vendor/pc/ui). Off by default because it changes how devices behave at every screen off. The
+# bluetooth.power.suspend.* properties are system properties a vendor build.prop cannot set, so a
+# system_ext init file sets them.
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/bluetooth/pc-bt-suspend.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-bt-suspend.rc
+# Bluetooth speaker mode (#612), opt-in and off at every boot: PcSound's "Bluetooth speaker" switch sets
+# sys.pc.bt.speaker and restarts Bluetooth; pc-bt-speaker.rc swaps A2DP source and AVRCP target for A2DP sink
+# and AVRCP controller and shows the PC as a loudspeaker, so a phone, tablet or laptop plays its sound through
+# it. Turning it off restores the values above (keep the .rc in step with PRODUCT_VENDOR_PROPERTIES).
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/bluetooth/pc-bt-speaker.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/pc-bt-speaker.rc
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
     device/pc/pc_x86_64/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
@@ -424,12 +553,13 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
 
 # Touch input configuration (touch/idc): libgestures reads gestureProp.* from the device's IDC file,
-# and the absolute pointing devices of virtual machines (QEMU's usb-tablet and virtio-tablet-pci,
-# Hyper-V's synthetic mouse) become touch screens through touch.emulateTouch
-# (patches/frameworks/native). Install that file under every name Android can see: the current and
-# old QEMU USB product names, the virtio name, the virtio vendor/product ID (Vendor/Product alone
-# cannot name the USB tablet: QEMU's mouse, tablet and keyboard share 0627:0001), and the name
-# hid-hyperv gives its mouse (#594; its vendor/product come from the host).
+# and QEMU's absolute pointing devices (usb-tablet, virtio-tablet-pci) become touch screens through
+# touch.emulateTouch (our frameworks/native). Install that file under every name Android can see: the
+# current and old QEMU USB product names, the virtio name, and the virtio vendor/product ID
+# (Vendor/Product alone cannot name the USB tablet: QEMU's mouse, tablet and keyboard share
+# 0627:0001). Hyper-V's synthetic mouse is an absolute mouse instead (touch.absoluteMouse, #594):
+# hyperv_drm hides the host's pointer, so Android has to draw one. Its file goes under the name
+# hid-hyperv gives it.
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/touch/idc/Vendor_04f3_Product_009a.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_04f3_Product_009a.idc \
     device/pc/pc_x86_64/touch/idc/Vendor_04f3_Product_0094.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_04f3_Product_0094.idc \
@@ -443,7 +573,7 @@ PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/touch/idc/QEMU_Tablet.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/QEMU_QEMU_USB_Tablet.idc \
     device/pc/pc_x86_64/touch/idc/QEMU_Tablet.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/QEMU_Virtio_Tablet.idc \
     device/pc/pc_x86_64/touch/idc/QEMU_Tablet.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_0627_Product_0003.idc \
-    device/pc/pc_x86_64/touch/idc/QEMU_Tablet.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Microsoft_Vmbus_HID-compliant_Mouse.idc
+    device/pc/pc_x86_64/touch/idc/HyperV_Mouse.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Microsoft_Vmbus_HID-compliant_Mouse.idc
 
 # Built-in laptop keyboard (i8042): arrow keys do not turn with the display (keyboard/).
 PRODUCT_COPY_FILES += \
@@ -545,8 +675,8 @@ PRODUCT_PACKAGES += \
 # Files (the file manager; DocumentsUI stays the system file picker), the clipboard history behind
 # the status bar's clipboard button, Printers & scanners (driverless printing and eSCL scanning; its
 # print service replaces AOSP's built-in one) and Disks (partitions, mounting, formatting, health,
-# with its root service pc-disksd), and Remote desktop (an RDP server, off until switched on in Settings >
-# System).
+# with its root service pc-disksd), Remote desktop (an RDP server, off until switched on in Settings >
+# System) and the weather and agenda desktop widgets (PcWidgets; the system widgets are in PcTaskManager).
 PRODUCT_PACKAGES += \
     PcClipboard \
     PcTaskManager \
@@ -557,11 +687,27 @@ PRODUCT_PACKAGES += \
     PcFiles \
     PcPrint \
     PcDisks \
-    PcRemote
+    PcRemote \
+    PcWidgets
+
+# Sharing folders on the network (Files > Sharing): ksmbd-tools (BoardConfig.mk builds it and GLib with aospext).
+# pc-sharesd starts it as ksmbd.mountd and stops it as ksmbd.control (the binary acts by the name it gets).
+# libintl is named here: GLib needs it, but aospext's GLib modules do not list it among their libraries.
+ifneq ($(and $(wildcard external/ksmbd-tools/meson.build),$(wildcard external/glib/meson.build)),)
+PRODUCT_PACKAGES += \
+    ksmbd.tools \
+    libglib-2.0 \
+    libintl
+endif
 
 # ntfsresize (NTFS-3G; patches/external/ntfs-3g adds its cc_binary): Disks and the installer shrink Windows
 # partitions with it, to free space for LineageOS (#574).
 PRODUCT_PACKAGES += ntfsresize
+
+# Sound panel (packages/apps/PcSound): the output of the whole system and of each app, and each app's volume.
+# Opened from the Sound quick settings tile and Settings > Sound; routing is unchanged until the person picks.
+PRODUCT_PACKAGES += \
+    PcSound
 
 # Games (packages/apps/PcGames): the game hub for the controller, with the Android and Linux games, and the
 # instant replay (off until switched on in the hub; needs the GPU's H.264 encoder).
@@ -597,15 +743,43 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     PcAdBlock \
     PcRoot
-# Network manager (packages/apps/PcNetwork): per-app blocks, bandwidth limits and the connection monitor, in
+# Network manager (packages/apps/PcNetwork): per-app blocks, bandwidth limits, the connection monitor and WireGuard
+# tunnels (its VPN page: the kernel's wireguard module, set up with wg from external/wireguard-tools), in
 # Settings > Network & internet and each app's info page.
 PRODUCT_PACKAGES += \
-    PcNetwork
+    PcNetwork \
+    wg
+
+# Smart pointer (packages/apps/PcSmartPointer): shake the pointer or press Meta+G and act on what is under it (copy,
+# search, translate, share, save, an optional assistant). Off until switched on in the Mouse and the Touchpad
+# settings. microG edition only: its overlay makes it the contextual search app (editions/overlay-config.xml), and
+# the Google apps edition hides the app (addons/make_addon.py SMART_POINTER_PATHS) for Google's Magic Pointer.
+# Both overlay-config files name the overlay, so it is built for both editions.
+PRODUCT_PACKAGES += \
+    PcSmartPointer \
+    PcSmartPointerFrameworkOverlay
 
 # CapivaConnect (packages/apps/CapivaConnect): the phone link with the CapivaConnect phone app (KDE Connect
 # protocol), and the phone panel of the status bar. On by default for the person's user; switched off in Settings > Connected devices.
 PRODUCT_PACKAGES += \
     CapivaConnect
+
+# The display capture service Google's Magic Pointer binds to (packages/apps/PcDisplayCapture), for the gemini
+# add-on: in every system, installed for nobody until the add-on's pc-gemini.xml names the full users.
+PRODUCT_PACKAGES += \
+    PcDisplayCapture
+
+# Quick Share (packages/apps/PcQuickShare): send and receive files with Android phones over the local network,
+# for the microG edition. Off until the person makes this computer visible; the google-apps add-on hides it
+# (Google's Quick Share is in Google Play services there).
+PRODUCT_PACKAGES += \
+    PcQuickShare
+
+# Cast receiver (packages/apps/PcCastReceiver): the computer as a screen for phones and other devices, in both
+# editions. A DLNA/UPnP media renderer (videos, music and photos pushed by phone apps) and a Miracast sink (screen
+# mirroring over Wi-Fi Direct, which needs the Wi-Fi Direct switch). Off until the person turns receiving on.
+PRODUCT_PACKAGES += \
+    PcCastReceiver
 
 # Mobile mode (frameworks/base docs/pc-mobile-mode.md): the device profiles chosen in Settings > System > Device for
 # Play Store, in /product/etc/pc-device-profiles, and the enforce file the marked apps read.
@@ -652,6 +826,7 @@ PRODUCT_COPY_FILES += \
 $(call inherit-product-if-exists, vendor/pc-ndk-local/ndk_translation.mk)
 # The translators' /proc/cpuinfo lists written again at boot with every CPU of the PC (rootdir/pc-arm-cpuinfo.sh,
 # #402): with 2 or 4 CPUs there while sysfs shows them all, the cpuinfo library of TensorFlow Lite crashed apps.
+# pc-arm-cpuinfo.rc also turns the opt-in persist.sys.pc.arm.inter_region_abi into ro.berberis.flags (#700).
 ifneq ($(wildcard vendor/pc-ndk-local/ndk_translation.mk),)
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/rootdir/pc-arm-cpuinfo.sh:$(TARGET_COPY_OUT_SYSTEM_EXT)/bin/pc-arm-cpuinfo.sh \

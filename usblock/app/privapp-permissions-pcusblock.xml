@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privileged permissions of PcUsbLock (system_ext priv-app). SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE is signature or
+     privileged level, and a privileged app must have it listed here: without the line system_server refuses to start
+     (IllegalStateException in AppIdPermissionPolicy.onSystemReady), a boot loop on 20261229-1057. -->
+<permissions>
+    <privapp-permissions package="org.lineageos.pcusblock">
+        <permission name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
+    </privapp-permissions>
+</permissions>

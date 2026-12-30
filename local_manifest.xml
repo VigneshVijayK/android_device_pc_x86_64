@@ -22,6 +22,12 @@
        by aospext; AOSP's external/libcamera is ChromeOS' older copy, without the software ISP. Our changes are patches
        in camera/libcamera/patches, applied at build time (our fork of git.libcamera.org, branch lineage-pc, has them as commits). -->
   <project path="external/libcamera-upstream" name="libcamera" remote="pc" revision="refs/tags/v0.8.0" />
+  <!-- Sharing folders on the network (Files > Sharing): the kernel's SMB3 server (ksmbd) and its user space,
+       ksmbd-tools 3.5.7 (GPL-2.0), built by aospext with GLib 2.76.6 (LGPL-2.1) and GLib's meson subprojects. -->
+  <project path="external/ksmbd-tools" name="android_external_ksmbd-tools" remote="pc" revision="lineage-24.0" />
+  <project path="external/glib" name="android_external_glib" remote="pc" revision="lineage-24.0" />
+  <project path="external/glib/subprojects/gvdb" name="android_external_glib_subprojects_gvdb" remote="pc" revision="lineage-24.0" />
+  <project path="external/glib/subprojects/proxy-libintl" name="android_external_glib_subprojects_proxy-libintl" remote="pc" revision="lineage-24.0" />
 
   <!-- Desktop UI (Googlebook-like): WM Shell/SystemUI and Launcher3 changes, overlays and flags. -->
   <remove-project name="LineageOS/android_frameworks_base" />
@@ -53,6 +59,8 @@
   <!-- Desktop apps and the login screen. -->
   <project path="packages/apps/PcClocks" name="android_packages_apps_PcClocks" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcTaskManager" name="android_packages_apps_PcTaskManager" remote="pc" revision="lineage-24.0" />
+  <project path="packages/apps/PcWidgets" name="android_packages_apps_PcWidgets" remote="pc" revision="lineage-24.0" />
+  <project path="packages/apps/PcSound" name="android_packages_apps_PcSound" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcDiagnostics" name="android_packages_apps_PcDiagnostics" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcKeyMapper" name="android_packages_apps_PcKeyMapper" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcTextEditor" name="android_packages_apps_PcTextEditor" remote="pc" revision="lineage-24.0" />
@@ -64,8 +72,27 @@
   <project path="packages/apps/PcAdBlock" name="android_packages_apps_PcAdBlock" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcRoot" name="android_packages_apps_PcRoot" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcNetwork" name="android_packages_apps_PcNetwork" remote="pc" revision="lineage-24.0" />
+  <!-- Network manager: WireGuard tunnels on the kernel's WireGuard. Our forks of WireGuard/wireguard-tools (wg, GPL-2.0)
+       and WireGuard/wireguard-android (only its config and key classes, Apache-2.0), each with an Android.bp on branch
+       lineage-24.0. -->
+  <project path="external/wireguard-tools" name="wireguard-tools" remote="pc" revision="lineage-24.0" />
+  <project path="external/wireguard-android" name="wireguard-android" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcClipboard" name="android_packages_apps_PcClipboard" remote="pc" revision="lineage-24.0" />
   <project path="packages/apps/PcLogin" name="android_packages_apps_PcLogin" remote="pc" revision="lineage-24.0" />
+  <project path="packages/apps/PcSmartPointer" name="android_packages_apps_PcSmartPointer" remote="pc" revision="lineage-24.0" />
+  <project path="packages/apps/PcScreensaver" name="android_packages_apps_PcScreensaver" remote="pc" revision="lineage-24.0" />
+  <!-- The display capture service for Google's Magic Pointer (gemini add-on). -->
+  <project path="packages/apps/PcDisplayCapture" name="android_packages_apps_PcDisplayCapture" remote="pc" revision="lineage-24.0" />
+  <!-- Quick Share for the microG edition, and its wire format protos (our fork of google/nearby, branch pc adds only
+       an Android.bp). -->
+  <project path="packages/apps/PcQuickShare" name="android_packages_apps_PcQuickShare" remote="pc" revision="lineage-24.0" />
+  <!-- Cast receiver: DLNA media renderer and Miracast sink. -->
+  <project path="packages/apps/PcCastReceiver" name="android_packages_apps_PcCastReceiver" remote="pc" revision="lineage-24.0" />
+  <project path="external/nearby" name="nearby" remote="pc" revision="pc" clone-depth="1" />
+  <!-- Viewer: Select text. Our forks of tesseract-ocr/tesseract and DanBloomberg/leptonica, each with an Android.bp on
+       branch lineage-24.0. -->
+  <project path="external/tesseract" name="android_external_tesseract" remote="pc" revision="lineage-24.0" />
+  <project path="external/leptonica" name="android_external_leptonica" remote="pc" revision="lineage-24.0" />
   <!-- Files: network shares. Forks of mwiede/jsch (SFTP, tag jsch-2.28.9) and apache/commons-net (FTP and FTPS,
        tag rel/commons-net-3.9.0), each with an Android.bp on branch lineage-pc. -->
   <project path="external/jsch" name="jsch" remote="pc" revision="lineage-pc" />
@@ -88,6 +115,10 @@
        like the other modules; pc-init loads it unless KernelSU is turned off (Settings or pc.ksu=0). It needs its full history: the module's version is
        counted from it. -->
   <project path="external/kernelsu" name="KernelSU" remote="pc" revision="lineage-24.0" />
+  <!-- Xbox Wireless Adapters (#704): our fork of kyz/libmspack (Stuart Caie, LGPL-2.1); branch lineage-pc adds an Android.bp
+       for its CAB decompressor and pc-cabextract, which rootdir/pc-xone-firmware.sh uses to unpack Microsoft's firmware
+       from the Windows Update cabinet. The driver itself is xone (kernel/build_xone.sh). -->
+  <project path="external/libmspack" name="libmspack" remote="pc" revision="lineage-pc" />
   <!-- Linux apps: the Wayland compositor, one Android window per Linux window. -->
   <project path="packages/apps/PcWayland" name="android_packages_apps_PcWayland" remote="pc" revision="lineage-24.0" />
   <!-- Games: the game hub and the instant replay. -->
@@ -95,6 +126,11 @@
   <!-- Remote desktop: the RDP server behind Settings' switch, on FreeRDP's server library. -->
   <project path="packages/apps/PcRemote" name="android_packages_apps_PcRemote" remote="pc" revision="lineage-24.0" />
   <project path="external/freerdp" name="FreeRDP" remote="pc" revision="pc" />
+  <!-- Firmware updates (System updates > Firmware): our forks of fwupd/fwupd (branch lineage-24.0 = upstream main at
+       02dff96, until 2027.0 is tagged, plus our commits and an Android.bp for the Java client of its binder interface)
+       and fwupd/fwupd-efi (branch lineage-24.0 = tag 1.9). firmware/build_fwupd.sh builds both into out/pc-fwupd. -->
+  <project path="external/fwupd" name="fwupd" remote="pc" revision="lineage-24.0" clone-depth="1" />
+  <project path="external/fwupd-efi" name="fwupd-efi" remote="pc" revision="lineage-24.0" clone-depth="1" />
   <remove-project name="LineageOS/android_packages_apps_SetupWizard" />
   <project path="packages/apps/SetupWizard" name="android_packages_apps_SetupWizard" remote="pc" revision="lineage-24.0" />
 

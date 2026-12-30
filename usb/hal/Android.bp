@@ -1,0 +1,24 @@
+// Generic USB HAL for PCs over the typec class (Usb.cpp): USB-C ports, their roles and partners.
+cc_binary {
+    name: "android.hardware.usb-service.pc",
+    relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["android.hardware.usb-service.pc.rc"],
+    vintf_fragments: ["android.hardware.usb-service.pc.xml"],
+    srcs: [
+        "service.cpp",
+        "Usb.cpp",
+    ],
+    shared_libs: [
+        "android.hardware.usb-V4-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "libcutils",
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

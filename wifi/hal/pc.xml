@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read by WifiLegacyHalFactory (hardware/interfaces/wifi/aidl/default): the legacy HAL library to dlopen. -->
+<WifiVendorHal version="1">
+    <path>/vendor/lib64/libwifi-hal-pc.so</path>
+    <primary>1</primary>
+</WifiVendorHal>

@@ -1,0 +1,18 @@
+# fwupd (upstream's binder daemon, external/fwupd, firmware/build_fwupd.sh): firmware updates from the LVFS. Off by
+# default. System updates > Firmware turns persist.sys.pc.firmware on; PcInstaller's pc-installd.rc then mounts the
+# ESP (pc-installd --mount-esp) and starts this service, and stops it when the switch goes off. Every update needs the
+# person's confirmation in that page.
+service vendor.fwupd /vendor/bin/fwupd-binder
+    user root
+    group root system
+    setenv CACHE_DIRECTORY /data/vendor/fwupd/cache
+    setenv FWUPD_LOCKDIR /data/vendor/fwupd/run
+    setenv FWUPD_UEFI_ESP_PATH /mnt/vendor/pc-esp
+    setenv FWUPD_POLKIT_NOCHECK 1
+    disabled
+
+on post-fs-data
+    mkdir /data/vendor/fwupd 0700 root root
+    mkdir /data/vendor/fwupd/cache 0700 root root
+    mkdir /data/vendor/fwupd/run 0700 root root
+    mkdir /mnt/vendor/pc-esp 0700 root root

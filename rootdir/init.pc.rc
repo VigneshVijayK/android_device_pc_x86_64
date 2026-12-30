@@ -34,6 +34,9 @@ on post-fs
     exec_background - root root -- /system/bin/sh /vendor/bin/pc-audio.sh
     # Webcam orientation of the laptops with a portrait-native panel (pc-camera.sh), before the camera HAL.
     exec - root root -- /system/bin/sh /vendor/bin/pc-camera.sh
+    # The 44.1 kHz audio policy of the 12-inch MacBook, whose speakers play no other rate (pc-audio-policy.sh), before
+    # audioserver and the audio HAL read it.
+    exec - root root -- /system/bin/sh /vendor/bin/pc-audio-policy.sh
     # The FaceTime HD camera of MacBooks, when Apple's firmware is already on this PC (pc-facetimehd.sh).
     exec_background - root root -- /system/bin/sh /vendor/bin/pc-facetimehd.sh
     # Bluetooth patches downloaded on an earlier boot, bound where the kernel looks (pc-bt-firmware.sh).
@@ -45,6 +48,9 @@ on post-fs
     # Firmware of Broadcom Wi-Fi cards b43 drives, downloaded on an earlier boot, bound where the kernel looks, then
     # b43 itself, which ueventd does not load (pc-b43-firmware.sh).
     exec_background - root root -- /system/bin/sh /vendor/bin/pc-b43-firmware.sh
+    # The firmware of the Xbox Wireless Adapters, downloaded when one was plugged in before, bound where the kernel
+    # looks (pc-xone-firmware.sh).
+    exec_background - root root -- /system/bin/sh /vendor/bin/pc-xone-firmware.sh
 
 on fs
     # pc-init (the initrd) mounted the system and /data before Android started; there is nothing left
@@ -154,6 +160,19 @@ service pc-b43-firmware /system/bin/sh /vendor/bin/pc-b43-firmware.sh download
     group root inet
     oneshot
     disabled
+
+# The firmware of the Xbox Wireless Adapters (#704) is Microsoft's: the PC downloads it from Windows Update when an
+# adapter is plugged in and the file is not there yet, then binds the adapter to xone again (rootdir/pc-xone-firmware.sh).
+# pc-usb-modeswitch sets vendor.pc.xone.plugged on every plug of an adapter and at boot when one is there; the script
+# sets it back to 0. Does nothing on a PC without such an adapter.
+service pc-xone-firmware /system/bin/sh /vendor/bin/pc-xone-firmware.sh plugged
+    user root
+    group root inet
+    oneshot
+    disabled
+
+on property:vendor.pc.xone.plugged=1
+    start pc-xone-firmware
 
 # Wi-Fi without a vendor HAL: the framework starts the supplicant and adds wlan0 through its HAL, with
 # /data/vendor/wifi/wpa/wpa_supplicant.conf made from our template (wifi/wpa_supplicant.conf). The

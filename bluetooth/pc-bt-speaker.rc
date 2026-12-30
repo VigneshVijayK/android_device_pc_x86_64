@@ -1,0 +1,28 @@
+# Bluetooth speaker mode (#612), opt-in, off at every boot: PcSound's "Bluetooth speaker" switch sets
+# sys.pc.bt.speaker=1 and restarts Bluetooth, and a phone, tablet or laptop then pairs with the PC and plays
+# its sound through it (A2DP sink), with play, pause, next and the track title (AVRCP controller).
+#
+# The stack reads the profile properties when the Bluetooth process starts, and the process is killed at
+# every Bluetooth off (BluetoothManagerService.killBluetoothProcess), so a restart is enough to switch.
+# The mode swaps the role instead of running source and sink together: AOSP 17 can run both
+# (btif_av_src_sink_coexist_enabled when both properties are true), but then a device that is source and
+# sink at once (a Linux laptop with PipeWire, another PC) may connect in either direction. With the swap,
+# every device that connects plays into the PC; headphones come back when the mode is turned off.
+# Class of device while on: audio and rendering services, Audio/Video major class, loudspeaker minor
+# class (36,4,20), so phones and laptops list the PC as a speaker. Off restores the values of device.mk
+# (PRODUCT_VENDOR_PROPERTIES: keep both in step).
+# bluetooth.profile.* and bluetooth.device.class_of_device are bluetooth_config_prop: only init sets them.
+
+on property:sys.pc.bt.speaker=1
+    setprop bluetooth.profile.a2dp.source.enabled false
+    setprop bluetooth.profile.avrcp.target.enabled false
+    setprop bluetooth.device.class_of_device 36,4,20
+    setprop bluetooth.profile.avrcp.controller.enabled true
+    setprop bluetooth.profile.a2dp.sink.enabled true
+
+on property:sys.pc.bt.speaker=0
+    setprop bluetooth.profile.a2dp.sink.enabled false
+    setprop bluetooth.profile.avrcp.controller.enabled false
+    setprop bluetooth.device.class_of_device 58,1,12
+    setprop bluetooth.profile.avrcp.target.enabled true
+    setprop bluetooth.profile.a2dp.source.enabled true

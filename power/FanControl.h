@@ -102,6 +102,9 @@ class FanControl {
     void setMode(FanMode mode, const FanPoints& custom);
     // Gives the firmware its fans back and stays in Auto until the next setMode.
     void restore();
+    // Screen off: the firmware has the fans until it is on again. The PC may sleep next, and a loop
+    // that sleeps with it cannot follow the temperature.
+    void setScreenOn(bool on);
 
     // "pwm", "levels" or empty: the least capable fan decides what Settings may offer.
     std::string kind();
@@ -126,6 +129,7 @@ class FanControl {
     Hysteresis hysteresis_;
     bool engaged_ = false;      // the fans are in manual
     bool latched_ = false;      // the firmware has them after an emergency, until it cools down
+    bool screenOff_ = false;
     int failures_ = 0;
     std::thread thread_;
 };
